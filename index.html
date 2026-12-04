@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#e9e2d3" />
+    <title>Paper Racer · 折纸赛车</title>
+  </head>
+  <body>
+    <main id="game">
+      <canvas id="scene" aria-label="Paper Racer game view"></canvas>
+
+      <section id="hud" hidden aria-live="polite">
+        <div class="brand">PAPER RACER <span id="scene-label">PAPER LOOP</span></div>
+        <div class="hud-actions">
+          <button id="view-button" type="button">视角 <span id="view-label">追尾</span></button>
+          <button id="lights-button" type="button" aria-pressed="false">车灯 关</button>
+          <button id="gesture-toggle" type="button" aria-pressed="false">开启手势</button>
+          <button id="pause-button" type="button">暂停</button>
+        </div>
+        <div id="gear-controls" hidden>
+          <button id="gear-down" type="button" aria-label="降挡">−</button>
+          <strong id="gear-display">1 挡</strong>
+          <button id="gear-up" type="button" aria-label="升挡">+</button>
+        </div>
+        <div class="stats">
+          <div class="stat">
+            <span>速度</span>
+            <strong><span id="speed">0</span><small> km/h</small></strong>
+          </div>
+          <div class="stat" id="lap-stat">
+            <span>圈数</span>
+            <strong id="lap">1 / 3</strong>
+          </div>
+          <div class="stat" id="position-stat">
+            <span>名次</span>
+            <strong id="race-position">4 / 4</strong>
+          </div>
+          <div class="stat">
+            <span id="time-label">圈速</span>
+            <strong id="time">00:00.000</strong>
+          </div>
+          <div class="stat" id="best-stat">
+            <span>最佳圈</span>
+            <strong id="best-lap">--:--.---</strong>
+          </div>
+        </div>
+
+        <div id="tutorial-hud" hidden>
+          <strong id="tutorial-step">教学 1/8</strong>
+          <span id="tutorial-message">按 W / ↑ 加速穿过前方门</span>
+          <i class="tutorial-progress"><b id="tutorial-progress-bar"></b></i>
+        </div>
+
+        <div id="minimap">
+          <div class="minimap-heading">赛道地图 <span>▲ 玩家 <span id="minimap-rivals">● 对手</span></span></div>
+          <canvas id="minimap-canvas" width="384" height="384" aria-label="赛道小地图，三角形表示玩家位置和方向"></canvas>
+        </div>
+
+        <div id="pedals" aria-label="油门与刹车">
+          <div class="pedal" id="throttle-pedal"><span>油门</span><i><b id="throttle-bar"></b></i></div>
+          <div class="pedal" id="brake-pedal"><span>刹车</span><i><b id="brake-bar"></b></i></div>
+        </div>
+        <div id="wheel-widget" aria-label="虚拟方向盘">
+          <div id="wheel-visual" aria-hidden="true"><span></span><b></b><i>PR</i></div>
+          <small id="input-status">键盘</small>
+        </div>
+        <div id="gesture-hud" hidden>
+          <div class="gesture-heading"><span>手势驾驶 <small>GESTURE CONTROL</small></span><strong id="gesture-status"></strong></div>
+          <div class="calibration-steps" aria-label="手势标定进度">
+            <span>① 中立</span><span>② 行程</span><span>✓ 就绪</span>
+          </div>
+          <span id="gesture-instructions"></span>
+          <div class="gesture-meter">转向 <i><b id="gesture-steer"></b></i></div>
+          <span id="gesture-details"></span>
+          <div><button id="calibrate-button" type="button">记录中立</button>
+            <button id="recalibrate-button" type="button">重新标定</button></div>
+          <details>
+            <summary>手势参数</summary>
+            <label>灵敏度 <input id="gesture-sensitivity" type="range" min="0.5" max="2" step="0.1" value="1"></label>
+            <label>死区 <input id="gesture-deadzone" type="range" min="0.04" max="0.3" step="0.01" value="0.12"></label>
+            <label>丢失宽限 (ms) <input id="gesture-loss" type="number" min="0" max="1000" step="10" value="180"></label>
+            <label>双手丢失暂停 (ms) <input id="gesture-pause" type="number" min="500" max="10000" step="100" value="2000"></label>
+            <label>仪表停留 (ms) <input id="gesture-dwell" type="number" min="100" max="3000" step="50" value="450"></label>
+          </details>
+        </div>
+        <div id="hand-points" aria-hidden="true"></div>
+        <div id="help">W / ↑ 加速　S / ↓ 刹车·倒车　A / D 转向　Space 手刹　Q / E 换挡　L 车灯　C 视角　R 重置　Esc 暂停</div>
+        <div id="countdown" hidden></div>
+        <div id="debug" hidden></div>
+        <div id="tutorial-debug" hidden></div>
+      </section>
+
+      <div id="screen-root" hidden></div>
+
+      <section id="overlay" class="overlay" hidden>
+        <article class="paper-card">
+          <p class="eyebrow">PAPER RACER</p>
+          <h1 id="overlay-title">暂停</h1>
+          <p id="overlay-message">按 Esc 继续驾驶。</p>
+          <div class="button-row">
+            <button id="resume-button" class="paper-button primary" type="button">继续驾驶</button>
+            <button id="restart-button" class="paper-button" type="button">重新开始</button>
+            <button id="overlay-track-button" class="paper-button" type="button">换赛道</button>
+            <button id="overlay-settings-button" class="paper-button" type="button">设置</button>
+          </div>
+        </article>
+      </section>
+
+      <div id="selftest" hidden></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,116 @@
+import { bestLapKey } from './Settings';
+
+export type LapUpdate = {
+  lap: number;
+  nextCheckpoint: number;
+  lapTime: number;
+  bestLap: number;
+  totalTime: number;
+  splitTimes: number[];
+  finished: boolean;
+  record: boolean;
+};
+
+const CHECKPOINTS = 8;
+
+export class RaceSession {
+  readonly previousBest: number;
+  private lap = 1;
+  private nextCheckpoint = 1;
+  private lastAlongT = 0;
+  private lapTime = 0;
+  private totalTime = 0;
+  private splitTimes: number[] = [];
+  private readonly bestKey: string;
+  private bestLap: number;
+
+  constructor(
+    readonly laps: number,
+    account = 'guest',
+    trackId = 'paper-loop',
+  ) {
+    this.bestKey = bestLapKey(account, trackId);
+    this.previousBest = this.loadBest();
+    this.bestLap = this.previousBest;
+  }
+
+  get finished(): boolean {
+    return this.lap > this.laps;
+  }
+
+  update(alongT: number, dt: number): LapUpdate {
+    this.totalTime += dt;
+    this.lapTime += dt;
+
+    if (alongT < this.lastAlongT - 0.5) {
+      if (this.nextCheckpoint === CHECKPOINTS) {
+        this.splitTimes.push(this.lapTime);
+        if (this.lapTime < this.bestLap) {
+          this.bestLap = this.lapTime;
+          this.saveBest(this.bestLap);
+        }
+        this.lap += 1;
+        this.lapTime = 0;
+        this.nextCheckpoint = 1;
+      }
+    } else if (alongT <= this.lastAlongT + 0.5) {
+      while (this.nextCheckpoint < CHECKPOINTS &&
+             this.lastAlongT < this.nextCheckpoint / CHECKPOINTS &&
+             alongT >= this.nextCheckpoint / CHECKPOINTS - 0.005) {
+        this.nextCheckpoint += 1;
+      }
+    }
+
+    this.lastAlongT = alongT;
+    return this.snapshot();
+  }
+
+  snapshot(): LapUpdate {
+    return {
+      lap: this.lap,
+      nextCheckpoint: this.nextCheckpoint,
+      lapTime: this.lapTime,
+      bestLap: this.bestLap,
+      totalTime: this.totalTime,
+      splitTimes: [...this.splitTimes],
+      finished: this.finished,
+      record: Number.isFinite(this.previousBest) && this.bestLap < this.previousBest,
+    };
+  }
+
+  reset(): void {
+    this.lap = 1;
+    this.nextCheckpoint = 1;
+    this.lastAlongT = 0;
+    this.lapTime = 0;
+    this.totalTime = 0;
+    this.splitTimes = [];
+  }
+
+  private loadBest(): number {
+    try {
+      const saved = typeof window === 'undefined' ? null : window.localStorage.getItem(this.bestKey);
+      const value = saved === null ? Number.NaN : Number(saved);
+      return Number.isFinite(value) && value > 0 ? value : Number.POSITIVE_INFINITY;
+    } catch {
+      return Number.POSITIVE_INFINITY;
+    }
+  }
+
+  private saveBest(value: number): void {
+    try {
+      if (typeof window !== 'undefined') window.localStorage.setItem(this.bestKey, String(value));
+    } catch {
+      // Storage may be disabled; lap timing remains available for this run.
+    }
+  }
+}
+
+export function formatTime(seconds: number): string {
+  if (!Number.isFinite(seconds)) return '--:--.---';
+  const totalMilliseconds = Math.max(0, Math.round(seconds * 1000));
+  const minutes = Math.floor(totalMilliseconds / 60000);
+  const wholeSeconds = Math.floor(totalMilliseconds / 1000) % 60;
+  const milliseconds = totalMilliseconds % 1000;
+  return `${String(minutes).padStart(2, '0')}:${String(wholeSeconds).padStart(2, '0')}.${String(milliseconds).padStart(3, '0')}`;
+}
