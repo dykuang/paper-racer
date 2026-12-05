@@ -29,6 +29,7 @@ export type GaragePayload = {
 export type TrackSelectPayload = {
   account: Account;
   bestLaps: Record<string, number>;
+  onTour: () => void;
   onStart: (trackId: string, seedText: string) => void;
   onBack: () => void;
   onSettings: () => void;
@@ -418,6 +419,27 @@ export class Screens {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); startTutorial(); }
     });
     grid.append(tutorialCard);
+
+    const campus = RACE_TRACKS.find(track => track.id === CAMPUS_TRACK_ID);
+    if (campus) {
+      const tour = element('article', 'track-card');
+      tour.tabIndex = 0;
+      tour.setAttribute('role', 'button');
+      const thumb = element('div', 'track-thumb-wrap');
+      thumb.append(createTrackThumbnail(campus));
+      const body = element('div', 'track-body');
+      const title = element('div', 'track-title');
+      title.append(element('strong', undefined, '珠海校区（导览）'), element('span', 'badge', '自由探索'));
+      body.append(title, element('p', 'track-en', 'Papercraft Campus Explorer'),
+        element('p', 'track-meta', '完整路网 · 沙盘 / 自由驾驶'),
+        element('p', 'track-best', '无计时、无对手、无随机障碍'));
+      tour.append(thumb, body);
+      tour.addEventListener('click', payload.onTour);
+      tour.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); payload.onTour(); }
+      });
+      grid.append(tour);
+    }
 
     for (const track of RACE_TRACKS) {
       const card = element('article', 'track-card');
