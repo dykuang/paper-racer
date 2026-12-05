@@ -883,7 +883,7 @@ export class Game {
         this.campusGuide.rotation.y=Math.atan2(-sample.tangent.x,-sample.tangent.z);
       }
       this.lighting.follow(this.car.root.position);
-      if (this.scenery) {
+      if (this.scenery && this.scenery.name.startsWith('biome-')) {
         const sun = this.lighting.sun;
         if (sun.castShadow) {
           sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); sun.shadow.updateMatrices(sun);

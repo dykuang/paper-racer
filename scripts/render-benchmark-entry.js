@@ -57,7 +57,8 @@ function draw(distance, gpuQueries) {
 function resources() {
   return { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures,
     programs: renderer.info.programs?.length ?? null, calls: renderer.info.render.calls,
-    triangles: renderer.info.render.triangles };
+    triangles: renderer.info.render.triangles,
+    biome: (game.scenery??game.world?.children.find(o=>o.name.startsWith('biome-'))) ? (game.scenery??game.world.children.find(o=>o.name.startsWith('biome-'))).children.filter(o=>o.isInstancedMesh&&o.visible&&o.count>0).reduce((acc,o)=>{acc.instances+=o.count;acc.triangles+=o.count*(o.geometry.index?.count??o.geometry.getAttribute('position').count)/3;return acc;},{instances:0,triangles:0}) : null };
 }
 async function resolveGPU(queries) {
   if (!timer || !queries.length) return { samples: [], reason: 'timer query unavailable' };

@@ -174,8 +174,11 @@ class PaperBatches {
       mesh.computeBoundingSphere();
     }
   }
-  update(keys:ReadonlySet<string>) {
-    for(const b of this.batches.values())this.compact(b,[...b.cells.keys()].filter(key=>keys.has(key)));
+  update(keys:ReadonlySet<string>, shadows=false) {
+    for(const [name,b] of this.batches){
+      b.mesh!.castShadow=shadows&&this.detailed&&!/window|door|bush|gable|sailboat/.test(name);
+      this.compact(b,[...b.cells.keys()].filter(key=>keys.has(key)));
+    }
   }
 }
 type BiomeController={near:PaperBatches;far:PaperBatches;cells:Map<string,Cell>};
@@ -202,7 +205,7 @@ export function updateBiomeScenery(root:THREE.Group, camera:THREE.Camera,
     if(casts||(seen&&cell.near))near.add(key);
     else if(seen)far.add(key);
   }
-  controller.near.update(near);controller.far.update(far);
+  controller.near.update(near,quality!=='low');controller.far.update(far);
 }
 export function biomeRenderStats(root:THREE.Group) {
   const c=controllers.get(root);

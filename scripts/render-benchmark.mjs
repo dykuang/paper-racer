@@ -85,6 +85,7 @@ async function run(url, version, scenario, quality) {
     const restarts = version==='after' ? await page.evaluate(()=>window.paperBenchmark.restartCheck(3)) : [];
     const result = { id, version, scenario, quality, environment, screenshot,
       drawCalls:summary(measurement.draws.map(x=>x.calls)), triangles:summary(measurement.draws.map(x=>x.triangles)),
+      biomeTriangles:summary(measurement.draws.flatMap(x=>x.biome?[x.biome.triangles]:[])),
       cpu:summary(measurement.cpu), cadence:summary(measurement.cadence), gpu:summary(measurement.gpu.samples),
       gpuUnavailableReason:measurement.gpu.reason, resources:measurement.resources, raw:measurement, restarts, pageErrors };
     report.runs.push(result);
@@ -148,10 +149,10 @@ async function checkInterface(url) {
     assert(acceleration.overlay&&acceleration.pixels>1000&&acceleration.glError===0,JSON.stringify(acceleration));
     await page.screenshot({path:resolve(out,'ui-speed-accelerating.png')});
     const effects=await page.evaluate(()=>window.paperBenchmark.motionCheck('brake'));
-    assert(!effects.overlay&&effects.marks>0&&effects.visible&&effects.glError===0,JSON.stringify(effects));
+    assert(!effects.overlay&&effects.pixels===0&&effects.marks>0&&effects.visible&&effects.glError===0,JSON.stringify(effects));
     await page.screenshot({path:resolve(out,'ui-speed-braking.png')});
     const driftEffects=await page.evaluate(()=>window.paperBenchmark.motionCheck('drift'));
-    assert(!driftEffects.overlay&&driftEffects.marks>0&&driftEffects.visible&&driftEffects.glError===0,JSON.stringify(driftEffects));
+    assert(!driftEffects.overlay&&driftEffects.pixels===0&&driftEffects.marks>0&&driftEffects.visible&&driftEffects.glError===0,JSON.stringify(driftEffects));
     await page.screenshot({path:resolve(out,'ui-speed-drift.png')});
     report.effects={acceleration,braking:effects,drift:driftEffects};
     step('drift HUD and mobile layout');
@@ -190,7 +191,8 @@ try {
     }
     after.delta = { cpuP95Ms: after.cpu.p95-before.cpu.p95, cadenceP95Ms: after.cadence.p95-before.cadence.p95,
       gpuP95Ms: before.gpu&&after.gpu ? after.gpu.p95-before.gpu.p95 : null,
-      triangleP95:after.triangles.p95-before.triangles.p95,drawCallP95:after.drawCalls.p95-before.drawCalls.p95 };
+      triangleP95:after.triangles.p95-before.triangles.p95,drawCallP95:after.drawCalls.p95-before.drawCalls.p95,
+      biomeTriangleP95:after.biomeTriangles&&before.biomeTriangles?after.biomeTriangles.p95-before.biomeTriangles.p95:null };
     if(after.quality==='medium' && after.cpu.p95>Math.max(before.cpu.p95*1.3,before.cpu.p95+3))
       warnings.push(after.id+': CPU p95 exceeded provisional +30% / +3 ms warning');
     if(after.quality==='medium' && after.gpu&&before.gpu && after.gpu.p95>Math.max(before.gpu.p95*1.3,before.gpu.p95+8))

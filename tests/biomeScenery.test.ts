@@ -47,6 +47,7 @@ describe('dedicated paper biomes', () => {
     expect(visible.cells).toBeGreaterThan(5);
     expect(visible.nearInstances).toBeLessThan(full.nearInstances);
     expect(visible.farInstances).toBeGreaterThan(0);
+    expect(visible.shadowInstances).toBe(0);
     expect(visible.triangles).toBeLessThan(full.triangles);
     const first=visible;
     camera.position.set(10000,8,10000);camera.lookAt(10100,0,10000);
@@ -59,6 +60,40 @@ describe('dedicated paper biomes', () => {
     expect(biomeRenderStats(root).triangles).toBeGreaterThan(0);
     expect(biomeRenderStats(root).triangles).toBeLessThanOrEqual(first.triangles);
     disposeScene(root);
+  });
+  it('keeps off-camera shadow casters, but low quality skips them',()=>{
+    const track=buildTrack(PAPER_LOOP),root=createBiomeScenery(track)!;
+    const p=track.samples[0]!.position;
+    const camera=new THREE.PerspectiveCamera(62,16/9,.1,1200);
+    camera.position.set(10000,8,10000);camera.lookAt(10100,0,10000);
+    const lightCamera=new THREE.OrthographicCamera(-100,100,100,-100,1,300);
+    lightCamera.position.copy(p).add(new THREE.Vector3(0,150,0));
+    lightCamera.up.set(0,0,-1);lightCamera.lookAt(p);lightCamera.updateMatrixWorld();
+    const shadow=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(lightCamera.projectionMatrix,lightCamera.matrixWorldInverse));
+    updateBiomeScenery(root,camera,p,'medium',300,shadow);
+    const medium=biomeRenderStats(root);
+    expect(medium.shadowInstances).toBeGreaterThan(0);
+    expect(medium.farInstances).toBe(0);
+    updateBiomeScenery(root,camera,p,'low',300,shadow);
+    expect(biomeRenderStats(root).triangles).toBe(0);
+    disposeScene(root);
+  });
+  it('reduces submitted biome geometry at poses around all three circuits',()=>{
+    for(const def of [PAPER_LOOP,FOLD_VALLEY,KRAFT_CANYON]){
+      const track=buildTrack(def),root=createBiomeScenery(track)!;
+      const full=biomeRenderStats(root).triangles;
+      const camera=new THREE.PerspectiveCamera(62,16/9,.1,1200);
+      let sum=0;
+      for(let i=0;i<12;i++){
+        const sample=track.samples[Math.floor(i*(track.samples.length-1)/12)]!;
+        camera.position.copy(sample.position).addScaledVector(sample.tangent,-12).add(new THREE.Vector3(0,7,0));
+        camera.lookAt(sample.position.clone().addScaledVector(sample.tangent,60));
+        updateBiomeScenery(root,camera,sample.position,'low',300);
+        sum+=biomeRenderStats(root).triangles;
+      }
+      expect(sum/12).toBeLessThan(full*.9);
+      disposeScene(root);
+    }
   });
   it('keeps the road inside the island and leaves other ground systems untouched',()=>{
     const track=buildTrack(PAPER_LOOP), island=islandBounds(track);
