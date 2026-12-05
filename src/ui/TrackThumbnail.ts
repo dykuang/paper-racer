@@ -1,5 +1,6 @@
 import type { TrackDef } from '../world/TrackData';
 import { CAMPUS_ROADS, CAMPUS_TRACK_ID } from '../world/CampusRoutes';
+import { trackBiome } from '../world/BiomeScenery';
 
 export function createTrackThumbnail(def: TrackDef, width = 260, height = 140): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -54,6 +55,25 @@ export function createTrackThumbnail(def: TrackDef, width = 260, height = 140): 
     offsetY + (z - minZ) * scale,
   ];
 
+  const biome = trackBiome(def.id);
+  if (biome) {
+    context.save();
+    const tones = biome === 'island' ? ['#86bbc4','#e7cf9e','#cdd8bd'] : biome === 'forest' ? ['#dce3ca','#8da678','#58795c'] : ['#ead8b9','#cfaa7d','#ac7958'];
+    context.fillStyle=tones[0]!; context.fillRect(0,0,width,height);
+    if(biome==='island') {
+      for(const [factor,tone] of [[1.27,tones[1]],[1.12,tones[2]]] as const) {
+        context.fillStyle=tone!;context.beginPath();context.ellipse(width/2,height/2,(maxX-minX)*scale*.60*factor,(maxZ-minZ)*scale*.60*factor,0,0,Math.PI*2);context.fill();
+      }
+    }
+    for(let i=0;i<28;i++){
+      const x=9+(i*47)%(width-18),y=9+(i*31)%(height-18);
+      context.fillStyle=tones[1+i%2]!;
+      if(biome==='forest'){context.beginPath();context.moveTo(x,y-7);context.lineTo(x-4,y+3);context.lineTo(x+4,y+3);context.closePath();context.fill();}
+      else if(biome==='canyon'){context.fillRect(x-6,y-2,12,4);context.fillRect(x-4,y-5,8,3);}
+      else if(Math.hypot((x-width/2)/(width*.42),(y-height/2)/(height*.46))>1){context.fillStyle='#e4efe0';context.fillRect(x-4,y,8,1);}
+    }
+    context.restore();
+  }
   const color = `#${def.theme.accent.toString(16).padStart(6, '0')}`;
   context.lineJoin = 'round';
   context.lineCap = 'round';
