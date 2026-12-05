@@ -5,6 +5,8 @@ import { HandSource } from '../input/HandSource';
 import { getTrackDef, resolveRaceTrack, RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
 import { buildTrack, createGround, createTrackMeshes, trackSurface, type BuiltTrack } from '../world/TrackBuilder';
 import { createScenery } from '../world/Scenery';
+import { PaperLighting } from '../world/PaperLighting';
+import { ContactShadow } from '../world/ContactShadow';
 import { createRaceEnvironment, type RaceEnvironment } from '../world/RaceEnvironment';
 import { createTutorialProps } from '../world/TutorialProps';
 import { generateObstacles, OBSTACLE_COLORS, ObstacleField, type ObstacleImpact } from '../world/Obstacles';
@@ -55,8 +57,7 @@ export class Game {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1200);
   private readonly cockpit = createCockpit();
-  private readonly hemisphere = new THREE.HemisphereLight(0xfdf8ee, 0xcdd8bd, 1.1);
-  private readonly sun = new THREE.DirectionalLight(0xfff6e8, 2);
+  private readonly lighting = new PaperLighting(this.scene);
   private readonly keyboard = new KeyboardSource();
   private readonly touch: TouchSource;
   private readonly hand: HandSource;
@@ -124,6 +125,7 @@ export class Game {
   private seed = 0;
   private obstacleField?: ObstacleField;
   private rivals: Rival[] = [];
+  private contactShadows: { car: CarModel; shadow: ContactShadow }[] = [];
   private confetti?: Confetti;
   private environment?: RaceEnvironment;
   private gear = 1;
@@ -218,7 +220,7 @@ export class Game {
 
     this.scene.background = new THREE.Color(0xf4efe4);
     this.scene.fog = new THREE.Fog(0xf4efe4, 150, 560);
-    this.addLighting();
+    this.lighting.setQuality(this.renderer, this.settings.shadowQuality());
     this.camera.add(this.cockpit.root);
     this.scene.add(this.camera);
 
@@ -285,6 +287,7 @@ export class Game {
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.clearWorld();
     disposeObject(this.cockpit.root);
+    this.lighting.dispose();
     this.renderer.dispose();
   }
 
@@ -430,6 +433,11 @@ export class Game {
     if (this.state === 'paused') this.overlay.hidden = true;
     this.screens.showSettings({
       account: this.account,
+      shadowQuality: this.settings.shadowQuality(),
+      onShadowQuality: (quality) => {
+        this.settings.setShadowQuality(quality);
+        this.lighting.setQuality(this.renderer, quality);
+      },
       onInputMode: (mode) => {
         this.settings.setDraftInputMode(mode);
         this.mutateAccount({ inputMode: mode });
@@ -443,6 +451,7 @@ export class Game {
       },
       onClearData: () => {
         this.settings.clearAll();
+        this.lighting.setQuality(this.renderer, this.settings.shadowQuality());
         this.settingsOpen = false;
         this.settingsReturn = null;
         this.account = null;
@@ -606,6 +615,11 @@ export class Game {
     const car = createCarModel(spec);
     group.add(car.root);
     this.car = car;
+    this.contactShadows = [car, ...this.rivals.map((rival) => rival.model)].map((model) => {
+      const shadow = new ContactShadow(model.root);
+      group.add(shadow.mesh);
+      return { car: model, shadow };
+    });
     const weather = def.kind === 'race' ? this.account?.weather ?? 'clear' : 'clear';
     const timeOfDay = def.kind === 'race' ? this.account?.timeOfDay ?? 'day' : 'day';
     this.environment = createRaceEnvironment(track, weather, timeOfDay);
@@ -619,11 +633,7 @@ export class Game {
     this.scene.fog = new THREE.Fog(night ? sky : weather === 'clear' ? def.theme.sky[1] : sky,
       weather === 'fog' ? 18 : night ? 65 : weather === 'rain' ? 80 : 150,
       weather === 'fog' ? 125 : night ? 240 : weather === 'rain' ? 300 : 560);
-    this.hemisphere.color.setHex(night ? 0xc5d8f1 : 0xfdf8ee);
-    this.hemisphere.groundColor.setHex(night ? 0x667b96 : 0xcdd8bd);
-    this.hemisphere.intensity = night ? 0.85 : weather === 'clear' ? 1.1 : 0.8;
-    this.sun.color.setHex(night ? 0xb7d0f3 : 0xfff6e8);
-    this.sun.intensity = night ? 0.65 : weather === 'clear' ? 2 : 1.15;
+    this.lighting.setEnvironment(weather, timeOfDay);
 
     let index = track.samples.findIndex((sample) => sample.distance >= startS);
     if (index < 0) index = 0;
@@ -661,6 +671,7 @@ export class Game {
     this.tutorial = undefined;
     this.obstacleField = undefined;
     this.rivals = [];
+    this.contactShadows = [];
     this.confetti = undefined;
     this.environment = undefined;
     this.cockpit.root.visible = false;
@@ -717,6 +728,16 @@ export class Game {
         speed: this.state === 'racing' || this.state === 'tutorial' ? this.vehicle.speed : 0,
         grounded: this.vertical.grounded,
       });
+    if (this.track && this.car) {
+      this.lighting.follow(this.car.root.position);
+      for (const entry of this.contactShadows) {
+        const isPlayer = entry.car === this.car;
+        const visible = entry.car.root.visible &&
+          entry.car.root.position.distanceToSquared(this.car.root.position) < 100 * 100;
+        entry.shadow.update(this.track, entry.car.root.position, entry.car.root.rotation.y,
+          this.lighting.contactOpacity, visible, isPlayer ? this.lastTrackIndex : undefined);
+      }
+    }
     this.updateHud();
     this.updateDebug();
     this.renderer.render(this.scene, this.camera);
@@ -1254,7 +1275,7 @@ export class Game {
         `steer ${this.lastInput.steer.toFixed(2)}  throttle ${this.lastInput.throttle.toFixed(2)}`,
         `brake ${this.lastInput.brake.toFixed(2)}  handbrake ${this.lastInput.handbrake}`,
         `input ${this.lastInput.steerSource ?? this.effectiveInputMode()}  camera ${this.cameraMode}`,
-        `seed ${this.seed}`,
+        `seed ${this.seed}  shadows ${this.settings.shadowQuality()}`,
       ].join('\n');
     }
 
@@ -1305,20 +1326,6 @@ export class Game {
       this.tutorialMessageElement.dataset.status = '';
       this.refreshTutorialMessage();
     }, 1200);
-  }
-
-  private addLighting(): void {
-    this.scene.add(this.hemisphere);
-    const sun = this.sun;
-    sun.position.set(60, 90, 40);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.bias = -0.0005;
-    sun.shadow.camera.left = -260;
-    sun.shadow.camera.right = 260;
-    sun.shadow.camera.top = 260;
-    sun.shadow.camera.bottom = -260;
-    this.scene.add(sun);
   }
 
   private readonly resize = (): void => {

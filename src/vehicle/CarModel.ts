@@ -33,6 +33,7 @@ function material(color: number): THREE.MeshStandardMaterial {
 function outlined(geometry: THREE.BufferGeometry, surface: THREE.Material, edgeColor = 0x514b43): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, surface);
   mesh.castShadow = true;
+  mesh.receiveShadow = true;
   mesh.add(new THREE.LineSegments(
     new THREE.EdgesGeometry(geometry, 25),
     new THREE.LineBasicMaterial({ color: edgeColor }),
@@ -165,6 +166,7 @@ export function createCarModel(spec: CarSpec): CarModel {
       steeringPivot.position.set(side * (width / 2 + 0.06), 0.38, z);
       const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial);
       wheel.castShadow = true;
+      wheel.receiveShadow = true;
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.025, 10), hubMaterial);
       hub.rotation.z = Math.PI / 2;
       hub.position.x = side * 0.14;
