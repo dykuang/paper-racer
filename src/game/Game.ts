@@ -13,6 +13,8 @@ import { createRaceEnvironment, type RaceEnvironment } from '../world/RaceEnviro
 import { createTutorialProps } from '../world/TutorialProps';
 import { generateObstacles, OBSTACLE_COLORS, ObstacleField, type ObstacleImpact } from '../world/Obstacles';
 import { Confetti } from '../world/Confetti';
+import { PaperMotion, speedFeedback, shakeStrength } from '../world/PaperMotion';
+import { SpeedLines } from '../ui/SpeedLines';
 import { TUTORIAL_STATIONS } from '../world/TutorialData';
 import { getCar, type CarSpec } from '../vehicle/carData';
 import {
@@ -130,6 +132,13 @@ export class Game {
   private rivals: Rival[] = [];
   private contactShadows: { car: CarModel; shadow: ContactShadow }[] = [];
   private confetti?: Confetti;
+  private motion?: PaperMotion;
+  private readonly speedLines = new SpeedLines();
+  private reducedMotion = this.settings.reducedMotion();
+  private speedEffect = 0;
+  private previousSpeed = 0;
+  private shakeAmount = 0;
+  private shakePhase = 0;
   private environment?: RaceEnvironment;
   private gear = 1;
   private collisionCooldown = 0;
@@ -292,6 +301,7 @@ export class Game {
     disposeScene(this.cockpit.root);
     this.lighting.dispose();
     this.sky.dispose();
+    this.speedLines.dispose();
     this.renderer.dispose();
   }
 
@@ -438,10 +448,13 @@ export class Game {
     this.screens.showSettings({
       account: this.account,
       shadowQuality: this.settings.shadowQuality(),
+      reducedMotion: this.reducedMotion,
+      onReducedMotion: (value) => { this.settings.setReducedMotion(value); this.reducedMotion = value; },
       onShadowQuality: (quality) => {
         this.settings.setShadowQuality(quality);
         this.lighting.setQuality(this.renderer, quality);
         this.environment?.setQuality(quality);
+        this.motion?.setQuality(quality);
       },
       onInputMode: (mode) => {
         this.settings.setDraftInputMode(mode);
@@ -456,6 +469,7 @@ export class Game {
       },
       onClearData: () => {
         this.settings.clearAll();
+        this.reducedMotion = this.settings.reducedMotion();
         this.lighting.setQuality(this.renderer, this.settings.shadowQuality());
         this.environment?.setQuality(this.settings.shadowQuality());
         this.settingsOpen = false;
@@ -558,7 +572,7 @@ export class Game {
     this.gear = 1;
     this.raceDistance = 0;
     this.tutorial = undefined;
-    this.race = new RaceSession(def.laps, account.name, def.layoutId ?? def.id);
+    this.race = new RaceSession(def.laps, account.name, def.layoutId ?? def.id, def.closed);
     this.elapsed = 0;
     this.countdownLeft = COUNTDOWN_SECONDS;
     this.goVisibleUntil = 0;
@@ -616,6 +630,10 @@ export class Game {
     this.rivals = def.kind === 'race' ? createRivals(track, group) : [];
     this.confetti = new Confetti();
     group.add(this.confetti.mesh);
+    this.motion = new PaperMotion(weather === 'rain');
+    this.motion.setQuality(this.settings.shadowQuality());
+    group.add(this.motion.root);
+    this.speedEffect = this.previousSpeed = this.shakeAmount = this.shakePhase = 0;
     this.collisionCooldown = 0;
     this.handlingPenalty = 0;
     this.cameraShake = 0;
@@ -677,6 +695,8 @@ export class Game {
     this.rivals = [];
     this.contactShadows = [];
     this.confetti = undefined;
+    this.motion = undefined;
+    this.speedLines.update(0,0);
     this.environment = undefined;
     this.cockpit.root.visible = false;
   }
@@ -726,6 +746,13 @@ export class Game {
     if (this.state === 'racing' || this.state === 'tutorial') this.tickDrive(frameDt);
     if (this.state === 'racing' || this.state === 'tutorial') this.confetti?.update(frameDt);
 
+    const driving = this.state === 'racing' || this.state === 'tutorial';
+    const acceleration = frameDt > 0 ? (this.vehicle.speed - this.previousSpeed) / frameDt : 0;
+    this.previousSpeed = this.vehicle.speed;
+    const feedback = driving ? speedFeedback(this.vehicle.speed, this.spec.topSpeed / 3.6, acceleration, this.reducedMotion) : 0;
+    this.speedEffect = this.reducedMotion ? 0 : THREE.MathUtils.lerp(this.speedEffect, feedback, 1 - Math.exp(-5 * frameDt));
+    this.speedLines.update(driving ? this.speedEffect : 0, frameDt);
+    if (this.track && this.state !== 'paused') this.motion?.update(this.track, this.vehicle, this.lastInput, this.vertical.grounded, this.lastTrackIndex, frameDt, driving);
     if (this.world) {
       this.updateCamera(frameDt);
       const visualDt = this.state === 'paused' ? 0 : frameDt;
@@ -836,7 +863,7 @@ export class Game {
     const vx = -Math.sin(next.yaw) * next.speed + Math.cos(next.yaw) * next.lateralSpeed;
     const vz = -Math.cos(next.yaw) * next.speed - Math.sin(next.yaw) * next.lateralSpeed;
     const surface = trackSurface(projectionNext, halfWidth, vx, vz);
-    this.vertical = stepVertical(this.vertical, surface.height, surface.speed, dt);
+    this.vertical = stepVertical(this.vertical, surface.height, surface.speed, dt, Math.hypot(vx, vz));
     if (this.state === 'racing') {
       this.showObstacleImpacts(stepRivals(this.track, this.rivals, this.obstacleField, dt, grip), false);
     }
@@ -849,7 +876,8 @@ export class Game {
       next = impact.vehicle;
       if (impact.impactSpeed > 1 && this.collisionCooldown === 0) {
         this.handlingPenalty = 0.2;
-        this.cameraShake = 0.15;
+        this.cameraShake = 0.25;
+        this.shakeAmount = shakeStrength(impact.impactSpeed);
         this.collisionCooldown = 0.25;
         this.confetti?.burst(impact.contactX, impact.contactZ, impact.impactSpeed, [
           0xf4efe4, this.track.def.theme.accent, rival.spec.bodyColor,
@@ -867,15 +895,19 @@ export class Game {
     this.lastTrackIndex = projectionAfter.index;
     if (this.state === 'racing') {
       let delta = projectionAfter.alongS - this.lastAlongS;
-      if (delta > this.track.length / 2) delta -= this.track.length;
-      if (delta < -this.track.length / 2) delta += this.track.length;
+      if (this.track.def.closed) {
+        if (delta > this.track.length / 2) delta -= this.track.length;
+        if (delta < -this.track.length / 2) delta += this.track.length;
+      }
       this.raceDistance += delta;
     }
     this.lastAlongS = projectionAfter.alongS;
     this.vehicle = next;
 
     if (this.state === 'racing' && this.race) {
-      const update = this.race.update(projectionAfter.alongT, dt);
+      const onRoute = Math.abs(projectionAfter.lateralOffset) <= halfWidth + 0.5 &&
+        Math.hypot(next.x-projectionAfter.position.x,next.z-projectionAfter.position.z) <= halfWidth + 0.5;
+      const update = this.race.update(projectionAfter.alongT, dt, onRoute);
       if (update.finished) {
         this.finishRace();
         return;
@@ -898,14 +930,15 @@ export class Game {
 
   private showObstacleImpacts(impacts: readonly ObstacleImpact[], player: boolean): void {
     for (const impact of impacts) {
-      if (impact.destroyed) {
+      if (impact.impactSpeed > 2) {
         this.confetti?.burst(impact.contactX, impact.contactZ, impact.impactSpeed, [
           OBSTACLE_COLORS[impact.obstacle.type], 0xf4efe4, 0xc4b493,
         ], impact.obstacle.y);
       }
       if (player && impact.impactSpeed > 1 && this.collisionCooldown === 0) {
         this.handlingPenalty = impact.destroyed ? 0.12 : 0.4;
-        this.cameraShake = impact.destroyed ? 0.1 : 0.25;
+        this.cameraShake = 0.25;
+        this.shakeAmount = shakeStrength(impact.impactSpeed);
         this.collisionCooldown = 0.25;
       }
     }
@@ -1050,7 +1083,8 @@ export class Game {
 
   private resetVehicle(): void {
     if (!this.track) return;
-    const projection = this.track.project(this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z));
+    const projection = this.track.project(this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z), this.lastTrackIndex);
+    this.motion?.breakTrail();
     const yaw = Math.atan2(-projection.tangent.x, -projection.tangent.z);
     this.vehicle = createVehicleState(projection.position.x, projection.position.z, yaw);
     this.vertical = { y: projection.position.y, speed: 0, grounded: true };
@@ -1142,19 +1176,18 @@ export class Game {
       this.camera.position.lerp(this.targetCameraPosition, 1 - Math.exp(-8 * dt));
       this.smoothedLookAt.lerp(this.targetLookAt, 1 - Math.exp(-12 * dt));
       this.camera.lookAt(this.smoothedLookAt);
-      const top = this.spec.topSpeed / 3.6;
-      this.camera.fov = 62 + 14 * Math.min(1, Math.abs(this.vehicle.speed) / top);
+      this.camera.fov = 62 + 10 * this.speedEffect;
     } else {
       this.camera.position.lerp(this.desiredCamera, 1 - Math.exp(-18 * dt));
-      this.camera.fov = 70;
+      this.camera.fov = 70 + 5 * this.speedEffect;
       this.camera.lookAt(this.desiredLookAt);
       this.smoothedLookAt.copy(this.desiredLookAt);
     }
-    if (this.cameraShake > 0) {
-      const intensity = 0.12 * this.cameraShake / 0.25;
-      this.camera.position.x += (Math.random() - 0.5) * intensity;
-      this.camera.position.y = Math.max(0.8, this.camera.position.y + (Math.random() - 0.5) * intensity);
-      this.camera.position.z += (Math.random() - 0.5) * intensity;
+    if (!this.reducedMotion && this.cameraShake > 0 && this.state !== 'paused') {
+      this.shakePhase += dt * 48;
+      const intensity = 0.055 * this.shakeAmount * (this.cameraShake / 0.25) ** 2;
+      this.camera.position.x += Math.sin(this.shakePhase) * intensity;
+      this.camera.position.y = Math.max(0.8, this.camera.position.y + Math.sin(this.shakePhase * 1.3) * intensity);
     }
     this.camera.updateProjectionMatrix();
   }
@@ -1163,6 +1196,7 @@ export class Game {
 
   private setHudVisible(visible: boolean): void {
     this.hud.hidden = !visible;
+    if (!visible) this.speedLines.update(0,0);
     if (!visible) {
       this.countdownElement.hidden = true;
       this.debugElement.hidden = true;

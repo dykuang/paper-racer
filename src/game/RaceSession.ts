@@ -28,6 +28,7 @@ export class RaceSession {
     readonly laps: number,
     account = 'guest',
     trackId = 'paper-loop',
+    readonly closed = true,
   ) {
     this.bestKey = bestLapKey(account, trackId);
     this.previousBest = this.loadBest();
@@ -38,10 +39,24 @@ export class RaceSession {
     return this.lap > this.laps;
   }
 
-  update(alongT: number, dt: number): LapUpdate {
+  update(alongT: number, dt: number, onRoute = true): LapUpdate {
     this.totalTime += dt;
     this.lapTime += dt;
 
+    if (this.finished || !onRoute) return this.snapshot();
+    if (!this.closed) {
+      // Single-stage point-to-point: no seam wrap and no finish without ordered gates.
+      if (alongT >= this.lastAlongT && alongT <= this.lastAlongT + 0.5) {
+        while (this.nextCheckpoint < CHECKPOINTS && this.lastAlongT < this.nextCheckpoint / CHECKPOINTS && alongT >= this.nextCheckpoint / CHECKPOINTS - 0.005) this.nextCheckpoint++;
+        if (this.nextCheckpoint === CHECKPOINTS && alongT >= 1 - 1e-8) {
+          this.splitTimes.push(this.lapTime);
+          if (this.lapTime < this.bestLap) { this.bestLap = this.lapTime; this.saveBest(this.bestLap); }
+          this.lap = this.laps + 1;
+        }
+      }
+      this.lastAlongT = alongT;
+      return this.snapshot();
+    }
     if (alongT < this.lastAlongT - 0.5) {
       if (this.nextCheckpoint === CHECKPOINTS) {
         this.splitTimes.push(this.lapTime);

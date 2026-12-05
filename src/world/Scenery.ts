@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from './TrackBuilder';
+import { CAMPUS_ROADS, CAMPUS_TRACK_ID, campusRoadDistance } from './CampusRoutes';
 import { createPaperMaterial, paperFoldUV } from './PaperMaterial';
 
 const TREE_COUNT = 80;
@@ -22,6 +23,7 @@ export function createScenery(track: BuiltTrack): THREE.Group {
       const offset = track.def.width / 2 + 12 + (i % 5) * 5;
       const x = sample.position.x + sample.right.x * offset * side;
       const z = sample.position.z + sample.right.z * offset * side;
+      if (track.def.id === CAMPUS_TRACK_ID && CAMPUS_ROADS.some(road => campusRoadDistance(x,z,road) < track.def.width/2+5)) continue;
       const scale = 0.78 + (i % 4) * 0.12;
       transform.position.set(x, 1, z);
       transform.rotation.set(0, i * 0.37, 0);
@@ -35,6 +37,7 @@ export function createScenery(track: BuiltTrack): THREE.Group {
     }
   }
 
+  trunkInstances.count = crownInstances.count = instance;
   trunkInstances.instanceMatrix.needsUpdate = true;
   crownInstances.instanceMatrix.needsUpdate = true;
   trunkInstances.computeBoundingSphere();

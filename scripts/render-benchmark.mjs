@@ -110,8 +110,15 @@ try {
   for(const after of report.runs.filter(r=>r.version==='after')) {
     const before = report.runs.find(r=>r.version==='before'&&r.scenario.track===after.scenario.track);
     if(!before) continue;
-    if(before.environment.layout!==after.environment.layout || Math.abs(before.environment.trackLength-after.environment.trackLength)>1e-5)
+    if(before.environment.layout!==after.environment.layout || Math.abs(before.environment.trackLength-after.environment.trackLength)>1e-5) {
+      // Campus v2 deliberately changes topology and elevation; old route is not comparable.
+      if(after.scenario.track==='sysu-zhuhai' && after.environment.layout?.includes(':campus-v2:')) {
+        warnings.push(after.id+': campus v2 is a new route; no matched-route delta');
+        continue;
+      }
       errors.push(after.id+': baseline/candidate route mismatch');
+      continue;
+    }
     after.delta = { cpuP95Ms: after.cpu.p95-before.cpu.p95, cadenceP95Ms: after.cadence.p95-before.cadence.p95,
       gpuP95Ms: before.gpu&&after.gpu ? after.gpu.p95-before.gpu.p95 : null };
     if(after.quality==='medium' && after.cpu.p95>Math.max(before.cpu.p95*1.3,before.cpu.p95+3))

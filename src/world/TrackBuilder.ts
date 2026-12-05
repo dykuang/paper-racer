@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { TrackDef } from './TrackData';
+import { CAMPUS_TRACK_ID } from './CampusRoutes';
 import { createPaperMaterial, paperGroundUV, PAPER_PRESETS } from './PaperMaterial';
 
 export type TrackSample = {
@@ -41,7 +42,7 @@ export function buildTrack(def: TrackDef, segments = 1000): BuiltTrack {
     const t = i / segments;
     const position = curve.getPointAt(t);
     const bump = (center: number): number => 4 * Math.exp(-(((t - center) / 0.018) ** 2));
-    position.y = def.kind === 'race' ? 5 * (1 - Math.cos(t * Math.PI * 4)) +
+    position.y = def.kind === 'race' && def.id !== CAMPUS_TRACK_ID ? 5 * (1 - Math.cos(t * Math.PI * 4)) +
       2 * (1 - Math.cos(t * Math.PI * 10)) + bump(0.31) + bump(0.68) : 0;
     const tangent = curve.getTangentAt(t).setY(0).normalize();
     const right = tangent.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
@@ -195,6 +196,7 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
   const bank = new THREE.Mesh(bankGeometry, createPaperMaterial('landscape', def.theme.grass, { side: THREE.DoubleSide }));
   bank.receiveShadow = true;
   group.add(bank);
+  // At-grade campus junctions share the ground; overlapping shoulders would cover the active road.
 
   const shoulderGeometry = new THREE.BufferGeometry();
   const shoulderIndices: number[] = [];
@@ -222,7 +224,10 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
     createPaperMaterial('cutEdge', 0xe7d9bb, { side: THREE.DoubleSide }),
   );
   shoulder.receiveShadow = true;
-  group.add(shoulder);
+  if (def.id === CAMPUS_TRACK_ID) {
+    shoulder.geometry.dispose();
+    (shoulder.material as THREE.Material).dispose();
+  } else group.add(shoulder);
 
   const lineMaterial = new THREE.MeshStandardMaterial({ color: 0xf3eddf, roughness: 1 });
   const lineGeometry = new THREE.BoxGeometry(0.14, 0.035, 2.4);
@@ -238,14 +243,14 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
     group.add(dash);
   }
 
-  if (def.closed) {
-    const start = samples[0]!;
+  if (def.kind === 'race') for (const [start, name] of (def.closed ? [[samples[0]!, 'start-finish']] : [[samples[0]!, 'start'], [samples.at(-1)!, 'finish']]) as [TrackSample, string][]) {
     const startLine = new THREE.Mesh(
       new THREE.BoxGeometry(def.width, 0.04, 1.3),
       new THREE.MeshStandardMaterial({ color: 0x302f2c, roughness: 1 }),
     );
     startLine.position.copy(start.position).add(new THREE.Vector3(0, 0.055, 0));
     startLine.rotation.y = Math.atan2(-start.tangent.x, -start.tangent.z);
+    startLine.name = name;
     startLine.receiveShadow = true;
     group.add(startLine);
     for (let i = 0; i < 8; i += 1) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { PAPER_LOOP, RACE_TRACKS, TUTORIAL_TRACK } from '../src/world/TrackData';
+import { PAPER_LOOP, RACE_TRACKS, SYSU_ZHUHAI, TUTORIAL_TRACK } from '../src/world/TrackData';
 import { TUTORIAL_STATIONS } from '../src/world/TutorialData';
 import { buildTrack } from '../src/world/TrackBuilder';
 
@@ -35,13 +35,14 @@ describe('track sampling and projection', () => {
   });
 
   it('adds substantial smooth hills only to race tracks', () => {
-    for (const def of RACE_TRACKS) {
+    for (const def of RACE_TRACKS.filter(d=>d.id!==SYSU_ZHUHAI.id)) {
       const track = buildTrack(def);
       expect(Math.max(...track.samples.map((sample) => sample.position.y))).toBeGreaterThan(14);
       expect(track.samples[0]!.tangent.y).toBeCloseTo(track.samples.at(-1)!.tangent.y, 5);
       expect(Math.max(...track.samples.map((sample) => Math.abs(sample.tangent.y)))).toBeLessThan(0.4);
     }
     expect(buildTrack(TUTORIAL_TRACK).samples.every((sample) => sample.position.y === 0)).toBe(true);
+    expect(buildTrack(SYSU_ZHUHAI).samples.every((sample) => sample.position.y === 0)).toBe(true);
   });
 
   it('projects continuously between samples and across both ends of open and closed tracks', () => {
@@ -67,7 +68,7 @@ describe('track sampling and projection', () => {
     expect(track.samples[0]!.position.distanceTo(track.samples.at(-1)!.position)).toBeGreaterThan(70);
   });
 
-  it('builds all four race tracks as closed loops', () => {
+  it('builds default race track definitions as closed loops', () => {
     expect(RACE_TRACKS.map((track) => track.id)).toEqual(['paper-loop', 'fold-valley', 'kraft-canyon', 'sysu-zhuhai']);
     for (const def of RACE_TRACKS) {
       const track = buildTrack(def);
@@ -79,7 +80,7 @@ describe('track sampling and projection', () => {
   });
 
   it('keeps distant sections of each more winding race course separated', () => {
-    for (const def of RACE_TRACKS) {
+    for (const def of RACE_TRACKS.filter(d=>d.id!==SYSU_ZHUHAI.id)) {
       expect(def.points.length).toBeGreaterThan(12);
       const track = buildTrack(def);
       for (let i = 0; i < 1000; i += 4) {

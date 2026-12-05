@@ -44,6 +44,19 @@ describe('race lap progression', () => {
     expect(session.snapshot().bestLap).toBeCloseTo(2.25);
   });
 
+  it('finishes a point-to-point race only after ordered checkpoints and the finish',()=>{
+    const session=new RaceSession(1,'test','open',false);
+    session.update(1,1);
+    expect(session.finished).toBe(false);
+    session.update(0,0);
+    for(let k=1;k<8;k++)session.update(k/8,1);
+    session.update(1,1,false);
+    expect(session.finished).toBe(false);
+    session.update(1,1,true);
+    expect(session.finished).toBe(true);
+    expect(session.snapshot().splitTimes).toHaveLength(1);
+  });
+
   it('formats lap times with rounded milliseconds and carry', () => {
     expect(formatTime(31.2)).toBe('00:31.200');
     expect(formatTime(95.432)).toBe('01:35.432');

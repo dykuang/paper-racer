@@ -7,7 +7,7 @@
 // All edges are bidirectional in the game; real traffic restrictions do not apply.
 type Point = [number, number];
 export const CAMPUS_TRACK_ID = 'sysu-zhuhai';
-const JUNCTIONS: Point[] = ([
+export const CAMPUS_JUNCTIONS: Point[] = ([
   [-320, -100], [-150, -55], [20, -5], [270, 65], // 0–3: main avenue
   [-320, 45], [-165, 100], [-5, 145], // 4–6: western / teaching area
   [55, 300], [210, 350], [300, 205], // 7–9: southern lakeside return
@@ -17,16 +17,16 @@ export const CAMPUS_EDGES: [number, number][] = [
   [0, 1], [1, 2], [2, 3], [0, 4], [4, 5], [5, 6], [6, 2],
   [1, 5], [6, 7], [7, 8], [8, 9], [9, 3], [1, 10], [10, 11], [11, 2],
 ];
-export const CAMPUS_ROADS: Point[][] = CAMPUS_EDGES.map(([a, b]) => [JUNCTIONS[a]!, JUNCTIONS[b]!]);
+export const CAMPUS_ROADS: Point[][] = CAMPUS_EDGES.map(([a, b]) => [CAMPUS_JUNCTIONS[a]!, CAMPUS_JUNCTIONS[b]!]);
 
 function edgeLength(a: number, b: number): number {
-  const p = JUNCTIONS[a]!;
-  const q = JUNCTIONS[b]!;
+  const p = CAMPUS_JUNCTIONS[a]!;
+  const q = CAMPUS_JUNCTIONS[b]!;
   return Math.hypot(p[0] - q[0], p[1] - q[1]);
 }
 
 function findCycles(): number[][] {
-  const neighbors: number[][] = JUNCTIONS.map(() => []);
+  const neighbors: number[][] = CAMPUS_JUNCTIONS.map(() => []);
   for (const [a, b] of CAMPUS_EDGES) {
     neighbors[a]!.push(b);
     neighbors[b]!.push(a);
@@ -49,13 +49,13 @@ function findCycles(): number[][] {
   return cycles.sort((a, b) => a.length - b.length).map(({ nodes }) => nodes);
 }
 
-function racePoints(nodes: number[]): Point[] {
+function racePoints(nodes: number[], closed: boolean): Point[] {
   const points: Point[] = [];
   let longest = 0;
   let start = 0;
-  for (let i = 0; i < nodes.length; i += 1) {
-    const a = JUNCTIONS[nodes[i]!]!;
-    const b = JUNCTIONS[nodes[(i + 1) % nodes.length]!]!;
+  for (let i = 0; i < nodes.length - (closed ? 0 : 1); i += 1) {
+    const a = CAMPUS_JUNCTIONS[nodes[i]!]!;
+    const b = CAMPUS_JUNCTIONS[nodes[(i + 1) % nodes.length]!]!;
     const length = edgeLength(nodes[i]!, nodes[(i + 1) % nodes.length]!);
     if (length > longest) {
       longest = length;
@@ -63,26 +63,47 @@ function racePoints(nodes: number[]): Point[] {
     }
     // Trim junction corners before the existing Catmull-Rom smoothing.
     const cut = Math.min(24 / length, 0.15);
-    for (const t of [cut, 1 / 3, 0.5, 2 / 3, 1 - cut]) {
+    const fractions = [cut, 1 / 3, 0.5, 2 / 3, 1 - cut];
+    if (!closed && i === 0) fractions.unshift(0);
+    if (!closed && i === nodes.length - 2) fractions.push(1);
+    for (const t of fractions) {
       points.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
     }
   }
-  return [...points.slice(start), ...points.slice(0, start)];
+  return closed ? [...points.slice(start), ...points.slice(0, start)] : points;
 }
 
-export type CampusRoute = { id: string; name: string; nodes: number[]; points: Point[] };
+export type CampusRoute = { id: string; name: string; nodes: number[]; points: Point[]; closed: boolean };
+export function campusRouteEdges(route: Pick<CampusRoute, 'nodes' | 'closed'>): [number, number][] {
+  return route.nodes.slice(0, route.closed ? undefined : -1).map((node, i) =>
+    [node, route.nodes[(i + 1) % route.nodes.length]!] );
+}
 
-// Version the layout IDs whenever the network or geometry changes so records
-// from different courses/directions are never compared.
-export const CAMPUS_ROUTES: CampusRoute[] = findCycles().flatMap((cycle, index) =>
-  [false, true].map((reverse) => {
-    const nodes = reverse ? [...cycle].reverse() : [...cycle];
-    return {
-      id: `${CAMPUS_TRACK_ID}:campus-v1:${index + 1}:${reverse ? 'reverse' : 'forward'}`,
-      name: `路线 ${index + 1} · ${reverse ? '反向' : '正向'}`,
-      nodes,
-      points: racePoints(nodes),
-    };
+// Edge-simple trails may revisit a junction, but never immediately reverse or reuse a road.
+const openTrails: number[][] = [
+  [0,4,5,6,7,8,9,3], [10,11,2,3,9,8,7,6,5,4],
+  [4,0,1,10,11,2,6,7,8,9,3], [10,1,0,4,5,6,2,3,9],
+  [0,1,10,11,2,1,5,6,7,8,9,3],
+  [11,10,1,5,4,0,1,2,6,7,8,9,3],
+];
+// Two loops meet at junction 1, traversing different roads on each visit.
+const crossingLoops: number[][] = [[1,0,4,5,1,10,11,2]];
+const edgeKeys = new Set(CAMPUS_EDGES.map(([a,b]) => [Math.min(a,b), Math.max(a,b)].join(':')));
+const candidates = [
+  ...findCycles().map(nodes => ({ nodes, closed: true })),
+  ...crossingLoops.map(nodes => ({ nodes, closed: true })),
+  ...openTrails.map(nodes => ({ nodes, closed: false })),
+].filter(route => {
+  const keys = campusRouteEdges(route).map(([a,b]) => [Math.min(a,b),Math.max(a,b)].join(':'));
+  return keys.every(key => edgeKeys.has(key)) && new Set(keys).size === keys.length;
+});
+export const CAMPUS_ROUTES: CampusRoute[] = candidates.flatMap((route, index) =>
+  [false, true].map(reverse => {
+    const nodes = reverse ? [...route.nodes].reverse() : [...route.nodes];
+    const crossing = new Set(nodes).size < nodes.length;
+    return { id: `${CAMPUS_TRACK_ID}:campus-v2:${index + 1}:${reverse ? 'reverse' : 'forward'}`,
+      name: `路线 ${index + 1} · ${crossing ? '交叉' : route.closed ? '环线' : '单程'} · ${reverse ? '反向' : '正向'}`,
+      nodes, closed: route.closed, points: racePoints(nodes, route.closed) };
   }),
 );
 
