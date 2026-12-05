@@ -41,6 +41,7 @@ export type RaceSummary = {
   seed: number;
   laps: number;
   totalTime: number;
+  penaltyTime?: number;
   splits: number[];
   bestLap: number;
   previousBest: number;
@@ -485,6 +486,7 @@ export class Screens {
 
     const rows = element('div', 'result-rows');
     rows.append(resultRow('车辆', summary.carName));
+    rows.append(resultRow('赛道罚时', `+${(summary.penaltyTime ?? 0).toFixed(2)} s`));
     rows.append(resultRow('名次', `${summary.position} / ${summary.entrants}`));
     rows.append(resultRow(summary.track.closed?'圈数':'赛段', `${summary.splits.length} / ${summary.laps}`));
     rows.append(resultRow(summary.track.closed?'最佳圈':'最佳用时', formatTime(summary.bestLap)));

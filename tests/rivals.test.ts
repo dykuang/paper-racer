@@ -154,6 +154,13 @@ describe('race opponents', () => {
     expect(field.active).toHaveLength(0);
   });
 
+  it('gives rivals car-dependent competitive straight-line speed targets and throttle',()=>{
+    const track=buildTrack(PAPER_LOOP);
+    const rivals=createRivals(track,new THREE.Group());
+    expect(rivals.every(r=>r.targetSpeed>30 && r.targetSpeed<=r.spec.topSpeed/3.6)).toBe(true);
+    stepRivals(track,rivals,new ObstacleField([]),0.1);
+    expect(rivals.every(r=>r.throttle>0)).toBe(true);
+  });
   it('reduces rival acceleration and braking on a wet track', () => {
     const track = buildTrack(PAPER_LOOP);
     const dry = createRivals(track, new THREE.Group())[0]!;

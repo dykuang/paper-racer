@@ -21,7 +21,7 @@
         <div id="gear-controls" hidden>
           <div class="gear-readout"><span id="gear-mode">自动挡 AT</span><strong id="gear-display">1</strong><span class="gear-caption">GEAR / 挡位</span></div>
           <div class="gear-buttons"><button id="gear-down" type="button" aria-label="降挡">−</button><button id="gear-up" type="button" aria-label="升挡">+</button></div>
-          <button id="direction-button" type="button" aria-pressed="false">R 倒车 · R</button>
+          <button id="direction-button" type="button" aria-pressed="false">切换方向 · R</button>
           <button id="transmission-button" type="button" aria-pressed="false">AT → MT · M</button>
         </div>
         <div class="stats">
@@ -40,6 +40,7 @@
           <div class="stat">
             <span id="time-label">圈速</span>
             <strong id="time">00:00.000</strong>
+            <small id="race-penalty" hidden style="color:#a74228;font-size:10px"></small>
           </div>
           <div class="stat" id="best-stat">
             <span id="best-label">最佳圈</span>

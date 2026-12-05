@@ -153,6 +153,12 @@ export class Game {
   private shakePhase = 0;
   private environment?: RaceEnvironment;
   private gear = 1;
+  private impactRoll = 0;
+  private impactPitch = 0;
+  private impactRollVelocity = 0;
+  private impactPitchVelocity = 0;
+  private rolloverTime = 0;
+  private rolloverDirection = 1;
   private collisionCooldown = 0;
   private handlingPenalty = 0;
   private cameraShake = 0;
@@ -671,6 +677,7 @@ export class Game {
       this.campusGuide.name = 'campus-route-guide'; group.add(this.campusGuide);
     }
     this.speedEffect = this.previousSpeed = this.shakeAmount = this.shakePhase = 0;
+    this.clearImpactPose();
     this.collisionCooldown = 0;
     this.handlingPenalty = 0;
     this.cameraShake = 0;
@@ -789,10 +796,22 @@ export class Game {
     const driving = this.state === 'racing' || this.state === 'tutorial';
     const acceleration = frameDt > 0 ? (this.vehicle.speed - this.previousSpeed) / frameDt : 0;
     this.previousSpeed = this.vehicle.speed;
-    const feedback = driving ? speedFeedback(this.vehicle.speed, this.spec.topSpeed / 3.6, acceleration, this.reducedMotion) : 0;
-    this.speedEffect = this.reducedMotion ? 0 : THREE.MathUtils.lerp(this.speedEffect, feedback, 1 - Math.exp(-5 * frameDt));
+    const braking = this.lastInput.brake > 0.12 || this.lastInput.handbrake;
+    const feedback = driving && !braking && acceleration >= -1.5 ? speedFeedback(this.vehicle.speed, this.spec.topSpeed / 3.6, acceleration, this.reducedMotion) : 0;
+    this.speedEffect = this.reducedMotion || braking ? 0 : THREE.MathUtils.lerp(this.speedEffect, feedback, 1 - Math.exp(-(feedback < this.speedEffect ? 16 : 4) * frameDt));
     this.speedLines.update(driving ? this.speedEffect : 0, frameDt);
-    if (this.track && this.state !== 'paused') this.motion?.update(this.track, this.vehicle, this.lastInput, this.vertical.grounded, this.lastTrackIndex, frameDt, driving, false);
+    if (this.track && this.state !== 'paused') {
+      if (driving && this.motion) for (const rival of this.rivals) {
+        if (rival.finished) continue;
+        rival.exhaustClock += frameDt;
+        if (rival.exhaustClock >= 0.14 && rival.throttle > 0.12) {
+          rival.exhaustClock = 0;
+          const root = rival.model.root;
+          this.motion.emitExhaust(root.position.x,root.position.y,root.position.z,root.rotation.y,rival.throttle);
+        }
+      }
+      this.motion?.update(this.track, this.vehicle, this.lastInput, this.vertical.grounded, this.lastTrackIndex, frameDt, driving, false);
+    }
     if (this.world) {
       this.updateCamera(frameDt);
       const visualDt = this.state === 'paused' ? 0 : frameDt;
@@ -892,7 +911,7 @@ export class Game {
     this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
     this.handlingPenalty = Math.max(0, this.handlingPenalty - dt);
     this.cameraShake = Math.max(0, this.cameraShake - dt);
-    const drivingInput = this.handlingPenalty > 0 ? { ...input, steer: input.steer * 0.5 } : input;
+    const drivingInput = this.rolloverTime > 0 ? { ...ZERO_INPUT, brake: 1 } : this.handlingPenalty > 0 ? { ...input, steer: input.steer * 0.5 } : input;
     const forwardX = -Math.sin(this.vehicle.yaw);
     const forwardZ = -Math.cos(this.vehicle.yaw);
     const grip = this.state === 'racing' && this.account?.weather === 'rain' ? 0.75 : 1;
@@ -924,6 +943,7 @@ export class Game {
       const impact = collideWithRival(this.track, next, this.spec, rival, this.vertical.y);
       next = impact.vehicle;
       if (impact.impactSpeed > 1 && this.collisionCooldown === 0) {
+        this.kickImpactPose(impact.impactSpeed, impact.contactX, impact.contactZ);
         this.handlingPenalty = 0.2;
         this.cameraShake = 0.25;
         this.shakeAmount = shakeStrength(impact.impactSpeed);
@@ -986,11 +1006,28 @@ export class Game {
         ], impact.obstacle.y);
       }
       if (player && impact.impactSpeed > 1 && this.collisionCooldown === 0) {
+        this.kickImpactPose(impact.impactSpeed, impact.contactX, impact.contactZ);
         this.handlingPenalty = impact.destroyed ? 0.12 : 0.4;
         this.cameraShake = 0.25;
         this.shakeAmount = shakeStrength(impact.impactSpeed);
         this.collisionCooldown = 0.25;
       }
+    }
+  }
+
+  private clearImpactPose(): void {
+    this.impactRoll = this.impactPitch = this.impactRollVelocity = this.impactPitchVelocity = this.rolloverTime = 0;
+  }
+
+  private kickImpactPose(speed: number, x: number, z: number): void {
+    const dx = x - this.vehicle.x, dz = z - this.vehicle.z;
+    const side = dx * Math.cos(this.vehicle.yaw) - dz * Math.sin(this.vehicle.yaw);
+    const front = -dx * Math.sin(this.vehicle.yaw) - dz * Math.cos(this.vehicle.yaw);
+    this.impactRollVelocity += -Math.sign(side || 1) * Math.min(6, speed * 0.28);
+    this.impactPitchVelocity += Math.sign(front || 1) * Math.min(4, speed * 0.16);
+    if (this.vertical.grounded && this.rolloverTime === 0 && speed >= 15 && Math.abs(side) > Math.abs(front) * 0.65) {
+      this.rolloverTime = 0.9;
+      this.rolloverDirection = -Math.sign(side || 1);
     }
   }
 
@@ -1008,6 +1045,18 @@ export class Game {
     this.car.root.rotation.z = this.vertical.grounded
       ? pose.roll + THREE.MathUtils.clamp(-this.vehicle.steering * this.vehicle.speed * 0.006, -0.12, 0.12)
       : 0;
+    this.impactRollVelocity += (-24 * this.impactRoll - 5 * this.impactRollVelocity) * dt;
+    this.impactPitchVelocity += (-30 * this.impactPitch - 6 * this.impactPitchVelocity) * dt;
+    this.impactRoll += this.impactRollVelocity * dt;
+    this.impactPitch += this.impactPitchVelocity * dt;
+    this.car.root.rotation.x += THREE.MathUtils.clamp(this.impactPitch,-0.38,0.38);
+    this.car.root.rotation.z += THREE.MathUtils.clamp(this.impactRoll,-0.55,0.55);
+    if (this.rolloverTime > 0) {
+      const progress = 1 - this.rolloverTime / 0.9;
+      this.car.root.rotation.z += this.rolloverDirection * Math.PI * 2 * progress;
+      this.car.root.position.y += Math.sin(progress * Math.PI) * 0.85;
+      this.rolloverTime = Math.max(0, this.rolloverTime - dt);
+    }
     const spin = (this.vehicle.speed * dt) / this.wheelRadius;
     for (const wheel of this.car.wheels) wheel.rotation.x += spin;
     for (const wheel of this.car.frontWheels) wheel.rotation.y = -this.vehicle.steering * 0.35;
@@ -1030,6 +1079,7 @@ export class Game {
       seed: this.seed,
       laps: def.laps,
       totalTime: snapshot.totalTime,
+      penaltyTime: snapshot.penaltyTime,
       splits: snapshot.splitTimes,
       bestLap: snapshot.bestLap,
       previousBest: this.race.previousBest,
@@ -1148,8 +1198,8 @@ export class Game {
     this.gear = next;
     this.vehicle.speed = 0;
     this.vehicle.lateralSpeed = 0;
-    this.keyboard.clearAll(); this.touch.reset(); this.hand.controller.suspend();
-    this.lastInput = { ...ZERO_INPUT };
+    this.vehicle.yawRate = 0;
+    // Keep pedal state: a held brake must remain a brake after selecting R.
     this.directionMessageUntil = 0;
     this.motion?.breakTrail();
   }
@@ -1163,6 +1213,7 @@ export class Game {
     if (!this.track) return;
     const projection = this.track.project(this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z), this.lastTrackIndex);
     this.motion?.breakTrail();
+    this.clearImpactPose();
     this.gear = 1;
     const yaw = Math.atan2(-projection.tangent.x, -projection.tangent.z);
     this.vehicle = createVehicleState(projection.position.x, projection.position.z, yaw);
@@ -1208,8 +1259,8 @@ export class Game {
   }
 
   private carFrame(): { position: THREE.Vector3; forward: THREE.Vector3; right: THREE.Vector3 } {
-    const position = this.car?.root.position.clone() ?? this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z).clone();
-    const pitch = this.car?.root.rotation.x ?? 0;
+    const position = new THREE.Vector3(this.vehicle.x, this.vertical.y, this.vehicle.z);
+    const pitch = (this.car?.root.rotation.x ?? 0) - THREE.MathUtils.clamp(this.impactPitch,-0.38,0.38);
     const forward = new THREE.Vector3(-Math.sin(this.vehicle.yaw) * Math.cos(pitch), Math.sin(pitch),
       -Math.cos(this.vehicle.yaw) * Math.cos(pitch));
     const right = new THREE.Vector3(Math.cos(this.vehicle.yaw), 0, -Math.sin(this.vehicle.yaw));
@@ -1228,9 +1279,9 @@ export class Game {
     const thirdPosition = position.clone()
       .add(new THREE.Vector3(0, 2.15, 0))
       .addScaledVector(forward, -6.4);
-    const driftOffset = this.reducedMotion || !this.vertical.grounded ? 0 : THREE.MathUtils.clamp(this.vehicle.lateralSpeed*0.12,-0.85,0.85);
+    const driftOffset = this.reducedMotion || !this.vertical.grounded ? 0 : THREE.MathUtils.clamp(this.vehicle.lateralSpeed*0.045,-0.32,0.32);
     thirdPosition.addScaledVector(right,-driftOffset);
-    const thirdLook = position.clone().add(new THREE.Vector3(0, 1, 0)).addScaledVector(forward, 6).addScaledVector(right,driftOffset*1.7);
+    const thirdLook = position.clone().add(new THREE.Vector3(0, 1, 0)).addScaledVector(forward, 6).addScaledVector(right,driftOffset*0.65);
     const firstPosition = position.clone().add(new THREE.Vector3(0, 1.12, 0)).addScaledVector(forward, 0.35);
     const firstLook = firstPosition.clone().addScaledVector(forward, 10);
     const targetFirst = this.cameraTarget === 'first';
@@ -1257,10 +1308,10 @@ export class Game {
       this.camera.position.lerp(this.targetCameraPosition, 1 - Math.exp(-8 * dt));
       this.smoothedLookAt.lerp(this.targetLookAt, 1 - Math.exp(-12 * dt));
       this.camera.lookAt(this.smoothedLookAt);
-      this.camera.fov = 62 + 10 * this.speedEffect;
+      this.camera.fov = 62;
     } else {
       this.camera.position.lerp(this.desiredCamera, 1 - Math.exp(-18 * dt));
-      this.camera.fov = 70 + 5 * this.speedEffect;
+      this.camera.fov = 70;
       this.camera.lookAt(this.desiredLookAt);
       this.smoothedLookAt.copy(this.desiredLookAt);
     }
@@ -1321,14 +1372,15 @@ export class Game {
     const manual = Boolean(this.race && this.account?.manualTransmission);
     const reverse = this.gear === REVERSE_GEAR;
     this.gearDisplay.textContent = reverse ? 'R' : String(this.gear);
+    this.gearDisplay.setAttribute('aria-label', reverse ? '当前倒车挡' : `当前前进 ${this.gear} 挡`);
     this.gearControls.dataset.gear = reverse ? 'reverse' : 'forward';
     this.gearControls.dataset.mode = manual ? 'manual' : 'auto';
     requiredElement('#gear-mode').textContent = reverse ? '倒车挡' : manual ? '手动挡 MT' : '自动挡 AT';
     requiredElement<HTMLButtonElement>('#gear-down').disabled = this.state !== 'racing' || !manual || reverse || this.gear <= 1;
     requiredElement<HTMLButtonElement>('#gear-up').disabled = this.state !== 'racing' || !manual || reverse || this.gear >= MAX_GEAR;
-    this.directionButton.textContent = performance.now() < this.directionMessageUntil ? '请先停稳' : reverse ? 'D 前进 · R' : 'R 倒车 · R';
+    this.directionButton.textContent = performance.now() < this.directionMessageUntil ? '请先停稳' : '切换方向 · R';
     const transmission = requiredElement<HTMLButtonElement>('#transmission-button');
-    transmission.textContent = manual ? 'MT → AT · M' : 'AT → MT · M';
+    transmission.textContent = manual ? '切换自动 · M' : '切换手动 · M';
     transmission.setAttribute('aria-pressed',String(manual));
     transmission.disabled = this.state !== 'racing' || !this.race;
     transmission.title = '比赛中切换自动挡/手动挡（M）';
@@ -1401,9 +1453,13 @@ export class Game {
           this.positionElement.textContent = `${racePosition(this.raceDistance, this.rivals)} / ${this.rivals.length + 1}`;
         }
         this.timeElement.textContent = formatTime(snapshot.lapTime);
+        const penalty = requiredElement('#race-penalty');
+        penalty.hidden = snapshot.offRouteTime === 0 && snapshot.penaltyTime === 0;
+        penalty.textContent = snapshot.offRouteTime > 1 ? `离开赛道 · 罚时 +${snapshot.penaltyTime.toFixed(1)}s` : snapshot.offRouteTime > 0 ? `返回赛道 · ${Math.max(0,1-snapshot.offRouteTime).toFixed(1)}s` : `累计罚时 +${snapshot.penaltyTime.toFixed(1)}s`;
         this.bestLapElement.textContent = formatTime(snapshot.bestLap);
       }
     } else if (this.state === 'tutorial') {
+      requiredElement('#race-penalty').hidden = true;
       this.timeElement.textContent = formatTime(this.tutorialElapsed);
       this.refreshTutorialMessage();
       this.tutorialProgressBar.style.width = `${Math.round(

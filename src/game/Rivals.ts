@@ -16,6 +16,8 @@ export type Rival = {
   lateralSpeed: number;
   preferredLane: number;
   targetSpeed: number;
+  throttle: number;
+  exhaustClock: number;
   finished: boolean;
   vertical: VerticalState;
 };
@@ -49,7 +51,7 @@ export function createRivals(track: BuiltTrack, group: THREE.Group): Rival[] {
       model, spec, distance: number * 6, speed: 0, lateralSpeed: 0,
       lane: (number - 2) * track.def.width * 0.2,
       preferredLane: (number - 2) * track.def.width * 0.2,
-      targetSpeed: 20 + number * 1.2, finished: false,
+      targetSpeed: spec.topSpeed / 3.6 * (0.84 + number * 0.035), throttle: 0, exhaustClock: 0, finished: false,
       vertical: { y: sampleAt(track, number * 6).position.y, speed: 0, grounded: true },
     };
     positionRival(track, rival, 0);
@@ -116,11 +118,17 @@ export function stepRivals(
     rival.lateralSpeed += (targetLateralSpeed - rival.lateralSpeed) * (1 - Math.exp(-4 * grip * dt));
     rival.lane += rival.lateralSpeed * dt;
     const here = sampleAt(track, rival.distance);
-    const ahead = sampleAt(track, rival.distance + 18);
-    const turn = Math.acos(THREE.MathUtils.clamp(here.tangent.dot(ahead.tangent), -1, 1));
-    const target = Math.min(rival.targetSpeed, 23 / (1 + turn * 2)) * Math.sqrt(grip);
+    const lookAhead = THREE.MathUtils.clamp(rival.speed * 0.85, 14, 36);
+    const mid = sampleAt(track, rival.distance + lookAhead / 2);
+    const ahead = sampleAt(track, rival.distance + lookAhead);
+    const angle = (a: TrackSample, b: TrackSample) => Math.acos(THREE.MathUtils.clamp(a.tangent.dot(b.tangent), -1, 1));
+    const turn = Math.max(angle(here, mid), angle(mid, ahead));
+    const cornerSpeed = Math.sqrt(10.5 * lookAhead / 2 / Math.max(0.01, turn));
+    const target = Math.min(rival.targetSpeed, cornerSpeed) * Math.sqrt(grip);
+    rival.throttle = rival.vertical.grounded ? THREE.MathUtils.clamp((target - rival.speed) / 5, 0, 1) : 0;
     if (rival.vertical.grounded) {
-      rival.speed += THREE.MathUtils.clamp(target - rival.speed, -8 * grip * dt, 4.6 * grip * dt);
+      const acceleration = rival.spec.engineForce / rival.spec.mass * 0.48 * (1 - 0.45 * Math.max(0, rival.speed) / (rival.spec.topSpeed / 3.6));
+      rival.speed += THREE.MathUtils.clamp(target - rival.speed, -10 * grip * dt, Math.max(2.5, acceleration) * grip * dt);
     }
     rival.distance = THREE.MathUtils.clamp(rival.distance + rival.speed * dt, 0, track.length * track.def.laps);
     rival.finished = rival.distance >= track.length * track.def.laps;

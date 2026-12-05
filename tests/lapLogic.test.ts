@@ -57,6 +57,20 @@ describe('race lap progression', () => {
     expect(session.snapshot().splitTimes).toHaveLength(1);
   });
 
+  it('adds only time outside the one-second grace and resets grace on reentry',()=>{
+    const session=new RaceSession(1);
+    session.update(0,0.6,false);
+    session.update(0,0.4,false);
+    expect(session.snapshot().penaltyTime).toBeCloseTo(0);
+    session.update(0,0.5,false);
+    expect(session.snapshot().penaltyTime).toBeCloseTo(0.5);
+    expect(session.snapshot().totalTime).toBeCloseTo(2);
+    session.update(0,0.1,true);
+    session.update(0,0.9,false);
+    expect(session.snapshot().penaltyTime).toBeCloseTo(0.5);
+    session.reset();
+    expect(session.snapshot().penaltyTime).toBe(0);
+  });
   it('formats lap times with rounded milliseconds and carry', () => {
     expect(formatTime(31.2)).toBe('00:31.200');
     expect(formatTime(95.432)).toBe('01:35.432');
