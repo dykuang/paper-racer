@@ -78,6 +78,11 @@ function foldedShell(
   return outlined(geometry, surface);
 }
 
+export function carFootprint(spec: CarSpec): { width: number; length: number } {
+  const profile = PROFILES[spec.id] ?? PROFILES['paper-dart']!;
+  return { width: profile.width + 0.4, length: profile.length };
+}
+
 export function createCarModel(spec: CarSpec): CarModel {
   const profile = PROFILES[spec.id] ?? PROFILES['paper-dart']!;
   const { width, length, height, cabinWidth, cabinHeight, cabinLength, cabinZ, wingHeight } = profile;

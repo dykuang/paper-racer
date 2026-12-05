@@ -76,10 +76,9 @@ describe('procedural contact shadow', () => {
   });
 
   it('conforms to all tracks, fades above the surface, hides in cockpit and handles reset', () => {
-    const car = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1, 4), new THREE.MeshBasicMaterial());
     for (const def of [...RACE_TRACKS, TUTORIAL_TRACK]) {
       const track = buildTrack(def.kind === 'race' ? resolveRaceTrack(def, 42) : def);
-      const shadow = new ContactShadow(car);
+      const shadow = new ContactShadow({ width: 1.8, length: 4 });
       for (const i of [100, 500, 0]) {
         const sample = track.samples[i]!;
         const yaw = Math.atan2(-sample.tangent.x, -sample.tangent.z);
@@ -105,7 +104,5 @@ describe('procedural contact shadow', () => {
       shadow.mesh.material.map?.dispose();
       shadow.mesh.material.dispose();
     }
-    car.geometry.dispose();
-    car.material.dispose();
   });
 });

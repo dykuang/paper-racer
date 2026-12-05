@@ -40,10 +40,9 @@ export class ContactShadow {
   private previousOpacity = -1;
   private index?: number;
 
-  constructor(car: THREE.Object3D) {
-    const size = new THREE.Box3().setFromObject(car).getSize(new THREE.Vector3());
-    this.width = Math.max(1, size.x) * 1.25;
-    this.length = Math.max(2, size.z) * 1.2;
+  constructor(footprint: { width: number; length: number }) {
+    this.width = Math.max(1, footprint.width) * 1.25;
+    this.length = Math.max(2, footprint.length) * 1.2;
     const geometry = new THREE.PlaneGeometry(1, 1, SEGMENTS, SEGMENTS);
     this.uv = geometry.getAttribute('uv') as THREE.BufferAttribute;
     this.vertices = geometry.getAttribute('position') as THREE.BufferAttribute;

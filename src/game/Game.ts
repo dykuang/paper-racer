@@ -20,7 +20,7 @@ import {
   type ControlState,
   type VehicleState,
 } from '../vehicle/Vehicle';
-import { createCarModel, type CarModel } from '../vehicle/CarModel';
+import { carFootprint, createCarModel, type CarModel } from '../vehicle/CarModel';
 import { stepVertical, type VerticalState } from '../vehicle/VerticalMotion';
 import { roadPose } from '../vehicle/VehiclePose';
 import { createCockpit } from '../vehicle/Cockpit';
@@ -615,8 +615,8 @@ export class Game {
     const car = createCarModel(spec);
     group.add(car.root);
     this.car = car;
-    this.contactShadows = [car, ...this.rivals.map((rival) => rival.model)].map((model) => {
-      const shadow = new ContactShadow(model.root);
+    this.contactShadows = [{ model: car, spec }, ...this.rivals].map(({ model, spec }) => {
+      const shadow = new ContactShadow(carFootprint(spec));
       group.add(shadow.mesh);
       return { car: model, shadow };
     });
