@@ -170,11 +170,34 @@ async function checkInterface(url) {
   } catch(e) { errors.push('UI smoke ['+stage+']: '+String(e));report.ui={status:'failed',stage,error:String(e)}; }
   finally {await context.close();}
 }
+async function checkCampusTour(url){
+  const context=await browser.newContext({viewport,deviceScaleFactor:1});
+  const page=await context.newPage(),failures=[];
+  page.on('pageerror',e=>failures.push(e.message));
+  page.on('console',m=>{if(m.type()==='error'&&/WebGL|THREE|shader|GL_INVALID/i.test(m.text()))failures.push(m.text());});
+  try{
+    await page.goto(url+'/?scene=campus-tour&car=paper-dart',{waitUntil:'load'});
+    await page.locator('.campus-tour-ui').waitFor({timeout:60000});
+    await page.getByRole('button',{name:'全图',exact:true}).click({timeout:60000});
+    await page.screenshot({path:resolve(out,'campus-m4-overview.png'),timeout:60000});
+    await page.getByRole('button',{name:'自由驾驶 · C',exact:true}).click({timeout:60000});
+    await page.keyboard.down('w');
+    await page.waitForFunction(()=>/D · [1-9]/.test(document.querySelector('.campus-tour-heading')?.innerText??''),undefined,{timeout:60000});
+    await page.keyboard.up('w');
+    await page.screenshot({path:resolve(out,'campus-m4-drive.png'),timeout:60000});
+    await page.getByRole('button',{name:'退出 · Esc',exact:true}).click({timeout:60000});
+    await page.locator('.screen-tracks').waitFor({timeout:60000});
+    assert(!failures.length,failures.join('; '));
+    report.campus={status:'passed',screenshots:['campus-m4-overview.png','campus-m4-drive.png']};
+  }catch(e){errors.push('Campus tour smoke: '+String(e));report.campus={status:'failed',error:String(e)};}
+  finally{await context.close();}
+}
 try {
   const oldUrl = await serve(baseline,4174);
   const newUrl = await serve(root,4175);
   browser = await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   report.browserVersion = browser.version();
+  await checkCampusTour(newUrl);
   await checkInterface(newUrl);
   for (const scenario of scenarios) {
     for (const quality of qualities) {
@@ -214,6 +237,7 @@ finally {
     '| Version / scene / quality | CPU median / p95 ms | rAF median / p95 ms | GPU median / p95 ms | CPU p95 delta ms | Calls / triangles p95 | Geometry / textures | Screenshot |',
     '|---|---:|---:|---:|---:|---:|---:|---|'];
   for(const r of report.runs) lines.push('| '+r.id+' | '+round(r.cpu.median)+' / '+round(r.cpu.p95)+' | '+round(r.cadence.median)+' / '+round(r.cadence.p95)+' | '+round(r.gpu?.median)+' / '+round(r.gpu?.p95)+' | '+round(r.delta?.cpuP95Ms)+' | '+r.drawCalls.p95+' / '+r.triangles.p95+' | '+r.resources.geometries+' / '+r.resources.textures+' | ['+r.screenshot+']('+r.screenshot+') |');
+  lines.push('','## Campus tour smoke check',report.campus?.status??'not run',...(report.campus?.screenshots??[]).map(p=>'- ['+p+']('+p+')'));
   lines.push('','## Interface smoke check',report.ui?.status??'not run',...(report.ui?.screenshots??[]).map(p=>'- ['+p+']('+p+')'),'','## Regression warnings',...(warnings.length?warnings.map(x=>'- '+x):['None']),'','## Errors',...(errors.length?errors.map(x=>'- '+x):['None']),'','Raw per-frame samples, GPU availability, environment and restart counts are in report.json.');
   await writeFile(resolve(out,'report.json'),JSON.stringify(report,null,2));
   await writeFile(resolve(out,'report.md'),lines.join('\n')+'\n');
