@@ -73,6 +73,14 @@ async function resolveGPU(queries) {
   } finally { for (const query of queries) gl.deleteQuery(query); }
 }
 window.paperBenchmark = {
+  // Only called on a candidate with the Paper Interface HUD. Use the real Game
+  // handlers and UI state; synthetic poses isolate the UI from physics scheduling.
+  uiPose(speed = 0, lateral = 0) {
+    game.vehicle.speed = speed; game.vehicle.lateralSpeed = lateral;
+    game.updateHud();
+    renderer.render(game.scene,game.camera);
+    return { gear: game.gear, speed: game.vehicle.speed, drift: !document.querySelector('#drift-indicator').hidden };
+  },
   environment: () => ({ vendor: debug ? gl.getParameter(debug.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
     renderer: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
     glVersion: gl.getParameter(gl.VERSION), width: gl.drawingBufferWidth, height: gl.drawingBufferHeight,

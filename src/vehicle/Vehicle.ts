@@ -30,12 +30,13 @@ export type PhysicsContext = {
 };
 
 export const MAX_REVERSE = 8;
-export const REVERSE_HOLD_S = 0.35;
 export const REVERSE_ACCEL = 6000;
 export const ENGINE_BRAKE = 2.5;
 export const HANDBRAKE_DECEL = 6;
 export const HANDBRAKE_YAW_GAIN = 1.6;
 export const MAX_GEAR = 5;
+export const REVERSE_GEAR = -1;
+export const DIRECTION_SHIFT_SPEED = 0.3;
 const ENGINE_FORCE_SCALE = 0.48;
 const MAX_LATERAL_ACCEL = 11;
 const GEAR_LIMITS = [0.28, 0.44, 0.62, 0.81, 1] as const;
@@ -43,6 +44,23 @@ const GEAR_POWER = [1, 0.86, 0.73, 0.62, 0.53] as const;
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.max(min, Math.min(max, value));
+
+export function automaticGear(current: number, speed: number, topSpeed: number): number {
+  if (current === REVERSE_GEAR) return current;
+  let gear = clamp(Math.trunc(current),1,MAX_GEAR);
+  const ratio = Math.max(0,speed) / Math.max(1,topSpeed);
+  while (gear < MAX_GEAR && ratio >= GEAR_LIMITS[gear-1]! * 0.88) gear++;
+  while (gear > 1 && ratio < GEAR_LIMITS[gear-2]! * 0.72) gear--;
+  return gear;
+}
+
+export function selectDirection(gear: number, speed: number, grounded: boolean): number {
+  return grounded && Math.abs(speed) <= DIRECTION_SHIFT_SPEED ? (gear === REVERSE_GEAR ? 1 : REVERSE_GEAR) : gear;
+}
+
+export function driftAngle(state: Pick<VehicleState,'speed'|'lateralSpeed'>): number {
+  return Math.atan2(Math.abs(state.lateralSpeed), Math.max(0.01,Math.abs(state.speed))) * 180 / Math.PI;
+}
 
 export function createVehicleState(x = 0, z = 0, yaw = 0): VehicleState {
   return { x, z, yaw, speed: 0, reverseHold: 0, lateralSpeed: 0, steering: 0, yawRate: 0 };
@@ -56,37 +74,31 @@ export function stepVehicle(
   context: PhysicsContext = { lateralOffset: 0, halfWidth: Number.POSITIVE_INFINITY },
 ): VehicleState {
   let speed = state.speed;
-  let reverseHold = state.reverseHold;
+  const reverseHold = 0; // retained in saved/test state shape; no brake-to-reverse timer
   const engineBrake = ENGINE_BRAKE * (Math.abs(context.lateralOffset) > context.halfWidth ? 2.2 : 1);
   const offRoad = Math.abs(context.lateralOffset) > context.halfWidth;
   const effectiveTopSpeed = spec.topSpeed / 3.6;
   const grip = context.airborne ? 0 : clamp(context.grip ?? 1, 0.3, 1);
-  const gear = context.gear === undefined ? undefined : clamp(Math.trunc(context.gear), 1, MAX_GEAR);
+  const reverse = context.gear === REVERSE_GEAR;
+  const gear = context.gear === undefined || reverse ? undefined : clamp(Math.trunc(context.gear), 1, MAX_GEAR);
   const gearLimit = gear === undefined ? effectiveTopSpeed : effectiveTopSpeed * GEAR_LIMITS[gear - 1]!;
 
-  if (context.airborne) {
-    reverseHold = 0;
-  } else if (input.brake > 0.01) {
-    if (speed > 0.5) {
-      speed = Math.max(0, speed - spec.brakeForce / spec.mass * input.brake * grip * dt);
-      reverseHold = 0;
-    } else if (speed < 0 && reverseHold > REVERSE_HOLD_S) {
-      reverseHold += dt;
-      speed -= REVERSE_ACCEL / spec.mass * input.brake * grip * dt;
-    } else {
-      speed = 0;
-      reverseHold += dt;
-      if (reverseHold > REVERSE_HOLD_S) {
-        speed -= REVERSE_ACCEL / spec.mass * input.brake * grip * dt;
+  if (!context.airborne) {
+    if (input.brake > 0.01) {
+      speed -= Math.sign(speed) * Math.min(Math.abs(speed), spec.brakeForce / spec.mass * input.brake * grip * dt);
+    } else if (input.throttle > 0.01) {
+      const direction = reverse ? -1 : 1;
+      if (speed * direction < 0) {
+        // Never apply a drive impulse through zero while rolling the opposite way.
+        speed -= Math.sign(speed) * Math.min(Math.abs(speed), spec.brakeForce / spec.mass * grip * dt);
+      } else if (reverse) {
+        speed -= REVERSE_ACCEL / spec.mass * input.throttle * grip * dt;
+      } else {
+        const power = gear === undefined ? 1 : GEAR_POWER[gear - 1]!;
+        const limiter = gear === undefined ? 1 : clamp((gearLimit - speed) / 2, 0, 1);
+        speed += spec.engineForce / spec.mass * ENGINE_FORCE_SCALE * input.throttle * power * limiter * grip * dt;
       }
-    }
-  } else {
-    reverseHold = 0;
-    if (input.throttle > 0.01) {
-      const power = gear === undefined ? 1 : GEAR_POWER[gear - 1]!;
-      const limiter = gear === undefined ? 1 : clamp((gearLimit - speed) / 2, 0, 1);
-      speed += spec.engineForce / spec.mass * ENGINE_FORCE_SCALE * input.throttle * power * limiter * grip * dt;
-    } else if (Math.abs(speed) > 0) {
+    } else {
       speed -= Math.sign(speed) * Math.min(Math.abs(speed), engineBrake * dt);
     }
   }
@@ -100,7 +112,10 @@ export function stepVehicle(
   if (offRoad && !context.airborne) {
     speed -= Math.sign(speed) * Math.min(Math.abs(speed), (2 + Math.abs(speed) * 0.12) * dt);
   }
-  speed -= 9.81 * (context.slope ?? 0) * dt;
+  const slopeDelta = 9.81 * (context.slope ?? 0) * dt;
+  // Service brake holds a stopped car on a slope, rather than allowing it to roll through zero.
+  if (!context.airborne && input.brake > 0.01 && Math.abs(speed) <= Math.abs(slopeDelta)) speed = 0;
+  else speed -= slopeDelta;
   speed = clamp(speed, -MAX_REVERSE, effectiveTopSpeed);
 
   const speedRatio = clamp(Math.abs(speed) / (spec.topSpeed / 3.6), 0, 1);
@@ -117,10 +132,10 @@ export function stepVehicle(
   const yawRate = state.yawRate + (targetYawRate - state.yawRate) * (1 - Math.exp(-4 * dt));
 
   const wetSlip = -speed * yawRate * (1 - grip) * 1.6;
-  const handbrakeSlip = input.handbrake && Math.abs(speed) > 2
-    ? -yawRate * spec.wheelbase * 0.5 : 0;
-  const lateralTarget = clamp(wetSlip + handbrakeSlip, -6, 6);
-  const lateralResponse = (input.handbrake ? 6 : 9) * grip;
+  const drifting = input.handbrake && speed > 4 && Math.abs(steering) > 0.12 && !context.airborne;
+  const handbrakeSlip = drifting ? -Math.sign(steering) * Math.min(8, speed * 0.37 * Math.abs(steering) + Math.abs(yawRate) * 1.5) : 0;
+  const lateralTarget = clamp(wetSlip + handbrakeSlip, -8, 8);
+  const lateralResponse = (drifting ? 5 : 6.5) * grip;
   let lateralSpeed = state.lateralSpeed +
     (lateralTarget - state.lateralSpeed) * (1 - Math.exp(-lateralResponse * dt));
   if (Math.abs(lateralSpeed) < 0.005) lateralSpeed = 0;

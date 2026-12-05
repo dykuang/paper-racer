@@ -111,8 +111,7 @@ export function evaluateStation(
       const inParkingArea = telemetry.alongS >= zoneStart &&
         telemetry.alongS <= zoneEnd &&
         Math.abs(telemetry.lateralOffset) <= 5;
-      // Small negative speed is allowed so holding S straight into reverse still counts as stopped.
-      const stopped = telemetry.speed < 0.3 && telemetry.speed > -2.5;
+      const stopped = Math.abs(telemetry.speed) < 0.3;
       context.stopDuration = inParkingArea && stopped ? context.stopDuration + dt : 0;
       if (context.stopDuration >= 0.5 - 1e-9) return 'passed';
       if (telemetry.alongS > zoneEnd) return 'failed';

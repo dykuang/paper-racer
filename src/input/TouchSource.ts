@@ -5,7 +5,9 @@ export class TouchSource {
   private steer = 0;
   private throttle = 0;
   private brake = 0;
+  private handbrake = false;
   private steering = false;
+  private readonly pedalCleanup: (()=>void)[] = [];
   private readonly onWheelDown = (event: PointerEvent): void => {
     this.steering = true;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -23,6 +25,7 @@ export class TouchSource {
     private readonly wheel: HTMLElement,
     private readonly throttleButton: HTMLElement,
     private readonly brakeButton: HTMLElement,
+    private readonly driftButton?: HTMLElement,
   ) {
     wheel.addEventListener('pointerdown', this.onWheelDown);
     wheel.addEventListener('pointermove', this.onWheelMove);
@@ -30,6 +33,7 @@ export class TouchSource {
     wheel.addEventListener('pointercancel', this.onWheelUp);
     this.bindPedal(throttleButton, (value) => { this.throttle = value; });
     this.bindPedal(brakeButton, (value) => { this.brake = value; });
+    if (driftButton) this.bindPedal(driftButton, value => { this.handbrake = value > 0; });
   }
 
   get steeringActive(): boolean {
@@ -41,7 +45,7 @@ export class TouchSource {
       steer: this.steer,
       throttle: this.throttle,
       brake: this.brake,
-      handbrake: false,
+      handbrake: this.handbrake,
       steerSource: this.steeringActive ? 'touch' : 'none',
     };
   }
@@ -51,6 +55,7 @@ export class TouchSource {
     this.steer = 0;
     this.throttle = 0;
     this.brake = 0;
+    this.handbrake = false;
   }
 
   dispose(): void {
@@ -59,6 +64,8 @@ export class TouchSource {
     this.wheel.removeEventListener('pointermove', this.onWheelMove);
     this.wheel.removeEventListener('pointerup', this.onWheelUp);
     this.wheel.removeEventListener('pointercancel', this.onWheelUp);
+    for(const cleanup of this.pedalCleanup) cleanup();
+    this.pedalCleanup.length=0;
   }
 
   private updateSteer(event: PointerEvent): void {
@@ -76,6 +83,11 @@ export class TouchSource {
     element.addEventListener('pointerdown', set);
     element.addEventListener('pointerup', clear);
     element.addEventListener('pointercancel', clear);
+    element.addEventListener('lostpointercapture', clear);
     element.addEventListener('pointerleave', clear);
+    this.pedalCleanup.push(()=>{
+      element.removeEventListener('pointerdown',set);
+      for(const name of ['pointerup','pointercancel','lostpointercapture','pointerleave']) element.removeEventListener(name,clear);
+    });
   }
 }

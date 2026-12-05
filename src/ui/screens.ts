@@ -1,7 +1,8 @@
 import { CARS, getCar, isCarUnlocked, type CarSpec, type DriverProgress } from '../vehicle/carData';
-import { RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
+import { RACE_TRACKS, TUTORIAL_TRACK, resolveRaceTrack, type TrackDef } from '../world/TrackData';
 import { CAMPUS_TRACK_ID } from '../world/CampusRoutes';
 import { formatTime } from '../game/RaceSession';
+import { parseSeed } from '../game/seed';
 import { INPUT_MODES, validateNickname, type Account, type InputMode, type TimeOfDay, type Weather } from '../game/Settings';
 import { SHADOW_QUALITIES, type ShadowQuality } from '../world/PaperLighting';
 import { GaragePreview } from './GaragePreview';
@@ -83,8 +84,8 @@ const MODE_LABELS: Record<InputMode, string> = {
 
 const MODE_NOTES: Record<InputMode, string> = {
   keyboard: '零权限、开箱即玩，推荐。',
-  hand: '左手转向，右手上下控制油门和刹车、握拳手刹；进入驾驶后标定双手并请求摄像头权限。',
-  touch: '拖动方向盘转向，按住屏幕踏板控制油门与刹车。',
+  hand: '左手转向，右手上下控制油门和刹车、握拳手刹；停稳后使用 R/D 按钮或 V 切换方向。进入驾驶后标定双手。',
+  touch: '拖动方向盘转向，按住油门、刹车或手刹。停稳后按 R/D 切换方向。',
 };
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -134,7 +135,10 @@ export class Screens {
     const layout = element('div', 'login-layout');
     const intro = element('div', 'login-intro');
     intro.append(eyebrow('PAPER RACER · 折纸赛车'));
-    intro.append(element('h1', undefined, '折一张纸，跑一条街。'));
+    const cover = element('div','model-box-cover');
+    cover.setAttribute('aria-hidden','true');
+    cover.append(element('span','cover-edition','PAPER RACER / MODEL KIT 01'),element('div','cover-car'),element('span','cover-label','FOLD · DRIVE · REPEAT'));
+    intro.append(cover, element('h1', undefined, '折一张纸，跑一条街。'));
     intro.append(element('p', 'lede', '全部赛道、车辆与音效都由代码程序化生成。选择操作方式后，输入昵称即可上场。'));
 
     let mode: InputMode = payload.draftMode;
@@ -252,7 +256,7 @@ export class Screens {
   showGarage(payload: GaragePayload): void {
     const node = screen('screen-garage');
     const header = element('header', 'screen-head');
-    header.append(eyebrow('GARAGE · 车库'));
+    header.append(eyebrow('02 / WORKBENCH · 车库'));
     header.append(element('h1', undefined, '选择你的折纸赛车'));
     header.append(element('p', 'lede', '数值差异会直接影响同一赛道的尾速、起步与入弯手感。'));
     node.append(header);
@@ -273,6 +277,11 @@ export class Screens {
     const cards = CARS.map((car) => {
       const card = element('article', 'car-card');
       card.tabIndex = 0;
+      card.setAttribute('role','button');
+      card.setAttribute('aria-disabled',String(!unlocked(car)));
+      card.append(element('span','model-index',`KIT ${String(CARS.indexOf(car)+1).padStart(2,'0')}`));
+      const swatch=element('span','paint-swatch'); swatch.style.backgroundColor=`#${car.bodyColor.toString(16).padStart(6,'0')}`;
+      card.append(swatch);
       const title = element('div', 'car-card-head');
       title.append(element('strong', undefined, car.name));
       title.append(element('span', 'car-zh', car.nameEn));
@@ -321,7 +330,9 @@ export class Screens {
     });
 
     const syncSelection = (): void => {
-      for (const entry of cards) entry.card.classList.toggle('selected', entry.car.id === selected);
+      for (const entry of cards) {
+        const active=entry.car.id === selected; entry.card.classList.toggle('selected',active); entry.card.setAttribute('aria-pressed',String(active));
+      }
       const car = getCar(selected);
       previewCaption.textContent = `${car.name} · ${car.nameEn}`;
     };
@@ -349,7 +360,7 @@ export class Screens {
   showTrackSelect(payload: TrackSelectPayload): void {
     const node = screen('screen-tracks');
     const header = element('header', 'screen-head');
-    header.append(eyebrow('TRACK SELECT · 选赛道'));
+    header.append(eyebrow('03 / ROUTE ATLAS · 选赛道'));
     header.append(element('h1', undefined, '今天跑哪一条？'));
     header.append(element('p', 'lede', '教学关卡保持晴天；竞赛可选天气和昼夜。雨天抓地力降低，刹车距离更长。'));
     node.append(header);
@@ -388,6 +399,7 @@ export class Screens {
     const grid = element('div', 'track-grid');
     const tutorialCard = element('article', 'track-card tutorial-card');
     tutorialCard.tabIndex = 0;
+    tutorialCard.setAttribute('role','button');
     const thumbWrap = element('div', 'track-thumb-wrap');
     thumbWrap.append(createTrackThumbnail(TUTORIAL_TRACK));
     const tutorialBody = element('div', 'track-body');
@@ -402,13 +414,14 @@ export class Screens {
     const startTutorial = (): void => payload.onStart(TUTORIAL_TRACK.id, '');
     tutorialCard.addEventListener('click', startTutorial);
     tutorialCard.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') startTutorial();
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); startTutorial(); }
     });
     grid.append(tutorialCard);
 
     for (const track of RACE_TRACKS) {
       const card = element('article', 'track-card');
       card.tabIndex = 0;
+      card.setAttribute('role','button');
       const thumb = element('div', 'track-thumb-wrap');
       thumb.append(createTrackThumbnail(track));
       const body = element('div', 'track-body');
@@ -417,7 +430,17 @@ export class Screens {
       title.append(element('span', 'difficulty', stars(track.difficulty)));
       body.append(title);
       body.append(element('p', 'track-en', track.nameEn));
-      body.append(element('p', 'track-meta', `${track.laps} 圈 · 路宽 ${track.width} m${track.id === CAMPUS_TRACK_ID ? ' · 随机闭环' : ''}`));
+      const routeMeta = element('p','track-meta',`${track.laps} 圈 · 路宽 ${track.width} m`);
+      if(track.id===CAMPUS_TRACK_ID){
+        const updatePreview=()=>{
+          const seed=seedInput.value.trim();
+          const route=seed ? resolveRaceTrack(track,parseSeed(seed)) : track;
+          thumb.replaceChildren(createTrackThumbnail(route));
+          routeMeta.textContent=seed ? `${route.layoutName} · ${route.closed?`${route.laps} 圈`:'单程赛段'}` : '随机环线 / 单程 / 交叉路线';
+        };
+        seedInput.addEventListener('input',updatePreview); updatePreview();
+      }
+      body.append(routeMeta);
       const best = payload.bestLaps[track.id];
       body.append(element(
         'p',
@@ -429,7 +452,7 @@ export class Screens {
       const start = (): void => payload.onStart(track.id, seedInput.value);
       card.addEventListener('click', start);
       card.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') start();
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); start(); }
       });
       grid.append(card);
     }
@@ -452,7 +475,8 @@ export class Screens {
     const { summary } = payload;
     const node = screen('screen-results');
     const card = element('article', 'paper-card results-card');
-    card.append(eyebrow('RESULTS · 结算'));
+    card.append(eyebrow('04 / RACE PASSPORT · 结算'));
+    card.append(element('span','result-stamp',summary.record?'NEW RECORD':summary.position===1?'P1 / WINNER':'FINISHED'));
     card.append(element('h1', undefined, `${summary.track.name} 完成`));
     const highlight = element('div', 'result-highlight');
     highlight.append(element('span', undefined, '总时间'));
@@ -462,8 +486,8 @@ export class Screens {
     const rows = element('div', 'result-rows');
     rows.append(resultRow('车辆', summary.carName));
     rows.append(resultRow('名次', `${summary.position} / ${summary.entrants}`));
-    rows.append(resultRow('圈数', `${summary.splits.length} / ${summary.laps}`));
-    rows.append(resultRow('最佳圈', formatTime(summary.bestLap)));
+    rows.append(resultRow(summary.track.closed?'圈数':'赛段', `${summary.splits.length} / ${summary.laps}`));
+    rows.append(resultRow(summary.track.closed?'最佳圈':'最佳用时', formatTime(summary.bestLap)));
     if (summary.track.layoutName) rows.append(resultRow('路线', summary.track.layoutName));
     rows.append(resultRow('种子', String(summary.seed)));
     if (summary.record) {
@@ -472,9 +496,9 @@ export class Screens {
     card.append(rows);
 
     const splits = element('div', 'split-list');
-    splits.append(element('p', 'field-label', '每圈分段'));
+    splits.append(element('p', 'field-label', summary.track.closed?'每圈分段':'赛段成绩'));
     summary.splits.forEach((time, index) => {
-      splits.append(resultRow(`第 ${index + 1} 圈`, formatTime(time)));
+      splits.append(resultRow(summary.track.closed?`第 ${index + 1} 圈`:'单程完赛', formatTime(time)));
     });
     card.append(splits);
 
@@ -583,7 +607,7 @@ export class Screens {
     manual.type = 'checkbox';
     manual.checked = payload.account.manualTransmission;
     manual.addEventListener('change', () => payload.onManualTransmission(manual.checked));
-    transmissionRow.append(manual, document.createTextNode('手动变速（Q / E 或屏幕按钮换挡，倒车仍使用刹车）'));
+    transmissionRow.append(manual, document.createTextNode('手动变速（Q / E 或屏幕按钮换 1～5 挡；停稳后 V / R·D 切换方向）'));
     card.append(transmissionRow);
 
     const calibrationRow = element('div', 'field-row');
