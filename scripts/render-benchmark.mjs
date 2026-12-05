@@ -85,7 +85,7 @@ async function run(url, version, scenario, quality) {
     const restarts = version==='after' ? await page.evaluate(()=>window.paperBenchmark.restartCheck(3)) : [];
     const result = { id, version, scenario, quality, environment, screenshot,
       cpu:summary(measurement.cpu), cadence:summary(measurement.cadence), gpu:summary(measurement.gpu.samples),
-      gpuUnavailableReason:measurement.gpu.reason, raw:measurement, restarts, pageErrors };
+      gpuUnavailableReason:measurement.gpu.reason, resources:measurement.resources, raw:measurement, restarts, pageErrors };
     report.runs.push(result);
     assert.equal(measurement.cpu.length, frames);
     assert(measurement.cpu.every(x=>Number.isFinite(x)&&x>=0));
