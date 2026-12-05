@@ -27,7 +27,8 @@ describe('campus tour M1', () => {
   it('renders the full road group without any race route or starting grid', () => {
     const world = createCampusWorld();
     expect(world.getObjectByName('campus-road-network')).toBeDefined();
-    expect(world.children.length).toBe(5);
+    expect(world.getObjectByName('campus-terrain')).toBeDefined();
+    expect(world.getObjectByName('campus-vegetation')).toBeDefined();
     disposeScene(world);
   });
 });

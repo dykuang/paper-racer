@@ -9,6 +9,9 @@ import { TOUR_BOUNDS, TOUR_ROADS, TOUR_ROAD_WIDTH, TOUR_TOP_SPEED, tourRoadDista
   withinTourBounds, overviewDistance } from '../world/campus/CampusTourData';
 import { disposeScene } from '../world/disposeScene';
 import { LANDMARKS, insideLandmark, type Landmark } from '../world/campus/CampusLandmarkData';
+import { ENVIRONMENT_POINTS, HILLS, LAKES, CAMPUS_BLOCKS, SHORE_X, insideEnvironment, hitsTree } from '../world/campus/CampusEnvironmentData';
+const TOUR_POINTS = [...LANDMARKS,...ENVIRONMENT_POINTS];
+type TourPoint = Pick<Landmark,'name'|'x'|'z'|'height'|'focus'|'yaw'> & {id:string};
 
 type View = 'overview' | 'drive';
 type Pedal = 'left' | 'right' | 'gas' | 'brake';
@@ -104,12 +107,12 @@ export class CampusTour {
     this.landmarkSelect.setAttribute('aria-label', '查看校园地标');
     const placeholder = document.createElement('option');
     placeholder.value = ''; placeholder.textContent = '地标速览…'; this.landmarkSelect.append(placeholder);
-    for (const l of LANDMARKS) {
+    for (const l of TOUR_POINTS) {
       const option = document.createElement('option');
       option.value = l.id; option.textContent = l.name; this.landmarkSelect.append(option);
     }
     this.landmarkSelect.addEventListener('change', () => {
-      const l = LANDMARKS.find(item => item.id === this.landmarkSelect.value);
+      const l = TOUR_POINTS.find(item => item.id === this.landmarkSelect.value);
       if (l) this.focusLandmark(l);
       this.landmarkSelect.blur();
     });
@@ -154,7 +157,7 @@ export class CampusTour {
     this.orbit.update();
   }
 
-  private focusLandmark(l: Landmark) {
+  private focusLandmark(l: TourPoint) {
     this.setView('overview');
     this.landmarkSelect.value = l.id;
     this.orbit.target.set(l.x, l.height * 0.45, l.z);
@@ -207,7 +210,7 @@ export class CampusTour {
       const next = stepVehicle(this.vehicle, input, this.driveSpec, FIXED,
         { lateralOffset: tourRoadDistance(this.vehicle.x, this.vehicle.z), halfWidth: TOUR_ROAD_WIDTH * 0.44,
           gear: this.gear === -1 ? -1 : undefined });
-      this.vehicle = withinTourBounds(next.x, next.z) && !insideLandmark(next.x, next.z, 1.7) ? next :
+      this.vehicle = withinTourBounds(next.x, next.z) && !insideLandmark(next.x, next.z, 1.7) && !insideEnvironment(next.x,next.z,1.7) && !hitsTree(next.x,next.z,1.2) ? next :
         { ...this.vehicle, speed: 0, lateralSpeed: 0, yawRate: 0 };
     }
     this.updateCar();
@@ -239,6 +242,12 @@ export class CampusTour {
     const x = (v: number) => w / 2 + (v - b.x) * s;
     const z = (v: number) => h / 2 + (v - b.z) * s;
     ctx.fillStyle = '#e8e6d5'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle='#78b4c5'; ctx.fillRect(x(SHORE_X),z(b.minZ),x(b.maxX)-x(SHORE_X),z(b.maxZ)-z(b.minZ));
+    for(const p of [...HILLS,...LAKES]){
+      ctx.fillStyle=p.height?'#86a36f':'#78b4c5';ctx.beginPath();ctx.ellipse(x(p.x),z(p.z),p.rx*s,p.rz*s,0,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle='#b65543';
+    for(const p of CAMPUS_BLOCKS)ctx.fillRect(x(p.x)-p.width*s/2,z(p.z)-p.depth*s/2,p.width*s,p.depth*s);
     ctx.strokeStyle = '#777e72'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const road of TOUR_ROADS) {
       ctx.beginPath();

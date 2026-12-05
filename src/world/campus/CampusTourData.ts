@@ -8,7 +8,7 @@ export const TOUR_ROADS = CAMPUS_ROADS;
 export function campusBounds(roads: readonly (readonly [number, number][])[] = TOUR_ROADS) {
   const points = roads.flat();
   const minX = Math.min(...points.map(p => p[0])) - TOUR_PADDING;
-  const maxX = Math.max(...points.map(p => p[0])) + TOUR_PADDING;
+  const maxX = Math.max(...points.map(p => p[0])) + TOUR_PADDING + 150; // east coast paper strip
   const minZ = Math.min(...points.map(p => p[1])) - TOUR_PADDING;
   const maxZ = Math.max(...points.map(p => p[1])) + TOUR_PADDING;
   return { minX, maxX, minZ, maxZ, x: (minX + maxX) / 2, z: (minZ + maxZ) / 2,
