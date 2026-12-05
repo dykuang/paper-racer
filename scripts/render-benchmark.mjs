@@ -185,10 +185,22 @@ async function checkCampusTour(url){
     await page.waitForFunction(()=>/D · [1-9]/.test(document.querySelector('.campus-tour-heading')?.innerText??''),undefined,{timeout:60000});
     await page.keyboard.up('w');
     await page.screenshot({path:resolve(out,'campus-m4-drive.png'),timeout:60000});
+    await page.getByRole('button',{name:'重置车辆',exact:true}).click({timeout:60000});
+    await page.getByRole('button',{name:'自动导览',exact:true}).click({timeout:60000});
+    await page.waitForFunction(()=>/自动导览 · 故事视角/.test(document.querySelector('.campus-tour-heading')?.innerText??''),undefined,{timeout:60000});
+    await page.getByRole('button',{name:'暂停 · P',exact:true}).click({timeout:60000});
+    await page.waitForFunction(()=>/自动导览暂停/.test(document.querySelector('.campus-tour-heading')?.innerText??''),undefined,{timeout:60000});
+    await page.getByRole('button',{name:'继续 · P',exact:true}).click({timeout:60000});
+    await page.screenshot({path:resolve(out,'campus-m5-story.png'),timeout:60000});
+    await page.getByRole('button',{name:'追尾 · V',exact:true}).click({timeout:60000});
+    await page.waitForFunction(()=>/自动导览 · 追尾/.test(document.querySelector('.campus-tour-heading')?.innerText??''),undefined,{timeout:60000});
+    await page.keyboard.down('w');
+    await page.waitForFunction(()=>/D · [0-9]/.test(document.querySelector('.campus-tour-heading')?.innerText??''),undefined,{timeout:60000});
+    await page.keyboard.up('w');
     await page.getByRole('button',{name:'退出 · Esc',exact:true}).click({timeout:60000});
     await page.locator('.screen-tracks').waitFor({timeout:60000});
     assert(!failures.length,failures.join('; '));
-    report.campus={status:'passed',screenshots:['campus-m4-overview.png','campus-m4-drive.png']};
+    report.campus={status:'passed',screenshots:['campus-m4-overview.png','campus-m4-drive.png','campus-m5-story.png']};
   }catch(e){errors.push('Campus tour smoke: '+String(e));report.campus={status:'failed',error:String(e)};}
   finally{await context.close();}
 }
