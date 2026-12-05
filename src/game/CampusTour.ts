@@ -8,6 +8,7 @@ import { createCampusWorld } from '../world/campus/CampusWorld';
 import { TOUR_BOUNDS, TOUR_ROADS, TOUR_ROAD_WIDTH, TOUR_TOP_SPEED, tourRoadDistance, tourSpawn,
   withinTourBounds, overviewDistance } from '../world/campus/CampusTourData';
 import { disposeScene } from '../world/disposeScene';
+import { LANDMARKS, insideLandmark, type Landmark } from '../world/campus/CampusLandmarkData';
 
 type View = 'overview' | 'drive';
 type Pedal = 'left' | 'right' | 'gas' | 'brake';
@@ -26,6 +27,7 @@ export class CampusTour {
   private readonly viewButton = document.createElement('button');
   private readonly driveControls = document.createElement('div');
   private readonly directionButton = document.createElement('button');
+  private readonly landmarkSelect = document.createElement('select');
   private readonly held = new Map<number, Pedal>();
   private readonly driveSpec: CarSpec;
   private vehicle = this.spawn();
@@ -99,7 +101,19 @@ export class CampusTour {
     mapLabel.textContent = '校园路网 · 北 ↑';
     this.map.width = 320; this.map.height = 230;
     this.map.setAttribute('aria-label', '完整校园路网与车辆位置');
-    mapCard.append(mapLabel, this.map);
+    this.landmarkSelect.setAttribute('aria-label', '查看校园地标');
+    const placeholder = document.createElement('option');
+    placeholder.value = ''; placeholder.textContent = '地标速览…'; this.landmarkSelect.append(placeholder);
+    for (const l of LANDMARKS) {
+      const option = document.createElement('option');
+      option.value = l.id; option.textContent = l.name; this.landmarkSelect.append(option);
+    }
+    this.landmarkSelect.addEventListener('change', () => {
+      const l = LANDMARKS.find(item => item.id === this.landmarkSelect.value);
+      if (l) this.focusLandmark(l);
+      this.landmarkSelect.blur();
+    });
+    mapCard.append(mapLabel, this.map, this.landmarkSelect);
     this.driveControls.className = 'campus-tour-card campus-tour-drive';
     for (const [label, pedal] of [['←', 'left'], ['→', 'right'], ['油门', 'gas'], ['刹车', 'brake']] as const) {
       const button = this.button(label, () => {});
@@ -131,11 +145,23 @@ export class CampusTour {
   }
 
   private fitOverview() {
+    this.landmarkSelect.value = '';
     const b = TOUR_BOUNDS;
     const d = overviewDistance(this.camera.aspect);
     this.orbit.target.set(b.x, 0, b.z);
     this.camera.position.copy(this.orbit.target).add(new THREE.Vector3(0.36, 0.82, 0.45).normalize().multiplyScalar(d));
     this.orbit.maxDistance = Math.max(12000, d * 2);
+    this.orbit.update();
+  }
+
+  private focusLandmark(l: Landmark) {
+    this.setView('overview');
+    this.landmarkSelect.value = l.id;
+    this.orbit.target.set(l.x, l.height * 0.45, l.z);
+    const distance = l.focus * Math.max(1, 1 / this.camera.aspect);
+    // Teaching east facade is the characteristic view; the book faces the south.
+    const direction = l.id === 'teaching' ? new THREE.Vector3(0.9,0.55,0.5) : new THREE.Vector3(0.35,0.6,1);
+    this.camera.position.copy(this.orbit.target).add(direction.normalize().multiplyScalar(distance));
     this.orbit.update();
   }
 
@@ -181,7 +207,7 @@ export class CampusTour {
       const next = stepVehicle(this.vehicle, input, this.driveSpec, FIXED,
         { lateralOffset: tourRoadDistance(this.vehicle.x, this.vehicle.z), halfWidth: TOUR_ROAD_WIDTH * 0.44,
           gear: this.gear === -1 ? -1 : undefined });
-      this.vehicle = withinTourBounds(next.x, next.z) ? next :
+      this.vehicle = withinTourBounds(next.x, next.z) && !insideLandmark(next.x, next.z, 1.7) ? next :
         { ...this.vehicle, speed: 0, lateralSpeed: 0, yawRate: 0 };
     }
     this.updateCar();
@@ -218,6 +244,10 @@ export class CampusTour {
       ctx.beginPath();
       road.forEach(([a, c], i) => i ? ctx.lineTo(x(a), z(c)) : ctx.moveTo(x(a), z(c)));
       ctx.stroke();
+    }
+    ctx.fillStyle = '#496c66';
+    for (const l of LANDMARKS) {
+      ctx.beginPath(); ctx.arc(x(l.x),z(l.z),3,0,Math.PI*2); ctx.fill();
     }
     ctx.save(); ctx.translate(x(this.vehicle.x), z(this.vehicle.z)); ctx.rotate(-this.vehicle.yaw);
     ctx.fillStyle = '#a43b48'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4, 5); ctx.lineTo(-4, 5);
