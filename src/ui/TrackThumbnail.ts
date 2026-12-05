@@ -30,8 +30,8 @@ export function createTrackThumbnail(def: TrackDef, width = 260, height = 140): 
     context.stroke();
   }
 
-  const campus = def.id === CAMPUS_TRACK_ID && !def.layoutId;
-  const points = campus ? CAMPUS_ROADS.flat() : def.points;
+  const campus = def.id === CAMPUS_TRACK_ID;
+  const points = campus ? [...CAMPUS_ROADS.flat(),...def.points] : def.points;
   let minX = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let minZ = Number.POSITIVE_INFINITY;
@@ -59,23 +59,23 @@ export function createTrackThumbnail(def: TrackDef, width = 260, height = 140): 
   context.lineCap = 'round';
   if (campus) {
     for (const road of CAMPUS_ROADS) {
-      context.strokeStyle = color;
+      context.strokeStyle = '#b7b0a2';
       context.lineWidth = 3;
       drawPath(context, road, project, false);
       context.stroke();
     }
-    return canvas; // no fixed starting line before the route is selected
+    if (!def.layoutId) return canvas; // no fixed starting line before the route is selected
   }
   context.strokeStyle = 'rgba(43, 43, 43, 0.18)';
   context.lineWidth = 9;
-  drawPath(context, points, project, def.closed);
+  drawPath(context, def.points, project, def.closed);
   context.stroke();
   context.strokeStyle = color;
   context.lineWidth = 5;
-  drawPath(context, points, project, def.closed);
+  drawPath(context, def.points, project, def.closed);
   context.stroke();
 
-  const [startX, startY] = project(points[0]!);
+  const [startX, startY] = project(def.points[0]!);
   context.fillStyle = '#2b2b2b';
   context.beginPath();
   context.arc(startX, startY, 4.5, 0, Math.PI * 2);
@@ -85,6 +85,7 @@ export function createTrackThumbnail(def: TrackDef, width = 260, height = 140): 
   context.arc(startX, startY, 1.8, 0, Math.PI * 2);
   context.fill();
 
+  if(!def.closed){const [x,y]=project(def.points.at(-1)!);context.fillStyle='#343735';context.fillRect(x-3,y-3,6,6);}
   return canvas;
 }
 

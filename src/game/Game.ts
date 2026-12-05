@@ -20,7 +20,7 @@ import { TUTORIAL_STATIONS } from '../world/TutorialData';
 import { getCar, type CarSpec } from '../vehicle/carData';
 import {
   createVehicleState,
-  MAX_GEAR,
+  MAX_GEAR, REVERSE_GEAR, DIRECTION_SHIFT_SPEED, automaticGear, selectDirection, driftAngle,
   stepVehicle,
   type ControlState,
   type VehicleState,
@@ -103,6 +103,16 @@ export class Game {
   private readonly lightsButton: HTMLButtonElement;
   private readonly gearControls: HTMLElement;
   private readonly gearDisplay: HTMLElement;
+  private readonly directionButton: HTMLButtonElement;
+  private readonly driftIndicator: HTMLElement;
+  private readonly driftAngleElement: HTMLElement;
+  private readonly driftMeter: HTMLElement;
+  private readonly driveProgress: HTMLElement;
+  private readonly driveProgressLabel: HTMLElement;
+  private readonly mapLegend: HTMLElement;
+  private readonly lapLabel: HTMLElement;
+  private readonly bestLabel: HTMLElement;
+  private directionMessageUntil = 0;
   private readonly gestureHud: HTMLElement;
   private readonly gestureStatus: HTMLElement;
   private readonly gestureInstructions: HTMLElement;
@@ -203,6 +213,15 @@ export class Game {
     this.lightsButton = requiredElement<HTMLButtonElement>('#lights-button');
     this.gearControls = requiredElement('#gear-controls');
     this.gearDisplay = requiredElement('#gear-display');
+    this.directionButton = requiredElement<HTMLButtonElement>('#direction-button');
+    this.driftIndicator = requiredElement('#drift-indicator');
+    this.driftAngleElement = requiredElement('#drift-angle');
+    this.driftMeter = requiredElement('#drift-meter');
+    this.driveProgress = requiredElement('#drive-progress');
+    this.driveProgressLabel = requiredElement('#drive-progress-label');
+    this.mapLegend = requiredElement('#map-legend');
+    this.lapLabel = requiredElement('#lap-label');
+    this.bestLabel = requiredElement('#best-label');
     this.gestureHud = requiredElement('#gesture-hud');
     this.gestureStatus = requiredElement('#gesture-status');
     this.gestureInstructions = requiredElement('#gesture-instructions');
@@ -217,6 +236,7 @@ export class Game {
       this.wheelWidget,
       requiredElement('#throttle-pedal'),
       requiredElement('#brake-pedal'),
+      requiredElement('#drift-pedal'),
     );
     this.hand = new HandSource();
 
@@ -242,6 +262,7 @@ export class Game {
     document.addEventListener('visibilitychange', this.onVisibilityChange);
     requiredElement('#view-button').addEventListener('click', () => this.toggleCamera());
     this.lightsButton.addEventListener('click', () => this.toggleHeadlights());
+    this.directionButton.addEventListener('click', () => this.toggleDirection());
     requiredElement('#gear-down').addEventListener('click', () => this.shiftGear(-1));
     requiredElement('#gear-up').addEventListener('click', () => this.shiftGear(1));
     requiredElement('#pause-button').addEventListener('click', () => {
@@ -465,7 +486,10 @@ export class Game {
         else if (mode !== 'hand') this.hand.disable();
       },
       onAutoThrottle: (enabled) => this.mutateAccount({ autoThrottle: enabled }),
-      onManualTransmission: (enabled) => this.mutateAccount({ manualTransmission: enabled }),
+      onManualTransmission: (enabled) => {
+        this.mutateAccount({ manualTransmission: enabled });
+        if (!enabled && this.gear !== REVERSE_GEAR) this.gear = automaticGear(1,this.vehicle.speed,this.spec.topSpeed/3.6);
+      },
       onResetCalibration: () => {
         this.hand.resetCalibration();
       },
@@ -588,7 +612,7 @@ export class Game {
     this.lapStat.hidden = false;
     this.positionStat.hidden = false;
     this.bestStat.hidden = false;
-    this.timeLabel.textContent = '圈速';
+    this.timeLabel.textContent = def.closed ? '圈速' : '赛段用时';
     this.countdownElement.hidden = false;
     this.countdownElement.textContent = String(COUNTDOWN_SECONDS);
     this.keysClearAndResetClock();
@@ -617,7 +641,12 @@ export class Game {
     this.spec = spec;
     const track = buildTrack(def);
     this.track = track;
+    this.gear = 1;
+    this.directionMessageUntil = 0;
     this.minimap.setTrack(track);
+    this.mapLegend.hidden = def.id !== CAMPUS_TRACK_ID;
+    this.lapLabel.textContent = def.closed ? '圈数' : '赛段';
+    this.bestLabel.textContent = def.closed ? '最佳圈' : '最佳用时';
     this.minimapRivals.hidden = def.kind !== 'race';
 
     const weather = def.kind === 'race' ? this.account?.weather ?? 'clear' : 'clear';
@@ -717,6 +746,7 @@ export class Game {
     const sample = this.track.samples[index]!;
     const yaw = Math.atan2(-sample.tangent.x, -sample.tangent.z);
     this.vehicle = createVehicleState(sample.position.x, sample.position.z, yaw);
+    this.gear = 1;
     this.vertical = { y: sample.position.y, speed: 0, grounded: true };
     this.lastTrackIndex = index;
     this.lastAlongS = sample.distance;
@@ -821,7 +851,7 @@ export class Game {
     const hand = this.hand.update();
     const raw: ControlState = useHand ? hand : useTouch && !this.keyboard.drivingActive ? touch : keyboard;
     if (handAvailable && keyboardOverride) this.hand.controller.suspend();
-    if (!handAvailable && this.account?.autoThrottle) raw.throttle = 1;
+    if (!handAvailable && this.account?.autoThrottle && this.gear !== REVERSE_GEAR && raw.brake < 0.01) raw.throttle = 1;
     if (useHand) {
       const action = this.hand.consumeAction();
       if (action === 'lights') this.toggleHeadlights();
@@ -850,6 +880,9 @@ export class Game {
   private simulateStep(input: ControlState, dt: number): void {
     if (!this.track || !this.car || !this.obstacleField) return;
     const halfWidth = this.track.def.width / 2;
+    if (this.gear !== REVERSE_GEAR && !(this.state === 'racing' && this.account?.manualTransmission)) {
+      this.gear = automaticGear(this.gear,this.vehicle.speed,this.spec.topSpeed/3.6);
+    }
     const projectionBefore = this.track.project(
       this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z),
       this.lastTrackIndex,
@@ -869,7 +902,7 @@ export class Game {
         ? projectionBefore.tangent.y * (forwardX * projectionBefore.tangent.x + forwardZ * projectionBefore.tangent.z)
         : 0,
       grip,
-      gear: this.state === 'racing' && this.account?.manualTransmission ? this.gear : undefined,
+      gear: this.gear,
       airborne: !this.vertical.grounded,
     });
     const projectionNext = this.track.project(
@@ -1048,6 +1081,7 @@ export class Game {
     if (!this.settingsOpen && (this.state === 'racing' || this.state === 'tutorial')) {
       if (this.keyboard.consumePressed('c')) this.toggleCamera();
       if (this.keyboard.consumePressed('r')) this.resetVehicle();
+      if (this.keyboard.consumePressed('v')) this.toggleDirection();
       if (this.keyboard.consumePressed('l')) this.toggleHeadlights();
       if (this.keyboard.consumePressed('q')) this.shiftGear(-1);
       if (this.keyboard.consumePressed('e')) this.shiftGear(1);
@@ -1091,8 +1125,21 @@ export class Game {
     this.mutateAccount({ headlights: !this.account.headlights });
   }
 
+  private toggleDirection(): void {
+    if (this.state !== 'racing' && this.state !== 'tutorial') return;
+    const next = selectDirection(this.gear,this.vehicle.speed,this.vertical.grounded);
+    if (next === this.gear) { this.directionMessageUntil = performance.now()+1300; return; }
+    this.gear = next;
+    this.vehicle.speed = 0;
+    this.vehicle.lateralSpeed = 0;
+    this.keyboard.clearAll(); this.touch.reset(); this.hand.controller.suspend();
+    this.lastInput = { ...ZERO_INPUT };
+    this.directionMessageUntil = 0;
+    this.motion?.breakTrail();
+  }
+
   private shiftGear(direction: number): void {
-    if (this.state !== 'racing' || !this.account?.manualTransmission) return;
+    if (this.state !== 'racing' || !this.account?.manualTransmission || this.gear === REVERSE_GEAR) return;
     this.gear = clampNumber(this.gear + direction, 1, MAX_GEAR);
   }
 
@@ -1100,6 +1147,7 @@ export class Game {
     if (!this.track) return;
     const projection = this.track.project(this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z), this.lastTrackIndex);
     this.motion?.breakTrail();
+    this.gear = 1;
     const yaw = Math.atan2(-projection.tangent.x, -projection.tangent.z);
     this.vehicle = createVehicleState(projection.position.x, projection.position.z, yaw);
     this.vertical = { y: projection.position.y, speed: 0, grounded: true };
@@ -1160,11 +1208,13 @@ export class Game {
     this.cockpit.wheel.rotation.z = -this.lastInput.steer * Math.PI * 2 / 3;
     if (this.car) this.car.root.visible = this.cameraMode !== 'first';
 
-    const { position, forward } = this.carFrame();
+    const { position, forward, right } = this.carFrame();
     const thirdPosition = position.clone()
       .add(new THREE.Vector3(0, 2.15, 0))
       .addScaledVector(forward, -6.4);
-    const thirdLook = position.clone().add(new THREE.Vector3(0, 1, 0)).addScaledVector(forward, 6);
+    const driftOffset = this.reducedMotion || !this.vertical.grounded ? 0 : THREE.MathUtils.clamp(this.vehicle.lateralSpeed*0.12,-0.85,0.85);
+    thirdPosition.addScaledVector(right,-driftOffset);
+    const thirdLook = position.clone().add(new THREE.Vector3(0, 1, 0)).addScaledVector(forward, 6).addScaledVector(right,driftOffset*1.7);
     const firstPosition = position.clone().add(new THREE.Vector3(0, 1.12, 0)).addScaledVector(forward, 0.35);
     const firstLook = firstPosition.clone().addScaledVector(forward, 10);
     const targetFirst = this.cameraTarget === 'first';
@@ -1251,8 +1301,27 @@ export class Game {
     const headlights = this.account?.headlights ?? false;
     this.lightsButton.textContent = `车灯 ${headlights ? '开' : '关'}`;
     this.lightsButton.setAttribute('aria-pressed', String(headlights));
-    this.gearControls.hidden = !this.race || !this.account?.manualTransmission;
-    this.gearDisplay.textContent = this.vehicle.speed < -0.5 ? 'R 倒挡' : `${this.gear} 挡`;
+    this.gearControls.hidden = false;
+    const manual = this.state !== 'tutorial' && Boolean(this.account?.manualTransmission);
+    const reverse = this.gear === REVERSE_GEAR;
+    this.gearDisplay.textContent = reverse ? 'R' : String(this.gear);
+    this.gearControls.dataset.gear = reverse ? 'reverse' : 'forward';
+    this.gearControls.dataset.mode = manual ? 'manual' : 'auto';
+    requiredElement('#gear-mode').textContent = reverse ? '倒车挡' : manual ? '手动挡 MT' : '自动挡 AT';
+    requiredElement<HTMLButtonElement>('#gear-down').disabled = !manual || reverse || this.gear <= 1;
+    requiredElement<HTMLButtonElement>('#gear-up').disabled = !manual || reverse || this.gear >= MAX_GEAR;
+    this.directionButton.textContent = performance.now() < this.directionMessageUntil ? '请先停稳' : reverse ? 'D 前进 · V' : 'R 倒车 · V';
+    this.directionButton.setAttribute('aria-pressed',String(reverse));
+    this.directionButton.title = Math.abs(this.vehicle.speed)>DIRECTION_SHIFT_SPEED ? '停稳后切换方向' : '切换前进与倒车挡';
+    const angle = driftAngle(this.vehicle);
+    const drifting = this.vertical.grounded && this.vehicle.speed > 4 && angle >= 7;
+    this.driftIndicator.hidden = !drifting;
+    this.driftAngleElement.textContent = `${Math.round(angle)}°`;
+    this.driftMeter.style.width = `${Math.min(100,angle/30*100)}%`;
+    const progress = this.track && this.race ? THREE.MathUtils.clamp(this.raceDistance/(this.track.length*this.track.def.laps),0,1) : 0;
+    this.driveProgress.style.width = `${progress*100}%`;
+    this.driveProgressLabel.textContent = `${Math.round(progress*100)}%`;
+    requiredElement('#race-progress').hidden = !this.race;
     this.minimap.draw(this.vehicle, this.rivals
       .filter((rival) => !rival.finished)
       .map((rival) => ({ x: rival.model.root.position.x, z: rival.model.root.position.z })));
@@ -1283,7 +1352,7 @@ export class Game {
       this.gestureSteer.style.width = `${Math.abs(steer) * 50}%`;
       const armed = this.hand.armedAction;
       const labels = { lights: '车灯', gearDown: '降挡', gearUp: '升挡' };
-      this.gestureDetails.textContent = `油门 ${Math.round(this.lastInput.throttle * 100)}% · 刹车 ${Math.round(this.lastInput.brake * 100)}% · 手刹 ${this.lastInput.handbrake ? '开' : '关'} · 已锁定 ${armed ? labels[armed] : '无'} · 车灯 ${headlights ? '开' : '关'} · ${this.vehicle.speed < -0.5 ? '倒挡' : this.account?.manualTransmission && this.race ? `${this.gear} 挡` : '自动挡'}`;
+      this.gestureDetails.textContent = `油门 ${Math.round(this.lastInput.throttle * 100)}% · 刹车 ${Math.round(this.lastInput.brake * 100)}% · 手刹 ${this.lastInput.handbrake ? '开' : '关'} · 已锁定 ${armed ? labels[armed] : '无'} · 车灯 ${headlights ? '开' : '关'} · ${reverse ? 'R 倒挡' : `${this.gear} 挡`}`;
     }
     this.wheelVisual.style.transform = `rotate(${this.lastInput.steer * 90}deg)`;
     this.inputStatus.textContent = this.lastInput.steerSource === 'hand' ||
@@ -1291,8 +1360,8 @@ export class Game {
       ? `手势 · ${this.hand.status}`
       : this.lastInput.steerSource === 'touch' ? '触屏' : '键盘';
     const help = this.effectiveInputMode() === 'hand'
-      ? '左手左右转向；右手上油门、下刹车、握拳手刹。按驾驶键可独占接管；切换按钮返回键盘。C 视角，L 车灯，Q/E 换挡，Esc 暂停。'
-      : 'W / ↑ 加速　S / ↓ 刹车·倒车　A / D 转向　Space 手刹　Q / E 换挡　L 车灯　C 视角　R 重置　Esc 暂停';
+      ? '左手左右转向；右手上油门、下刹车、握拳手刹。按驾驶键可独占接管；切换按钮返回键盘。V 或 R/D 按钮切换倒挡，C 视角，L 车灯，Q/E 换挡，Esc 暂停。'
+      : 'W / ↑ 油门　S / ↓ 刹车　V 前进/倒挡　A / D 转向　Space 漂移　Q / E 手动换挡　L 车灯　C 视角　R 重置　Esc 暂停';
     if (this.helpElement.textContent !== help) this.helpElement.textContent = help;
     this.handPointsElement.replaceChildren(...this.hand.handPoints.map((point) => {
       const marker = document.createElement('i');

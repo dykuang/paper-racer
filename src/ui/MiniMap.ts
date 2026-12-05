@@ -54,6 +54,10 @@ export class MiniMap {
     this.transform = transform;
     context.setTransform(PIXEL_RATIO, 0, 0, PIXEL_RATIO, 0, 0);
     context.clearRect(0, 0, SIZE, SIZE);
+    context.fillStyle='#f4efe4'; context.fillRect(0,0,SIZE,SIZE);
+    context.strokeStyle='#c8bdab55'; context.lineWidth=0.6;
+    for(let i=8;i<SIZE;i+=12){context.beginPath();context.moveTo(i,0);context.lineTo(i,SIZE);context.moveTo(0,i);context.lineTo(SIZE,i);context.stroke();}
+    context.fillStyle='#625e55';context.font='bold 9px monospace';context.textAlign='right';context.fillText('N ↑',SIZE-5,12);
     context.lineCap = 'round';
     context.lineJoin = 'round';
     if (campus) {
@@ -76,7 +80,7 @@ export class MiniMap {
     context.strokeStyle = campus ? '#fff7e7' : '#b7aa96';
     context.lineWidth = campus ? 7 : 10;
     context.stroke();
-    context.strokeStyle = campus ? '#b7483c' : '#777c78';
+    context.strokeStyle = campus ? '#a64b38' : '#356d69';
     context.lineWidth = campus ? 3.5 : 6;
     context.stroke();
     if (campus) {

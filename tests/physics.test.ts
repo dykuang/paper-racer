@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARS, PAPER_DART } from '../src/vehicle/carData';
-import { createVehicleState, MAX_REVERSE, stepVehicle } from '../src/vehicle/Vehicle';
+import { createVehicleState, MAX_REVERSE, REVERSE_GEAR, automaticGear, selectDirection, driftAngle, stepVehicle } from '../src/vehicle/Vehicle';
 
 const controls = {
   steer: 0,
@@ -78,19 +78,36 @@ describe('arcade vehicle physics', () => {
     }
   });
 
-  it('brakes to a stop before a held brake enters reverse', () => {
-    const moving = createVehicleState(0, 0, 0);
-    moving.speed = 10;
-    const afterBrake = run(moving, { ...controls, brake: 1 }, 0.7);
-    expect(afterBrake.speed).toBe(0);
-    const afterReverseHold = run(afterBrake, { ...controls, brake: 1 }, 0.5);
-    expect(afterReverseHold.speed).toBeLessThan(0);
+  it('holds service braking at zero indefinitely and brakes reverse motion without crossing zero',()=>{
+    const stopped=run({...createVehicleState(),speed:10},{...controls,brake:1},3);
+    expect(stopped.speed).toBe(0);
+    expect(run(stopped,{...controls,brake:1},5).speed).toBe(0);
+    let reverse={...createVehicleState(),speed:-5};
+    for(let i=0;i<360;i++)reverse=stepVehicle(reverse,{...controls,brake:1},PAPER_DART,1/120,{lateralOffset:0,halfWidth:8,gear:REVERSE_GEAR});
+    expect(reverse.speed).toBe(0);
   });
-
-  it('continues accelerating backward while S remains held and respects reverse speed limit', () => {
-    const reverse = run(createVehicleState(), { ...controls, brake: 1 }, 3);
-    expect(reverse.speed).toBeLessThan(-2);
-    expect(reverse.speed).toBeGreaterThanOrEqual(-MAX_REVERSE);
+  it('accelerates backward only with selected reverse gear and throttle',()=>{
+    let state=createVehicleState();
+    for(let i=0;i<600;i++)state=stepVehicle(state,{...controls,throttle:1},PAPER_DART,1/120,{lateralOffset:0,halfWidth:8,gear:REVERSE_GEAR});
+    expect(state.speed).toBeLessThan(-2);expect(state.speed).toBeGreaterThanOrEqual(-MAX_REVERSE);
+    expect(state.z).toBeGreaterThan(0);
+    expect(selectDirection(3,5,true)).toBe(3);expect(selectDirection(1,0,false)).toBe(1);
+    expect(selectDirection(1,0,true)).toBe(REVERSE_GEAR);expect(selectDirection(REVERSE_GEAR,0,true)).toBe(1);
+  });
+  it('selects actual automatic forward gears with hysteresis',()=>{
+    expect(automaticGear(1,0,50)).toBe(1);
+    expect(automaticGear(1,13,50)).toBe(2);
+    expect(automaticGear(2,11,50)).toBe(2);
+    expect(automaticGear(2,8,50)).toBe(1);
+    expect(automaticGear(1,49,50)).toBe(5);
+    expect(automaticGear(REVERSE_GEAR,0,50)).toBe(REVERSE_GEAR);
+  });
+  it('produces visible controlled side slip during a handbrake turn and recovers when released',()=>{
+    let state={...createVehicleState(),speed:20};
+    for(let i=0;i<80;i++)state=stepVehicle({...state,speed:20},{...controls,steer:1,handbrake:true,throttle:1},PAPER_DART,1/120);
+    expect(driftAngle(state)).toBeGreaterThan(10);
+    for(let i=0;i<180;i++)state=stepVehicle({...state,speed:20},controls,PAPER_DART,1/120);
+    expect(driftAngle(state)).toBeLessThan(1);
   });
 
   it('handbrake decelerates more than coasting and permits acceleration', () => {
@@ -244,8 +261,8 @@ describe('arcade vehicle physics', () => {
     const wetStop = stepVehicle(moving, handbrake, PAPER_DART, 0.1, wetRoad);
     expect(wetStop.speed).toBeGreaterThan(dryStop.speed);
     const reversing = { ...createVehicleState(), speed: -1, reverseHold: 1 };
-    const dryReverse = stepVehicle(reversing, { ...controls, brake: 1 }, PAPER_DART, 0.1, dryRoad);
-    const wetReverse = stepVehicle(reversing, { ...controls, brake: 1 }, PAPER_DART, 0.1, wetRoad);
+    const dryReverse = stepVehicle(reversing, { ...controls, throttle: 1 }, PAPER_DART, 0.1, {...dryRoad,gear:REVERSE_GEAR});
+    const wetReverse = stepVehicle(reversing, { ...controls, throttle: 1 }, PAPER_DART, 0.1, {...wetRoad,gear:REVERSE_GEAR});
     expect(wetReverse.speed).toBeGreaterThan(dryReverse.speed);
   });
 });
