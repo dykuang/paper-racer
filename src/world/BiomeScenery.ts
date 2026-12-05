@@ -69,22 +69,25 @@ function contour(island: Island, scale: number): THREE.Shape {
 export function createBiomeGround(track: BuiltTrack): THREE.Group | undefined {
   if (trackBiome(track.def.id) !== 'island') return undefined;
   const root=new THREE.Group(); root.name='island-ground';
-  const sea=createGround(0x73b6c6); sea.name='paper-sea'; root.add(sea);
+  const sea=createGround(0x73b6c6); sea.name='paper-sea'; sea.position.y=-.20; root.add(sea);
   const b=islandBounds(track);
   const layers: [string,number,number,number][]=[
-    ['lagoon',1.10,-.034,0x8ecacb],['shallows',1.045,-.032,0xa9d8d0],
-    ['sand',1,-.030,0xe8d1a2],['island-land',.925,-.027,track.def.theme.grass],
+    ['lagoon',1.10,1.045,0x8ecacb],['shallows',1.045,1,0xa9d8d0],
+    ['sand',1,.925,0xe8d1a2],['island-land',.925,0,track.def.theme.grass],
   ];
-  for (const [name,scale,y,color] of layers) {
-    const geo=new THREE.ShapeGeometry(contour(b,scale)); geo.rotateX(-Math.PI/2); paperGroundUV(geo,'landscape');
+  // Adjacent die-cut rings, not overlapping coplanar sheets (avoids z-fighting).
+  for (const [name,scale,hole,color] of layers) {
+    const shape=contour(b,scale);
+    if(hole)shape.holes.push(new THREE.Path(contour(b,hole).getPoints()));
+    const geo=new THREE.ShapeGeometry(shape); geo.rotateX(-Math.PI/2); paperGroundUV(geo,'landscape');
     const m=new THREE.Mesh(geo,createPaperMaterial('landscape',color)); m.name=name;
-    m.position.set(b.x,y,b.z); m.receiveShadow=true; root.add(m);
+    m.position.set(b.x,-.035,b.z); m.receiveShadow=true; root.add(m);
   }
   const positions:number[]=[];
   for(let i=0;i<92;i++){
     const a=i*2.399963, r=1.13+(i%7)*.085;
     const x=b.x+Math.cos(a)*b.rx*r,z=b.z+Math.sin(a)*b.rz*r, w=2+i%5;
-    positions.push(x-w,.025,z,x,.025,z+.5,x,.025,z+.5,x+w,.025,z);
+    positions.push(x-w,-.15,z,x,-.15,z+.5,x,-.15,z+.5,x+w,-.15,z);
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   const waves=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xe5efde,transparent:true,opacity:.8}));
@@ -95,6 +98,7 @@ export function createBiomeGround(track: BuiltTrack): THREE.Group | undefined {
 type Batch = { geometry: THREE.BufferGeometry; material: THREE.MeshStandardMaterial; matrices: THREE.Matrix4[] };
 const boxGeo=()=>new THREE.BoxGeometry(1,1,1);
 const cylinderGeo=()=>new THREE.CylinderGeometry(.86,1,1,9);
+const stratumGeo=()=>new THREE.CylinderGeometry(1,1,1,9);
 function card(points: readonly [number,number][]): THREE.BufferGeometry {
   const s=new THREE.Shape(); points.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();
   const g=new THREE.ExtrudeGeometry(s,{depth:.035,bevelEnabled:false});g.translate(0,0,-.0175);return g;
@@ -148,7 +152,7 @@ function buildProp(b:PaperBatches,p:ScenicProp) {
       const n=kind==='hill'?9:7;
       for(let j=0;j<n;j++){
         const f=kind==='hill'?1-j*.085:1-j*.043;
-        disc(kind+'-stratum',palette[j%palette.length]!,h*(j+.5)/n,r*f,h/n,r*f*.85);
+        b.add(kind+'-stratum','cutEdge',palette[Math.min(palette.length-1,Math.floor(j*palette.length/n))]!,stratumGeo,x,h*(j+.5)/n,z,r*f,h/n,r*f*.85,yaw);
       }
       break;
     }
@@ -166,7 +170,7 @@ function buildProp(b:PaperBatches,p:ScenicProp) {
         box(kind+'-window',0x557c79,side*r*.36,h*.43,r*.435,r*.24,h*.19,.12);
         b.add(kind+'-roof','cardstock',kind==='hut'?0xd17c57:0x536b54,boxGeo,x+side*r*.30*Math.cos(yaw),h*.70,z-side*r*.30*Math.sin(yaw),r*.81,.14,r*1.12,yaw,-side*.48);
       }
-      for(const side of [-1,1])b.add(kind+'-gable','kraft',0xb49167,roofGeo,x+side*r*.425*Math.sin(yaw),h*.61,z+side*r*.425*Math.cos(yaw),r,h*.72,1,yaw);
+      for(const side of [-1,1])b.add(kind+'-gable','kraft',0xb49167,roofGeo,x+side*r*.425*Math.sin(yaw),h*.61,z+side*r*.425*Math.cos(yaw),r,(h*.09+r*.156)/.48,1,yaw);
       break;
     }
     case 'boulder':
@@ -187,7 +191,7 @@ export function createBiomeScenery(track:BuiltTrack): THREE.Group | undefined {
     const island=islandBounds(track);
     for(let i=0;i<8;i++){
       const a=(i+.4)*Math.PI/4,x=island.x+Math.cos(a)*island.rx*1.27,z=island.z+Math.sin(a)*island.rz*1.27;
-      b.add('sailboat-hull','kraft',0xb67c51,boxGeo,x,.32,z,2.5,.6,6,a);
+      b.add('sailboat-hull','kraft',0xb67c51,boxGeo,x,.12,z,2.5,.6,6,a);
       b.add('sailboat-sail','cardstock',0xf6e9d1,()=>card([[0,0],[.85,0],[0,1]]),x,.7,z,4,6,1,a);
     }
   }
