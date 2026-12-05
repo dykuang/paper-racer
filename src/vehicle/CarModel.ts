@@ -34,8 +34,8 @@ function material(color: number): THREE.MeshStandardMaterial {
 type Section = [z: number, width: number, bottom: number, top: number];
 type RingPoint = [x: number, y: number];
 
-// Rounded paper shoulders, with a broad, flat central hood and roof.
-// Longitudinal stations control the silhouette; normals are shared before UV splitting.
+// Keep the detailed silhouette; hard normals are confined to intentional fold bands.
+// Longitudinal stations still smooth the nose and tail within each paper panel.
 const BODY_RING: RingPoint[] = [
   [-0.74, 0], [0.74, 0], [0.94, 0.13], [1, 0.36],
   [0.99, 0.65], [0.89, 0.88], [0.70, 1], [-0.70, 1],
@@ -86,23 +86,43 @@ function ringVertex(section: Section, point: RingPoint): [number, number, number
   return [point[0] * width / 2, bottom + point[1] * (top - bottom), z];
 }
 
+// One longitudinal strip per crease face, not one normal per triangle.
+// Adjacent strips share positions but deliberately do not share normals.
+const PAPER_BAND_TONES = [0.76, 0.80, 0.87, 0.95, 0.86, 0.97, 1,
+  0.97, 0.86, 0.95, 0.87, 0.80];
+
 function foldedShell(sections: Section[], surface: THREE.Material, ring = BODY_RING): THREE.Mesh {
-  const vertices: number[] = [];
-  for (const section of sections) for (const point of ring) vertices.push(...ringVertex(section, point));
+  const vertices: number[] = [], indices: number[] = [], colors: number[] = [];
   const n = ring.length;
-  const indices: number[] = [];
-  for (let i = 1; i < n - 1; i++) indices.push(0, i + 1, i);
-  for (let i = 0; i < sections.length - 1; i++) {
-    const a = i * n, b = a + n;
-    for (let side = 0; side < n; side++) {
-      const next = (side + 1) % n;
-      indices.push(a + side, b + next, b + side, a + side, a + next, b + next);
+  const body = ring === BODY_RING;
+  function vertex(section: Section, point: RingPoint, tone: number): void {
+    vertices.push(...ringVertex(section, point));
+    colors.push(tone, tone, tone);
+  }
+  for (let side = 0; side < n; side++) {
+    const start = vertices.length / 3;
+    const next = (side + 1) % n;
+    const tone = body ? PAPER_BAND_TONES[side]! : 1;
+    for (const section of sections) {
+      vertex(section, ring[side]!, tone);
+      vertex(section, ring[next]!, tone);
+    }
+    for (let i = 0; i < sections.length - 1; i++) {
+      const a = start + i * 2, b = a + 2;
+      indices.push(a, b + 1, b, a, a + 1, b + 1);
     }
   }
-  const end = (sections.length - 1) * n;
-  for (let i = 1; i < n - 1; i++) indices.push(end, end + i, end + i + 1);
+  for (const [section, front] of [[sections[0]!, true], [sections[sections.length - 1]!, false]] as const) {
+    const start = vertices.length / 3;
+    for (const point of ring) vertex(section, point, body ? 0.9 : 1);
+    for (let i = 1; i < n - 1; i++) {
+      if (front) indices.push(start, start + i + 1, start + i);
+      else indices.push(start, start + i, start + i + 1);
+    }
+  }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  if (body) geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return meshFor(geometry, surface);
@@ -146,6 +166,77 @@ function ribbon(parent: THREE.Object3D, sections: Section[], from: number, to: n
   mesh.castShadow = false;
   parent.add(mesh);
   return mesh;
+}
+
+// Tapered overlapping paper flaps on the hood and rear deck. Each flap has
+// two real folded surfaces, with a raised diagonal ridge and a thin cut edge.
+// Sample the underlying deck stations so the flap never bridges through the shell.
+function deckFold(parent: THREE.Object3D, sections: Section[], from: number, to: number,
+  side: number, surface: THREE.Material, edgeSurface: THREE.Material,
+  name: string, reverse: boolean, relief: number): void {
+  if (to <= from) return;
+  const middle = (from + to) / 2;
+  const zs = Array.from(new Set([from, middle, to,
+    ...sections.map(s => s[0]).filter(z => z > from && z < to)])).sort((a, b) => a - b);
+  const rows = zs.map(z => {
+    const t = (z - from) / (to - from);
+    const u = reverse ? 1 - t : t;
+    const section = sectionAt(sections, z);
+    const half = section[1] * 0.35;
+    const inner = half * (0.43 + 0.28 * u);
+    const outer = half * (0.86 + 0.08 * u);
+    const ridge = THREE.MathUtils.lerp(inner, outer, 0.24 + 0.52 * u);
+    const y = section[3];
+    const lift = relief * Math.sin(Math.PI * t);
+    return [
+      new THREE.Vector3(side * inner, y + 0.008, z),
+      new THREE.Vector3(side * ridge, y + 0.008 + lift, z),
+      new THREE.Vector3(side * outer, y + 0.008, z),
+    ];
+  });
+  const vertices: number[] = [], colors: number[] = [], indices: number[] = [];
+  for (let face = 0; face < 2; face++) {
+    const start = vertices.length / 3;
+    const tone = face === 0 ? 1 : 0.78;
+    for (const row of rows) for (const point of [row[face]!, row[face + 1]!]) {
+      vertices.push(point.x, point.y, point.z);
+      colors.push(tone, tone, tone);
+    }
+    for (let i = 0; i < rows.length - 1; i++) {
+      const a = start + i * 2;
+      if (side > 0) indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      else indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const fold = meshFor(geometry, surface);
+  fold.name = name;
+  parent.add(fold);
+
+  // The inner exposed lip is an actual narrow strip of unprinted card stock,
+  // not a screen-space outline.
+  const edgeVertices: number[] = [], edgeIndices: number[] = [];
+  for (const row of rows) {
+    const point = row[0]!;
+    edgeVertices.push(point.x, point.y - 0.007, point.z, point.x, point.y, point.z);
+  }
+  for (let i = 0; i < rows.length - 1; i++) {
+    const a = i * 2;
+    if (side > 0) edgeIndices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    else edgeIndices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  const edgeGeo = new THREE.BufferGeometry();
+  edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgeVertices, 3));
+  edgeGeo.setIndex(edgeIndices);
+  edgeGeo.computeVertexNormals();
+  const edge = meshFor(edgeGeo, edgeSurface);
+  edge.name = 'exposed-paper-edge';
+  edge.castShadow = false;
+  parent.add(edge);
 }
 
 // Explicit paper panel creases, rather than outlining every triangulated edge.
@@ -236,10 +327,24 @@ export function createCarModel(spec: CarSpec): CarModel {
   const profile = PROFILES[spec.id] ?? PROFILES['paper-dart']!;
   const { width, length, height, cabinWidth, cabinHeight, cabinLength, cabinZ, wingHeight } = profile;
   const root = new THREE.Group();
-  const paint = createPaperMaterial(spec.id === 'kraft-kart' ? 'kraft' : 'cardstock', spec.bodyColor, { flatShading: false });
+  const paperKind = spec.id === 'kraft-kart' ? 'kraft' : 'cardstock';
+  const paint = createPaperMaterial(paperKind, spec.bodyColor, { flatShading: false, roughness: 0.96 });
+  const foldedPaint = createPaperMaterial(paperKind, spec.bodyColor, {
+    flatShading: false, vertexColors: true, roughness: 0.96,
+  });
+  const flapPaint = createPaperMaterial(paperKind, spec.bodyColor, {
+    flatShading: false, vertexColors: true, roughness: 0.98,
+  });
+  const cutPaper = createPaperMaterial('cutEdge',
+    new THREE.Color(spec.bodyColor).lerp(new THREE.Color(0xc3a77f), 0.45),
+    { flatShading: false, roughness: 1 });
+  for (const paper of [paint, foldedPaint, flapPaint, cutPaper]) {
+    paper.bumpMap = paper.map;
+    paper.bumpScale = 0.014;
+  }
   const accent = createPaperMaterial('cardstock', spec.accentColor, { flatShading: false });
   const dark = createPaperMaterial('cutEdge', 0x343b3c, { flatShading: false });
-  const glass = createPaperMaterial('cardstock', 0x58777f, { roughness: 0.64, flatShading: false });
+  const glass = createPaperMaterial('cardstock', 0x58777f, { roughness: 0.91, flatShading: false });
   const light = material(0xffedc4);
   const tailLight = material(0xd96852);
   const bottom = 0.38;
@@ -265,14 +370,23 @@ export function createCarModel(spec: CarSpec): CarModel {
     [rear - 0.06, width * 0.89, bottom, bottom + height * 0.75],
     [rear, width * 0.85, bottom + 0.025, bottom + height * 0.72],
   ];
-  const body = foldedShell(stations, paint);
+  const body = foldedShell(stations, foldedPaint);
   body.name = 'body';
   root.add(body);
-  crease(root, stations, 5, spec.accentColor);
-  crease(root, stations, 8, spec.accentColor);
+  const seamColor = new THREE.Color(spec.bodyColor).multiplyScalar(0.57).getHex();
+  crease(root, stations, 5, seamColor);
+  crease(root, stations, 8, seamColor);
 
   const cabinFront = cabinZ - cabinLength / 2;
   const cabinRear = cabinZ + cabinLength / 2;
+  const foldRelief = spec.id === 'origami-bolt' ? 0.068 :
+    spec.id === 'crane-cruiser' ? 0.058 : spec.id === 'kraft-kart' ? 0.034 : 0.048;
+  for (const side of [-1, 1]) {
+    deckFold(root, stations, front + 0.10, cabinFront - 0.035, side,
+      flapPaint, cutPaper, 'hood-origami-fold', false, foldRelief);
+    deckFold(root, stations, cabinRear + 0.035, rear - 0.06, side,
+      flapPaint, cutPaper, 'rear-origami-fold', true, foldRelief);
+  }
   const cabinTop = top + cabinHeight;
   const cabinStations: Section[] = [
     [cabinFront, cabinWidth, top - 0.03, top + 0.04],
@@ -311,7 +425,10 @@ export function createCarModel(spec: CarSpec): CarModel {
       [side * width * 0.32, (wingHeight + top) / 2, rear - 0.25], dark);
     for (const z of [-1.22, 1.22]) wheelArch(root, side * (width / 2 + 0.06), z, side, paint);
   }
-  box(root, [width * 1.08, 0.085, 0.36], [0, wingHeight, rear - 0.25], accent).name = 'rear-wing';
+  // Sandwich the rear wing between thin sheets of printed card, leaving
+  // the unprinted cross-section visible without expanding its envelope.
+  box(root, [width * 1.08, 0.025, 0.36], [0, wingHeight - 0.029, rear - 0.25], cutPaper).name = 'wing-paper-core';
+  box(root, [width * 1.08, 0.058, 0.36], [0, wingHeight + 0.012, rear - 0.25], accent).name = 'rear-wing';
 
   if (spec.id === 'origami-bolt') {
     box(root, [0.09, 0.32, 1.0], [0, top + 0.17, rear - 0.75], accent).name = 'bolt-fin';
@@ -333,7 +450,7 @@ export function createCarModel(spec: CarSpec): CarModel {
   } else {
     for (const side of [-1, 1]) {
       ribbon(root, stations, front + 0.26, Math.min(cabinFront - 0.04, front + 0.94),
-        0.028, accent, side * 0.20, side * 0.14).name = 'dart-stripe';
+        0.028, accent, side * 0.13, side * 0.035).name = 'dart-stripe';
     }
   }
 
@@ -350,8 +467,8 @@ export function createCarModel(spec: CarSpec): CarModel {
   const rim = rimGeometry();
   const diskGeometry = new THREE.CylinderGeometry(0.175, 0.175, 0.023, 32);
   const capGeometry = new THREE.CylinderGeometry(0.068, 0.068, 0.025, 24);
-  const wheelMaterial = material(0x343330);
-  const hubMaterial = material(0xc9c0ad);
+  const wheelMaterial = createPaperMaterial('cutEdge', 0x343330, { flatShading: false, roughness: 1 });
+  const hubMaterial = createPaperMaterial('cardstock', 0xc9c0ad, { flatShading: false, roughness: 0.94 });
   const wheels: THREE.Mesh[] = [];
   const frontWheels: THREE.Group[] = [];
   for (const z of [-1.22, 1.22]) {

@@ -79,4 +79,45 @@ describe('garage cars', () => {
       }
     }
   });
+  it('uses deliberate origami crease normals and physical paper flaps without degrading wheels', () => {
+    for (const spec of CARS) {
+      const model = createCarModel(spec);
+      try {
+        const body = model.root.getObjectByName('body') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+        expect(body.material.vertexColors).toBe(true);
+        expect(body.material.bumpMap).toBe(body.material.map);
+        expect(body.material.roughness).toBeGreaterThanOrEqual(0.95);
+        const positions = body.geometry.getAttribute('position');
+        const normals = body.geometry.getAttribute('normal');
+        const tones = body.geometry.getAttribute('color');
+        expect(tones.count).toBe(positions.count);
+        expect(new Set(Array.from(tones.array)).size).toBeGreaterThan(3);
+        const shared = new Map<string, THREE.Vector3>();
+        let creaseCount = 0;
+        for (let i = 0; i < positions.count; i++) {
+          const key = [positions.getX(i), positions.getY(i), positions.getZ(i)].join(',');
+          const normal = new THREE.Vector3().fromBufferAttribute(normals, i);
+          const prior = shared.get(key);
+          if (prior && prior.dot(normal) < 0.96) creaseCount++;
+          else if (!prior) shared.set(key, normal);
+        }
+        expect(creaseCount).toBeGreaterThan(10);
+        for (const name of ['hood-origami-fold', 'rear-origami-fold']) {
+          const folds = model.root.children.filter(object => object.name === name) as THREE.Mesh<THREE.BufferGeometry>[];
+          expect(folds).toHaveLength(2);
+          for (const fold of folds) {
+            expect(fold.geometry.getAttribute('color').count).toBe(fold.geometry.getAttribute('position').count);
+            expect(new Set(Array.from(fold.geometry.getAttribute('color').array)).size).toBe(2);
+          }
+        }
+        expect(model.root.children.filter(object => object.name === 'exposed-paper-edge')).toHaveLength(4);
+        expect(model.root.getObjectByName('wing-paper-core')).toBeTruthy();
+        for (const wheel of model.wheels) {
+          expect((wheel.geometry as THREE.LatheGeometry).parameters.segments).toBe(40);
+        }
+      } finally {
+        disposeScene(model.root);
+      }
+    }
+  });
 });
