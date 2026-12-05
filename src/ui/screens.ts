@@ -65,6 +65,8 @@ export type SettingsPayload = {
   account: Account;
   shadowQuality: ShadowQuality;
   onShadowQuality: (quality: ShadowQuality) => void;
+  reducedMotion: boolean;
+  onReducedMotion: (value: boolean) => void;
   onInputMode: (mode: InputMode) => void;
   onAutoThrottle: (enabled: boolean) => void;
   onManualTransmission: (enabled: boolean) => void;
@@ -562,6 +564,11 @@ export class Screens {
     });
     shadowBlock.append(shadowRow, shadowNote);
     card.append(shadowBlock);
+    const motionRow = element('label', 'checkbox-row');
+    const motion = element('input'); motion.type = 'checkbox'; motion.checked = payload.reducedMotion;
+    motion.addEventListener('change', () => payload.onReducedMotion(motion.checked));
+    motionRow.append(motion, document.createTextNode('减少动态效果（关闭速度线、动态 FOV 和镜头震动）'));
+    card.append(motionRow);
 
     const autoRow = element('label', 'checkbox-row');
     const auto = element('input');

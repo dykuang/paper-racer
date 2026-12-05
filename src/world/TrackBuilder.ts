@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { TrackDef } from './TrackData';
+import { CAMPUS_TRACK_ID, CAMPUS_ROADS, CAMPUS_JUNCTIONS } from './CampusRoutes';
 import { createPaperMaterial, paperGroundUV, PAPER_PRESETS } from './PaperMaterial';
 
 export type TrackSample = {
@@ -41,7 +42,7 @@ export function buildTrack(def: TrackDef, segments = 1000): BuiltTrack {
     const t = i / segments;
     const position = curve.getPointAt(t);
     const bump = (center: number): number => 4 * Math.exp(-(((t - center) / 0.018) ** 2));
-    position.y = def.kind === 'race' ? 5 * (1 - Math.cos(t * Math.PI * 4)) +
+    position.y = def.kind === 'race' && def.id !== CAMPUS_TRACK_ID ? 5 * (1 - Math.cos(t * Math.PI * 4)) +
       2 * (1 - Math.cos(t * Math.PI * 10)) + bump(0.31) + bump(0.68) : 0;
     const tangent = curve.getTangentAt(t).setY(0).normalize();
     const right = tangent.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
@@ -143,6 +144,7 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
   const bankPositions: number[] = [];
   const bankIndices: number[] = [];
   const halfWidth = def.width / 2;
+  if (def.id === CAMPUS_TRACK_ID) group.add(createCampusRoadNetwork(def.width));
 
   for (let i = 0; i < samples.length; i += 1) {
     const sample = samples[i]!;
@@ -195,6 +197,7 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
   const bank = new THREE.Mesh(bankGeometry, createPaperMaterial('landscape', def.theme.grass, { side: THREE.DoubleSide }));
   bank.receiveShadow = true;
   group.add(bank);
+  // At-grade campus junctions share the ground; overlapping shoulders would cover the active road.
 
   const shoulderGeometry = new THREE.BufferGeometry();
   const shoulderIndices: number[] = [];
@@ -222,7 +225,10 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
     createPaperMaterial('cutEdge', 0xe7d9bb, { side: THREE.DoubleSide }),
   );
   shoulder.receiveShadow = true;
-  group.add(shoulder);
+  if (def.id === CAMPUS_TRACK_ID) {
+    shoulder.geometry.dispose();
+    (shoulder.material as THREE.Material).dispose();
+  } else group.add(shoulder);
 
   const lineMaterial = new THREE.MeshStandardMaterial({ color: 0xf3eddf, roughness: 1 });
   const lineGeometry = new THREE.BoxGeometry(0.14, 0.035, 2.4);
@@ -238,14 +244,14 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
     group.add(dash);
   }
 
-  if (def.closed) {
-    const start = samples[0]!;
+  if (def.kind === 'race') for (const [start, name] of (def.closed ? [[samples[0]!, 'start-finish']] : [[samples[0]!, 'start'], [samples.at(-1)!, 'finish']]) as [TrackSample, string][]) {
     const startLine = new THREE.Mesh(
       new THREE.BoxGeometry(def.width, 0.04, 1.3),
       new THREE.MeshStandardMaterial({ color: 0x302f2c, roughness: 1 }),
     );
     startLine.position.copy(start.position).add(new THREE.Vector3(0, 0.055, 0));
     startLine.rotation.y = Math.atan2(-start.tangent.x, -start.tangent.z);
+    startLine.name = name;
     startLine.receiveShadow = true;
     group.add(startLine);
     for (let i = 0; i < 8; i += 1) {
@@ -275,4 +281,27 @@ export function createGround(color = 0xcdd8bd): THREE.Mesh {
   ground.position.y = -0.035;
   ground.receiveShadow = true;
   return ground;
+}
+
+/** The full campus network is visual context, not an alternate scoring route. */
+export function createCampusRoadNetwork(width: number): THREE.Group {
+  const group = new THREE.Group(); group.name='campus-road-network';
+  const positions: number[] = [];
+  const y = 0.012, r = width * 0.44;
+  const triangle=(a:number[],b:number[],c:number[])=>positions.push(...a,...b,...c);
+  for(const road of CAMPUS_ROADS){
+    const a=road[0]!,b=road[1]!,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+    const ox=-dz/len*r,oz=dx/len*r;
+    const p=[a[0]+ox,y,a[1]+oz],q=[a[0]-ox,y,a[1]-oz],s=[b[0]+ox,y,b[1]+oz],t=[b[0]-ox,y,b[1]-oz];
+    triangle(p,q,s); triangle(q,t,s);
+  }
+  for(const [x,z] of CAMPUS_JUNCTIONS) for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
+    triangle([x,y,z],[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r]);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.computeVertexNormals();paperGroundUV(geometry,'road');
+  const mesh=new THREE.Mesh(geometry,createPaperMaterial('road',0xb4b4a9,{side:THREE.DoubleSide}));
+  mesh.receiveShadow=true;group.add(mesh);return group;
 }

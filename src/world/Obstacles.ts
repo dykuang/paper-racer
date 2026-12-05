@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CAMPUS_JUNCTIONS, CAMPUS_TRACK_ID } from './CampusRoutes';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuiltTrack } from './TrackBuilder';
 import { resolveCircleCollisions, type BodyState, type Circle } from './colliders';
@@ -80,6 +81,7 @@ export function generateObstacles(track: BuiltTrack, seed: number): Obstacle[] {
     while (index < samples.length - 1 && samples[index]!.distance < s) index += 1;
     const before = samples[index - 1]!;
     const after = samples[index]!;
+    if (def.id === CAMPUS_TRACK_ID && CAMPUS_JUNCTIONS.some(([x,z]) => Math.hypot(after.position.x-x,after.position.z-z)<30)) continue;
     const fraction = (s - before.distance) / (after.distance - before.distance);
     const position = before.position.clone().lerp(after.position, fraction);
     const right = before.right.clone().lerp(after.right, fraction).normalize();

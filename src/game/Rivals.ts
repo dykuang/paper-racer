@@ -21,7 +21,7 @@ export type Rival = {
 };
 
 function sampleAt(track: BuiltTrack, distance: number): TrackSample {
-  const s = ((distance % track.length) + track.length) % track.length;
+  const s = track.def.closed ? ((distance % track.length) + track.length) % track.length : THREE.MathUtils.clamp(distance, 0, track.length);
   let low = 0;
   let high = track.samples.length - 1;
   while (low + 1 < high) {
@@ -60,7 +60,7 @@ export function createRivals(track: BuiltTrack, group: THREE.Group): Rival[] {
 function positionRival(track: BuiltTrack, rival: Rival, dt: number): void {
   const sample = sampleAt(track, rival.distance);
   if (dt > 0) {
-    rival.vertical = stepVertical(rival.vertical, sample.position.y, rival.speed * sample.tangent.y, dt);
+    rival.vertical = stepVertical(rival.vertical, sample.position.y, rival.speed * sample.tangent.y, dt, Math.abs(rival.speed));
   } else if (rival.vertical.grounded || rival.vertical.y < sample.position.y) {
     rival.vertical = { y: sample.position.y, speed: rival.speed * sample.tangent.y, grounded: true };
   }
@@ -103,10 +103,10 @@ export function stepRivals(
   const impacts: ObstacleImpact[] = [];
   for (const rival of rivals) {
     if (rival.finished) continue;
-    const s = rival.distance % track.length;
+    const s = track.def.closed ? rival.distance % track.length : rival.distance;
     const blocker = field.active.find((obstacle) => {
-      const ahead = (obstacle.alongS - s + track.length) % track.length;
-      return ahead < 22 && Math.abs(obstacle.lateral - rival.lane) < 2;
+      const ahead = track.def.closed ? (obstacle.alongS - s + track.length) % track.length : obstacle.alongS - s;
+      return ahead >= 0 && ahead < 22 && Math.abs(obstacle.lateral - rival.lane) < 2;
     });
     const laneLimit = track.def.width / 2 - 1.8;
     const targetLane = blocker

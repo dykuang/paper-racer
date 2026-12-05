@@ -170,7 +170,8 @@ export const SYSU_ZHUHAI: TrackDef = {
 export function resolveRaceTrack(def: TrackDef, seed: number): TrackDef {
   if (def.id !== CAMPUS_TRACK_ID) return def;
   const route = selectCampusRoute(seed);
-  return { ...SYSU_ZHUHAI, points: route.points, layoutId: route.id, layoutName: route.name };
+  return { ...SYSU_ZHUHAI, closed: route.closed, laps: route.closed ? 3 : 1,
+    points: route.points, layoutId: route.id, layoutName: route.name };
 }
 
 export const RACE_TRACKS: TrackDef[] = [PAPER_LOOP, FOLD_VALLEY, KRAFT_CANYON, SYSU_ZHUHAI];

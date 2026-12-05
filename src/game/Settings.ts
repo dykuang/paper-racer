@@ -33,6 +33,7 @@ const ACCOUNTS_KEY = 'paper-racer:accounts:v2';
 const CURRENT_KEY = 'paper-racer:current:v2';
 const DRAFT_MODE_KEY = 'paper-racer:input-mode:v1';
 const SHADOW_QUALITY_KEY = 'paper-racer:shadow-quality:v1';
+const REDUCED_MOTION_KEY = 'paper-racer:reduced-motion:v1';
 const BEST_PREFIX = 'paper-racer:best';
 const STORAGE_PREFIX = 'paper-racer:';
 
@@ -229,6 +230,12 @@ export class SettingsStore {
   setShadowQuality(quality: ShadowQuality): void {
     this.write(SHADOW_QUALITY_KEY, normalizeShadowQuality(quality));
   }
+
+  reducedMotion(): boolean {
+    const saved = this.read(REDUCED_MOTION_KEY);
+    return saved === null ? (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) : saved === 'true';
+  }
+  setReducedMotion(value: boolean): void { this.write(REDUCED_MOTION_KEY, String(value)); }
 
   clearAll(): void {
     if (!this.storage) return;

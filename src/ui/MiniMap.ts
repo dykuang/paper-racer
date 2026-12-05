@@ -1,4 +1,5 @@
 import type { BuiltTrack } from '../world/TrackBuilder';
+import { CAMPUS_ROADS, CAMPUS_TRACK_ID } from '../world/CampusRoutes';
 
 const SIZE = 192;
 const PADDING = 16;
@@ -47,10 +48,22 @@ export class MiniMap {
     const context = this.background.getContext('2d');
     if (!context) throw new Error('Unable to create minimap background context');
     const points = track.samples.map((sample) => sample.position);
-    const transform = mapTransform(points);
+    const campus = track.def.id === CAMPUS_TRACK_ID;
+    const roads = campus ? CAMPUS_ROADS.map(road => road.map(([x,z]) => ({x,z}))) : [];
+    const transform = mapTransform([...points, ...roads.flat()]);
     this.transform = transform;
     context.setTransform(PIXEL_RATIO, 0, 0, PIXEL_RATIO, 0, 0);
     context.clearRect(0, 0, SIZE, SIZE);
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    if (campus) {
+      context.strokeStyle = '#b8b1a3'; context.lineWidth = 3;
+      for (const road of roads) {
+        context.beginPath();
+        road.forEach((p,i) => { const q = mapPoint(p, transform); if (i) context.lineTo(q.x,q.y); else context.moveTo(q.x,q.y); });
+        context.stroke();
+      }
+    }
     context.beginPath();
     points.forEach((point, index) => {
       const position = mapPoint(point, transform);
@@ -60,12 +73,29 @@ export class MiniMap {
     if (track.def.closed) context.closePath();
     context.lineCap = 'round';
     context.lineJoin = 'round';
-    context.strokeStyle = '#b7aa96';
-    context.lineWidth = 10;
+    context.strokeStyle = campus ? '#fff7e7' : '#b7aa96';
+    context.lineWidth = campus ? 7 : 10;
     context.stroke();
-    context.strokeStyle = '#777c78';
-    context.lineWidth = 6;
+    context.strokeStyle = campus ? '#b7483c' : '#777c78';
+    context.lineWidth = campus ? 3.5 : 6;
     context.stroke();
+    if (campus) {
+      // Ordered direction markers at fixed progress, including both passes of a crossing.
+      for (let k = 1; k <= 7; k++) {
+        const sample = track.samples[Math.floor(k * (points.length - 1) / 8)]!;
+        const p = mapPoint(sample.position, transform);
+        context.save(); context.translate(p.x,p.y);
+        context.rotate(Math.atan2(sample.tangent.x,-sample.tangent.z));
+        context.fillStyle = '#fff7e7'; context.beginPath(); context.moveTo(0,-4); context.lineTo(3,2); context.lineTo(-3,2); context.closePath(); context.fill(); context.restore();
+      }
+      const mark = (point: Point, label: string, color: string) => {
+        const p = mapPoint(point, transform);
+        context.beginPath(); context.arc(p.x,p.y,7,0,Math.PI*2); context.fillStyle=color; context.fill();
+        context.fillStyle='#fff'; context.font='bold 9px sans-serif'; context.textAlign='center'; context.textBaseline='middle'; context.fillText(label,p.x,p.y);
+      };
+      mark(points[0]!,track.def.closed?'S/F':'S','#3f7c7a');
+      if (!track.def.closed) mark(points.at(-1)!,'F','#343735');
+    }
   }
 
   draw(player: Point & { yaw: number }, rivals: readonly Point[]): void {
