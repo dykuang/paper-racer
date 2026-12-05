@@ -6,7 +6,7 @@ import { disposeScene } from '../src/world/disposeScene';
 
 describe('campus tour M1', () => {
   it('shares every road, including dead ends, with the race graph', () => {
-    expect(TOUR_ROADS.length).toBe(CAMPUS_EDGES.length+3);
+    expect(TOUR_ROADS.length).toBe(CAMPUS_EDGES.length+4);
     expect(CAMPUS_ROADS.filter(road=>TOUR_ROADS.includes(road))).toHaveLength(CAMPUS_EDGES.length-1);
     for (const [x,z] of CAMPUS_JUNCTIONS) {
       expect(tourRoadDistance(x,z)).toBeCloseTo(0);

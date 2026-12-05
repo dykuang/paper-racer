@@ -5,7 +5,7 @@ import { createCarModel } from '../vehicle/CarModel';
 import type { CarSpec } from '../vehicle/carData';
 import { createVehicleState, selectDirection } from '../vehicle/Vehicle';
 import { createCampusWorld } from '../world/campus/CampusWorld';
-import { TOUR_BOUNDS, TOUR_ROADS, tourSpawn, overviewDistance, ROUNDABOUT } from '../world/campus/CampusTourData';
+import { TOUR_BOUNDS, TOUR_ROADS, tourSpawn, overviewDistance, ROUNDABOUT, TOUR_ROAD_LABELS, TEACH_CROSS_X, TEACH_CROSS_Z, crossRoadName, tourRoadDistance } from '../world/campus/CampusTourData';
 import { disposeScene } from '../world/disposeScene';
 import { LANDMARKS, type Landmark } from '../world/campus/CampusLandmarkData';
 import { ENVIRONMENT_POINTS, HILLS, LAKES, CAMPUS_BLOCKS, SHORE_X } from '../world/campus/CampusEnvironmentData';
@@ -183,7 +183,8 @@ export class CampusTour {
     this.lensButton.textContent=this.lensEnabled?'微缩景深 开':'微缩景深 关';
     this.lensButton.disabled=this.view==='drive';
     const status=this.view === 'overview' ? '完整校园 · 沙盘' :
-      (this.gear === -1 ? 'R' : 'D') + ' · ' + Math.round(Math.abs(this.vehicle.speed) * 3.6) + ' km/h';
+      (this.gear === -1 ? 'R' : 'D') + ' · ' + Math.round(Math.abs(this.vehicle.speed) * 3.6) + ' km/h' +
+      (Math.abs(this.vehicle.x-TEACH_CROSS_X)<520 && Math.abs(this.vehicle.z-TEACH_CROSS_Z)<135 && tourRoadDistance(this.vehicle.x,this.vehicle.z)<7 ? ' · '+crossRoadName(this.vehicle.x):'');
     if(this.status.textContent!==status)this.status.textContent=status;
   }
 
@@ -316,7 +317,7 @@ export class CampusTour {
     }
     ctx.fillStyle='#b65543';
     for(const p of CAMPUS_BLOCKS){
-      ctx.save();ctx.translate(x(p.x),z(p.z));ctx.rotate(-p.yaw);
+      ctx.save();ctx.fillStyle=p.kind==='sports'||p.kind==='court'?'#5e8a76':'#b65543';ctx.translate(x(p.x),z(p.z));ctx.rotate(-p.yaw);
       if(p.kind==='haiqin'&&p.id.endsWith('-6')){
         ctx.beginPath();for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4,xx=Math.cos(a)*p.width*s/2,zz=Math.sin(a)*p.depth*s/2;i?ctx.lineTo(xx,zz):ctx.moveTo(xx,zz);}ctx.closePath();ctx.fill();
       }else ctx.fillRect(-p.width*s/2,-p.depth*s/2,p.width*s,p.depth*s);
@@ -333,6 +334,8 @@ export class CampusTour {
     for (const l of LANDMARKS) {
       ctx.beginPath(); ctx.arc(x(l.x),z(l.z),3,0,Math.PI*2); ctx.fill();
     }
+    ctx.font='10px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.strokeStyle='#f7f0df';ctx.lineWidth=3;ctx.fillStyle='#465448';
+    for(const label of TOUR_ROAD_LABELS){ctx.strokeText(label.name,x(label.x),z(label.z)-3);ctx.fillText(label.name,x(label.x),z(label.z)-3);}
     this.drawMap();
   }
   private drawMap(){

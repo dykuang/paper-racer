@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { haiqin,canteen,music } from './CampusArchitecture';
+import { basketball,sportsField,jinTower,jinFood } from './CampusNorthDistrict';
 import { CAMPUS_BLOCKS, type CampusBlock } from '../CampusEnvironmentData';
 import { box, boxes, foldedPlate, foldedRoof, place, type Box, type Palette } from './PaperBuildingKit';
 
@@ -122,6 +123,11 @@ export function createCampusDistricts(p:Palette) {
     if(b.kind==='haiqin'){haiqin(root,p,b,wing);
     }else if(b.kind==='canteen'){canteen(root,p,b,wing);
     }else if(b.kind==='music'){music(root,p,b,wing);
+    }else if(b.kind==='court'){basketball(root,p,b);
+    }else if(b.kind==='sports'){sportsField(root,p,b);
+    }else if(b.kind==='jinyuan'){jinTower(root,p,b);
+    }else if(b.kind==='jinfood'){jinFood(root,p,b);
+    }else if(b.kind==='gatepost'){box(root,p.red,0,3,0,b.width,6,b.depth);box(root,p.ivory,0,6.1,0,b.width+.3,.2,b.depth+.3);
     }else if(b.kind==='infill'){wing(root,p,0,0,b.width,b.depth,b.height,true);
     }else if(b.kind==='statue')statue(root,p,b);
     else if(b.kind==='gym')gym(root,p,b);

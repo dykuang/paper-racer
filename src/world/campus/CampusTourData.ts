@@ -4,7 +4,7 @@ export const TOUR_ROAD_WIDTH = 14;
 export const TOUR_TOP_SPEED = 36; // km/h, independent of race tuning
 export const TOUR_PADDING = 50;
 type Point=[number,number];
-// The teaching-building junction on the east approach of Zhongshan Avenue.
+// The teaching-building junction on the east approach of Yixian Avenue.
 // Insert a real two-way roundabout into the tour only, keeping the race graph stable.
 const avenueIndex=CAMPUS_EDGES.findIndex(([a,b])=>a===7&&b===8);
 const avenue=CAMPUS_ROADS[avenueIndex]!;
@@ -20,8 +20,26 @@ function arc(sign:number):Point[]{
       ROUNDABOUT.z-uz*ROUNDABOUT.radius*Math.cos(t)+ux*sign*ROUNDABOUT.radius*Math.sin(t)];
   });
 }
-export const TOUR_ROADS:Point[][]=CAMPUS_ROADS.flatMap((road,i)=>i===avenueIndex?
-  [[a,entry],arc(1),arc(-1),[exit,...avenue.slice(1)]]:[road]);
+export const TEACH_CROSS_X=(865-650)*1.35;
+export const NORTH_GATE={x:(975-650)*1.35,z:(105-445)*1.35};
+const plan=(x:number,z:number):Point=>[(x-650)*1.35,(z-445)*1.35];
+export const NORTH_GATE_ROAD:Point[]=[[968,373],[968,285],[968,240],[1000,213],[1000,175],[975,142],[975,105]].map(([x,z])=>plan(x!,z!));
+export const TOUR_ROADS:Point[][]=[...CAMPUS_ROADS.flatMap((road,i)=>i===avenueIndex?
+  [[a,entry],arc(1),arc(-1),[exit,...avenue.slice(1)]]:[road]),NORTH_GATE_ROAD];
+// North is -Z. The named road changes at the teaching building, not at the island.
+export const TEACH_CROSS_Z=a[1]+(TEACH_CROSS_X-a[0])*uz/ux;
+export function crossRoadName(x:number){return x<TEACH_CROSS_X?'翰林路':'逸仙大道';}
+const westAxis:Point[]=[[505,368],[596,394],[649,409],[716,428],[755,448],[805,460],[859,474]].map(([x,z])=>plan(x!,z!));
+export function hanlinZAt(x:number){
+  for(let i=1;i<westAxis.length;i++){
+    const [ax,az]=westAxis[i-1]!,[bx,bz]=westAxis[i]!;
+    if(x<=bx)return az+(x-ax)*(bz-az)/(bx-ax);
+  }return TEACH_CROSS_Z;
+}
+export const TOUR_ROAD_LABELS=[
+  {name:'翰林路',x:plan(690,420)[0],z:hanlinZAt(plan(690,420)[0])},
+  {name:'逸仙大道',x:plan(1070,535)[0],z:plan(1070,535)[1]},
+];
 export function insideRoundabout(x:number,z:number,margin=0){
   return Math.hypot(x-ROUNDABOUT.x,z-ROUNDABOUT.z)<=ROUNDABOUT.island+margin;
 }
