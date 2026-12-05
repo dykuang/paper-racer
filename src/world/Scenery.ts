@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from './TrackBuilder';
+import { inFoldZone } from './TrackData';
 import { CAMPUS_ROADS, CAMPUS_TRACK_ID, campusRoadDistance } from './CampusRoutes';
 import { createPaperMaterial, paperFoldUV } from './PaperMaterial';
 
@@ -54,7 +55,9 @@ export function createScenery(track: BuiltTrack): THREE.Group {
   const flagMaterial = createPaperMaterial('cardstock', track.def.theme.accent, { side: THREE.DoubleSide });
   const flagGeometry = paperFoldUV(new THREE.PlaneGeometry(1.6, 1), 'cardstock');
   for (let i = 0; i < 16; i += 1) {
-    const sample = track.samples[Math.floor(((i + 0.5) * track.samples.length) / 16)]!;
+    const index=Math.floor(((i + 0.5) * track.samples.length) / 16);
+    if(inFoldZone(track.def,index/(track.samples.length-1),.006))continue;
+    const sample = track.samples[index]!;
     const flag = new THREE.Mesh(flagGeometry, flagMaterial);
     flag.position.copy(sample.position).addScaledVector(sample.right, track.def.width / 2 + 3);
     flag.position.y += 2.6;

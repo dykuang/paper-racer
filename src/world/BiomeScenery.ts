@@ -8,7 +8,7 @@ import type { ShadowQuality } from './PaperLighting';
 export type Biome = 'island' | 'forest' | 'canyon';
 export const BIOME_LABELS: Record<Biome, string> = { island: '海岛', forest: '森林', canyon: '荒原峡谷' };
 export function trackBiome(id: string): Biome | undefined {
-  return id === 'paper-loop' ? 'island' : id === 'fold-valley' ? 'forest' : id === 'kraft-canyon' ? 'canyon' : undefined;
+  return id === 'paper-loop' ? 'island' : (id === 'fold-valley' || id === 'fold-workshop') ? 'forest' : id === 'kraft-canyon' ? 'canyon' : undefined;
 }
 export type PropKind = 'palm' | 'bush' | 'lighthouse' | 'hut' | 'pine' | 'birch' | 'hill' | 'cabin' | 'mesa' | 'cactus' | 'boulder' | 'arch';
 export type ScenicProp = { kind: PropKind; x: number; z: number; radius: number; height: number; yaw: number };
