@@ -402,3 +402,13 @@ html[data-motion="reduced"] .screen {animation:none!important;}
 
 #drift-pedal.active {background:var(--clay);color:#fffaf0;}
 #gear-controls[data-mode=auto] .gear-readout,#gear-controls[data-gear=reverse] .gear-readout {grid-column:1/-1;grid-row:auto;}
+
+/* Explicit scene/FX/HUD stacking; menus and pause remain above all driving effects. */
+#game{position:relative;isolation:isolate;}
+#scene{z-index:0;}
+#speed-lines{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;}
+#hud{z-index:2;}
+#transmission-button{grid-column:1/-1;min-height:30px;}
+#gear-controls{gap:4px;}
+#gear-controls .gear-caption{font-size:9px;}
+@media(max-height:420px) and (orientation:landscape){#gear-controls{grid-template-columns:auto auto;min-width:0;}#gear-controls .gear-readout{grid-column:1;grid-row:span 2;}#direction-button,#transmission-button{grid-column:2;}#gear-controls .gear-buttons{grid-column:1/-1;}}

@@ -124,6 +124,24 @@ async function checkInterface(url) {
     await page.locator('#direction-button').click();
     assert.equal((await page.evaluate(()=>window.paperBenchmark.uiPose(0,0))).gear,1);
     assert(await page.locator('#map-legend').isVisible());
+    // Real keys, not only direct method invocations. T is reset; R is reverse.
+    await page.locator('body').click({position:{x:450,y:300}});
+    await page.keyboard.press('r');
+    await page.waitForFunction(()=>window.paperBenchmark.uiState().gear===-1);
+    await page.keyboard.down('w');
+    const backing=await page.evaluate(()=>window.paperBenchmark.driveKeys(40));
+    await page.keyboard.up('w');assert(backing.speed<0,'R + throttle must reverse');
+    await page.keyboard.down('s');const stopped=await page.evaluate(()=>window.paperBenchmark.driveKeys(120));await page.keyboard.up('s');assert(Math.abs(stopped.speed)<0.3,'brake must stop reverse');
+    await page.keyboard.press('r');await page.waitForFunction(()=>window.paperBenchmark.uiState().gear===1);
+    await page.keyboard.press('m');await page.waitForFunction(()=>window.paperBenchmark.uiState().manual===true);
+    await page.locator('#transmission-button').click();await page.waitForFunction(()=>window.paperBenchmark.uiState().manual===false);
+    const effects=await page.evaluate(()=>window.paperBenchmark.motionCheck(true));
+    assert(effects.overlay&&effects.pixels>1000&&effects.marks>0&&effects.visible&&effects.glError===0,JSON.stringify(effects));
+    await page.screenshot({path:resolve(out,'ui-speed-braking.png')});
+    const driftEffects=await page.evaluate(()=>window.paperBenchmark.motionCheck(false));
+    assert(driftEffects.overlay&&driftEffects.marks>0&&driftEffects.visible&&driftEffects.glError===0,JSON.stringify(driftEffects));
+    await page.screenshot({path:resolve(out,'ui-speed-drift.png')});
+    report.effects={braking:effects,drift:driftEffects};
     assert((await page.evaluate(()=>window.paperBenchmark.uiPose(20,6))).drift);
     assert(await page.locator('#drift-indicator').isVisible());
     await page.screenshot({path:resolve(out,'ui-drift-desktop.png')});
@@ -134,7 +152,7 @@ async function checkInterface(url) {
       assert(box && box.x>=-1 && box.y>=-1 && box.x+box.width<=391 && box.y+box.height<=845,selector+' outside mobile viewport');
     }
     assert(!failures.length,failures.join('; '));
-    report.ui={status:'passed',screenshots:['ui-login-desktop.png','ui-login-mobile.png','ui-drift-desktop.png','ui-drift-mobile.png'],checks:['login cover','R/D stopped and moving interlock','selected gear','campus legend','drift readout','mobile bounds']};
+    report.ui={status:'passed',screenshots:['ui-login-desktop.png','ui-login-mobile.png','ui-drift-desktop.png','ui-drift-mobile.png','ui-speed-braking.png','ui-speed-drift.png'],checks:['login cover','R/D stopped and moving interlock','selected gear','campus legend','drift readout','mobile bounds','R key and reverse throttle/brake','M and AT/MT live toggle','speed canvas nontransparent pixels and live skid mesh']};
   } catch(e) { errors.push('UI smoke: '+String(e));report.ui={status:'failed',error:String(e)}; }
   finally {await context.close();}
 }

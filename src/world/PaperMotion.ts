@@ -5,19 +5,21 @@ import type { VehicleState, ControlState } from '../vehicle/Vehicle';
 
 export const SMOKE_LIMIT = 72;
 export const MARK_LIMIT = 240;
-export const MARK_LIFE = 12;
+export const MARK_LIFE = 18;
+export const MARK_STEP = 0.65;
 
 export function speedFeedback(speed: number, topSpeed: number, acceleration: number, reduced: boolean): number {
   if (reduced || speed <= 0) return 0;
-  const ratio = THREE.MathUtils.clamp(speed / Math.max(topSpeed,1),0,1);
-  if (ratio <= 0.18) return 0;
-  return THREE.MathUtils.clamp((ratio - 0.18) / 0.82 * (0.85 + Math.max(0,acceleration) * 0.018),0,1);
+  const start = Math.min(18,topSpeed*0.28);
+  const end = Math.max(start+1,Math.min(39,topSpeed*0.78));
+  if(speed<=start)return 0;
+  return THREE.MathUtils.clamp((speed-start)/(end-start)*0.92+Math.max(0,acceleration)*0.015,0,1);
 }
 export function slipStrength(vehicle: VehicleState, input: ControlState, grounded: boolean): number {
-  if (!grounded || vehicle.speed < 4) return 0;
+  if (!grounded || Math.abs(vehicle.speed) < 2) return 0;
   return THREE.MathUtils.clamp(Math.max((Math.abs(vehicle.lateralSpeed)-0.6)/3,
-    input.handbrake && Math.abs(input.steer)>0.12 ? Math.abs(vehicle.speed)/14 : 0,
-    input.brake > 0.85 ? (Math.abs(vehicle.speed)-12)/25 : 0),0,1);
+    input.handbrake ? Math.abs(vehicle.speed)/12 : 0,
+    input.brake > 0.25 ? input.brake * THREE.MathUtils.clamp((Math.abs(vehicle.speed)-2)/8,0,1) : 0),0,1);
 }
 export function shakeStrength(impact: number): number {
   return THREE.MathUtils.clamp((impact-2)/18,0,1);
@@ -39,6 +41,12 @@ export class PaperMotion {
   private markCursor=0;
   private emission=0;
   private connected=false;
+  private trailConnected=false;
+  private readonly trailPoint = new THREE.Vector3();
+  private readonly trailStart = new THREE.Vector3();
+  private readonly trailEnd = new THREE.Vector3();
+  private activeMarks=0;
+  get visibleMarkCount():number { return this.activeMarks; }
   private smokeCap=SMOKE_LIMIT;
   private markCap=MARK_LIMIT;
 
@@ -64,7 +72,9 @@ export class PaperMotion {
     strokes.setAttribute('position',new THREE.BufferAttribute(this.vertices,3).setUsage(THREE.DynamicDrawUsage));
     strokes.setAttribute('color',new THREE.BufferAttribute(this.colors,4).setUsage(THREE.DynamicDrawUsage));
     this.marks=new THREE.Mesh(strokes,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,
-      side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+      side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4,toneMapped:false}));
+    this.marks.name='paper-skid-marks';
+    this.marks.renderOrder=2;
     this.marks.frustumCulled=false;
     this.marks.visible=false;
     this.root.add(this.smoke,this.marks);
@@ -77,24 +87,47 @@ export class PaperMotion {
     this.cursor%=this.smokeCap; this.markCursor%=this.markCap;
     this.marks.geometry.setDrawRange(0,this.markCap*6);
   }
-  breakTrail():void { this.connected=false; this.emission=0; }
+  breakTrail():void { this.connected=false; this.trailConnected=false; this.emission=0; }
   private height(track:BuiltTrack,x:number,z:number,hint:number):number {
-    return trackSurface(track.project(this.point.set(x,0,z),hint),track.def.width/2,0,0).height+0.041;
+    return trackSurface(track.project(this.point.set(x,0,z),hint),track.def.width/2,0,0).height+0.085;
   }
   private mark(track:BuiltTrack,a:THREE.Vector3,b:THREE.Vector3,hint:number):void {
     const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
-    if(len<0.08 || len>3) return;
-    const w=0.17,ox=-dz/len*w,oz=dx/len*w;
+    if(len<0.08 || len>MARK_STEP*2) return;
+    const w=0.21,ox=-dz/len*w,oz=dx/len*w;
     const idx=this.markCursor;this.markCursor=(idx+1)%this.markCap;this.ages[idx]=0;
     const corners=[[a.x+ox,a.z+oz],[a.x-ox,a.z-oz],[b.x+ox,b.z+oz],[b.x-ox,b.z-oz]];
     [0,1,2,2,1,3].forEach((n,i)=>{
       const [x,z]=corners[n]!;
       this.vertices.set([x!,this.height(track,x!,z!,hint),z!],idx*18+i*3);
-      this.colors.set([0.10,0.095,0.08,this.wet?0.32:0.65],idx*24+i*4);
+      this.colors.set([0.035,0.032,0.028,this.wet?0.65:0.88],idx*24+i*4);
     });
   }
-  update(track:BuiltTrack,vehicle:VehicleState,input:ControlState,grounded:boolean,hint:number,dt:number,active:boolean):void {
+  /** Called from the physics loop, not the smoke emission timer. The marks follow
+   * distance travelled, so slow frames and normal service braking still leave trails. */
+  recordTrail(track:BuiltTrack,vehicle:VehicleState,input:ControlState,grounded:boolean,hint:number):void {
+    if(slipStrength(vehicle,input,grounded)<=0.06){this.trailConnected=false;return;}
+    for(let k=0;k<2;k++){
+      const side=k?1:-1;
+      const x=vehicle.x+Math.sin(vehicle.yaw)*1.2+Math.cos(vehicle.yaw)*side*0.8;
+      const z=vehicle.z+Math.cos(vehicle.yaw)*1.2-Math.sin(vehicle.yaw)*side*0.8;
+      const next=this.trailPoint.set(x,0,z), prev=this.previous[k]!;
+      const distance=Math.hypot(next.x-prev.x,next.z-prev.z);
+      if(!this.trailConnected || distance>12){prev.copy(next);continue;}
+      if(distance<MARK_STEP*0.55)continue;
+      const steps=Math.ceil(distance/MARK_STEP);
+      for(let i=0;i<steps;i++){
+        this.trailStart.copy(prev).lerp(next,i/steps);
+        this.trailEnd.copy(prev).lerp(next,(i+1)/steps);
+        this.mark(track,this.trailStart,this.trailEnd,hint);
+      }
+      prev.copy(next);
+    }
+    this.trailConnected=true;
+  }
+  update(track:BuiltTrack,vehicle:VehicleState,input:ControlState,grounded:boolean,hint:number,dt:number,active:boolean,record=true):void {
     if(dt<=0)return;
+    if(record){if(active)this.recordTrail(track,vehicle,input,grounded,hint);else this.trailConnected=false;}
     const slip=active?slipStrength(vehicle,input,grounded):0;
     this.emission+=dt;
     if(slip>0.06 && this.emission>=0.028+(1-slip)*0.045) {
@@ -104,15 +137,12 @@ export class PaperMotion {
         const x=vehicle.x+Math.sin(vehicle.yaw)*1.2+Math.cos(vehicle.yaw)*side*0.8;
         const z=vehicle.z+Math.cos(vehicle.yaw)*1.2-Math.sin(vehicle.yaw)*side*0.8;
         const y=this.height(track,x,z,hint);
-        const next=new THREE.Vector3(x,y,z);
-        if(this.connected)this.mark(track,this.previous[k]!,next,hint);
-        this.previous[k]!.copy(next);
         const puff=this.puffs[this.cursor]!;
         Object.assign(puff,{x,y:y+0.26,z,age:0,vx:Math.sin(vehicle.yaw)*2+side*0.3,vz:Math.cos(vehicle.yaw)*2,phase:this.cursor*2.39,strength:slip});
         this.cursor=(this.cursor+1)%this.smokeCap;
       }
       this.connected=true;
-    } else if(slip<=0.06) this.breakTrail();
+    } else if(slip<=0.06) {this.connected=false;this.emission=0;}
     let alive=0;
     for(let i=0;i<this.smokeCap;i++){
       const p=this.puffs[i]!;p.age+=dt;if(p.age>=0.95)continue;
@@ -124,10 +154,11 @@ export class PaperMotion {
     }
     this.smoke.count=alive;this.smoke.instanceMatrix.needsUpdate=true;
     let visible=false;
+    this.activeMarks=0;
     for(let i=0;i<MARK_LIMIT;i++){
       this.ages[i]=Math.min(MARK_LIFE,this.ages[i]!+dt);
-      const alpha=(this.wet?0.32:0.65)*Math.min(1,(MARK_LIFE-this.ages[i]!)/2);
-      if(alpha>0)visible=true;
+      const alpha=(this.wet?0.65:0.88)*Math.min(1,(MARK_LIFE-this.ages[i]!)/2);
+      if(alpha>0){visible=true;this.activeMarks++;}
       for(let v=0;v<6;v++)this.colors[i*24+v*4+3]=alpha;
     }
     this.marks.visible=visible;
