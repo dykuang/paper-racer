@@ -1,3 +1,5 @@
+import { CAMPUS_ROUTES, CAMPUS_TRACK_ID, selectCampusRoute } from './CampusRoutes';
+
 export type TrackKind = 'race' | 'tutorial';
 
 export type TrackTheme = {
@@ -11,6 +13,8 @@ export type TrackDef = {
   id: string;
   name: string;
   nameEn: string;
+  layoutId?: string;
+  layoutName?: string;
   kind: TrackKind;
   closed: boolean;
   width: number;
@@ -149,7 +153,27 @@ export const KRAFT_CANYON: TrackDef = {
   theme: { road: 0x847a70, grass: 0xc4b493, sky: [0xfbf0dd, 0xe2d6c0], accent: 0xf0b429 },
 };
 
-export const RACE_TRACKS: TrackDef[] = [PAPER_LOOP, FOLD_VALLEY, KRAFT_CANYON];
+export const SYSU_ZHUHAI: TrackDef = {
+  id: CAMPUS_TRACK_ID,
+  name: '中山大学珠海校区',
+  nameEn: 'SYSU Zhuhai Campus',
+  kind: 'race',
+  closed: true,
+  width: 14,
+  laps: 3,
+  obstacleDensity: 0.035,
+  difficulty: 2,
+  points: CAMPUS_ROUTES[0]!.points,
+  theme: { road: 0x858b91, grass: 0xc6d7b9, sky: [0xf7f4e8, 0xcce3e5], accent: 0xa43b48 },
+};
+
+export function resolveRaceTrack(def: TrackDef, seed: number): TrackDef {
+  if (def.id !== CAMPUS_TRACK_ID) return def;
+  const route = selectCampusRoute(seed);
+  return { ...SYSU_ZHUHAI, points: route.points, layoutId: route.id, layoutName: route.name };
+}
+
+export const RACE_TRACKS: TrackDef[] = [PAPER_LOOP, FOLD_VALLEY, KRAFT_CANYON, SYSU_ZHUHAI];
 export const TRACKS: TrackDef[] = [TUTORIAL_TRACK, ...RACE_TRACKS];
 
 export function getTrackDef(id: string | null | undefined): TrackDef {

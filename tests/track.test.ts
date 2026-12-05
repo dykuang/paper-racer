@@ -67,8 +67,8 @@ describe('track sampling and projection', () => {
     expect(track.samples[0]!.position.distanceTo(track.samples.at(-1)!.position)).toBeGreaterThan(70);
   });
 
-  it('builds all three race tracks as closed loops', () => {
-    expect(RACE_TRACKS.map((track) => track.id)).toEqual(['paper-loop', 'fold-valley', 'kraft-canyon']);
+  it('builds all four race tracks as closed loops', () => {
+    expect(RACE_TRACKS.map((track) => track.id)).toEqual(['paper-loop', 'fold-valley', 'kraft-canyon', 'sysu-zhuhai']);
     for (const def of RACE_TRACKS) {
       const track = buildTrack(def);
       expect(track.def.closed).toBe(true);

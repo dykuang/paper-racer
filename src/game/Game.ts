@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { KeyboardSource } from '../input/KeyboardSource';
 import { TouchSource } from '../input/TouchSource';
 import { HandSource } from '../input/HandSource';
-import { getTrackDef, RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
+import { getTrackDef, resolveRaceTrack, RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
 import { buildTrack, createGround, createTrackMeshes, trackSurface, type BuiltTrack } from '../world/TrackBuilder';
 import { createScenery } from '../world/Scenery';
 import { createRaceEnvironment, type RaceEnvironment } from '../world/RaceEnvironment';
@@ -526,6 +526,7 @@ export class Game {
   }
 
   private startRace(account: Account, spec: CarSpec, def: TrackDef, seed: number): void {
+    def = resolveRaceTrack(def, seed);
     this.account = account;
     this.lostPauseShown = false;
     this.hand.disable();
@@ -542,7 +543,7 @@ export class Game {
     this.gear = 1;
     this.raceDistance = 0;
     this.tutorial = undefined;
-    this.race = new RaceSession(def.laps, account.name, def.id);
+    this.race = new RaceSession(def.laps, account.name, def.layoutId ?? def.id);
     this.elapsed = 0;
     this.countdownLeft = COUNTDOWN_SECONDS;
     this.goVisibleUntil = 0;
@@ -639,7 +640,7 @@ export class Game {
 
     const weatherLabel = { clear: '晴', rain: '雨', fog: '雾' }[weather];
     this.sceneLabel.textContent = def.kind === 'race'
-      ? `${def.name.toUpperCase()} · ${weatherLabel} · ${night ? '夜' : '昼'} · SEED ${this.seed}`
+      ? `${def.name.toUpperCase()}${def.layoutName ? ` · ${def.layoutName}` : ''} · ${weatherLabel} · ${night ? '夜' : '昼'} · SEED ${this.seed}`
       : def.name.toUpperCase();
     this.cameraMode = 'third';
     this.cameraTarget = 'third';
