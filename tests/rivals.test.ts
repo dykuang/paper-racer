@@ -169,8 +169,8 @@ describe('race opponents', () => {
     stepRivals(track, [dry], field, 0.1, 1);
     stepRivals(track, [wet], field, 0.1, 0.75);
     expect(wet.speed).toBeLessThan(dry.speed);
-    dry.speed = 35;
-    wet.speed = 35;
+    dry.speed = 65;
+    wet.speed = 65;
     stepRivals(track, [dry], field, 0.1, 1);
     stepRivals(track, [wet], field, 0.1, 0.75);
     expect(wet.speed).toBeGreaterThan(dry.speed);
