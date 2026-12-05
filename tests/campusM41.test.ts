@@ -19,7 +19,9 @@ describe('M4.1 campus spatial correction',()=>{
     for(let i=2;i<5;i++)expect(h[i]!.z).toBeGreaterThan(avenueZAt(h[i]!.x));
     expect(h[3]!.width*h[3]!.depth).toBe(Math.max(...h.map(b=>b.width*b.depth)));
     expect(h[3]!.height).toBe(Math.max(...h.map(b=>b.height)));
-    expect(h[5]!.width).toBe(h[5]!.depth);
+    expect(h[5]!.width).toBeGreaterThan(h[5]!.depth);
+    expect(h[5]!.x).toBeLessThan(h[4]!.x);
+    expect(h[4]!.z).toBeGreaterThan(h[3]!.z);
     for(let i=1;i<=6;i++)expect(ENVIRONMENT_POINTS.some(p=>p.name==='海琴'+i+'号楼')).toBe(true);
   });
   it('orders Hanlin east to west and puts Ruohai canteen south of its lake',()=>{
@@ -49,7 +51,7 @@ describe('M4.1 campus spatial correction',()=>{
   });
   it('creates eight separate octagonal wings and textured continuous paving',()=>{
     const world=createCampusWorld(),six=world.getObjectByName('haiqin-海琴楼群-6')!;
-    expect(six.userData.planShape).toBe('octagon');
+    expect(six.userData.planShape).toBe('octagon-with-side-wings');
     expect(six.children.filter(c=>c.name.startsWith('octagonal-wing-'))).toHaveLength(8);
     expect(world.getObjectByName('campus-block-paving')).toBeDefined();
     expect(world.getObjectByName('teaching-roundabout-island')).toBeDefined();

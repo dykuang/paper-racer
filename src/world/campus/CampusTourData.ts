@@ -24,7 +24,10 @@ export const TEACH_CROSS_X=(865-650)*1.35;
 export const NORTH_GATE={x:(975-650)*1.35,z:(105-445)*1.35};
 const plan=(x:number,z:number):Point=>[(x-650)*1.35,(z-445)*1.35];
 export const NORTH_GATE_ROAD:Point[]=[[968,373],[968,285],[968,240],[1000,213],[1000,175],[975,142],[975,105]].map(([x,z])=>plan(x!,z!));
-export const TOUR_ROADS:Point[][]=[...CAMPUS_ROADS.flatMap((road,i)=>i===avenueIndex?
+// The annotated aerial shows uninterrupted water here, not a cross-lake road.
+// Drop only the fictional tour connector; the north avenue joins both banks.
+export const LAKE_CROSSING_INDEX=CAMPUS_EDGES.findIndex(([a,b])=>a===29&&b===40);
+export const TOUR_ROADS:Point[][]=[...CAMPUS_ROADS.flatMap((road,i)=>i===LAKE_CROSSING_INDEX?[]:i===avenueIndex?
   [[a,entry],arc(1),arc(-1),[exit,...avenue.slice(1)]]:[road]),NORTH_GATE_ROAD];
 // North is -Z. The named road changes at the teaching building, not at the island.
 export const TEACH_CROSS_Z=a[1]+(TEACH_CROSS_X-a[0])*uz/ux;

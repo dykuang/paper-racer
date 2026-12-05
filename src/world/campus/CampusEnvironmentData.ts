@@ -1,8 +1,8 @@
 import { TOUR_BOUNDS, TOUR_ROADS, tourRoadDistance, ROUNDABOUT, insideRoundabout, NORTH_GATE } from './CampusTourData';
 import { LANDMARKS, LANDMARK_FOOTPRINTS, TEACH_LENGTH, TEACH_DEPTH, insideLandmark } from './CampusLandmarkData';
 
-export type Patch = { id: string; name: string; x: number; z: number; rx: number; rz: number; height: number };
-export type CampusBlock = { id: string; district: string; kind: 'haiqin'|'dorm'|'hanlin'|'gym'|'statue'|'academician'|'tianqin'|'music'|'canteen'|'infill'|'jinyuan'|'jinfood'|'court'|'sports'|'gatepost'; x: number; z: number; width: number; depth: number; height: number; yaw: number };
+export type Patch = { id: string; name: string; x: number; z: number; rx: number; rz: number; height: number; outline?: readonly [number,number][] };
+export type CampusBlock = { id: string; district: string; kind: 'haiqin'|'dorm'|'hanlin'|'gym'|'statue'|'academician'|'tianqin'|'music'|'canteen'|'infill'|'jinyuan'|'jinfood'|'court'|'sports'|'gatepost'|'tennis'|'pool'|'hanlin-annex'; x: number; z: number; width: number; depth: number; height: number; yaw: number };
 export type Tree = { x: number; z: number; size: number; variant: number; yaw: number };
 export const planPoint = (x: number,z: number) => ({ x:(x-650)*1.35,z:(z-445)*1.35 });
 export const SHORE_X = TOUR_BOUNDS.maxX - 172;
@@ -29,12 +29,12 @@ const blocks: CampusBlock[]=[];
 function fixed(district:string,kind:CampusBlock['kind'],n:number,px:number,pz:number,w:number,d:number,h:number,yaw:number){
   blocks.push({id:kind+'-'+district+'-'+n,district,kind,...planPoint(px,pz),width:w*1.35,depth:d*1.35,height:h,yaw});
 }
-fixed('海琴楼群','haiqin',1,1175.5,324,48,39,31,-.24);
-fixed('海琴楼群','haiqin',2,1149.25,429,46,35,29,-.24);
-fixed('海琴楼群','haiqin',3,1110.25,585,48,39,32,-.24);
-fixed('海琴楼群','haiqin',4,1078.25,713,67,46,38,-.24);
-fixed('海琴楼群','haiqin',5,1030,617,40,32,25,-.24);
-fixed('海琴楼群','haiqin',6,1104,812,38,38,28,0);
+fixed('海琴楼群','haiqin',1,1175.5,324,65,29,31,-.24);
+fixed('海琴楼群','haiqin',2,1149.25,429,57,35,29,-.24);
+fixed('海琴楼群','haiqin',3,1110.25,585,60,34,32,-.24);
+fixed('海琴楼群','haiqin',4,1078.25,713,58,66,38,-.24);
+fixed('海琴楼群','haiqin',5,1082,785,34,30,25,-.24);
+fixed('海琴楼群','haiqin',6,997,809,64,34,28,-.24);
 // All numbered blocks below are explicit topology corrections; they do not
 // participate in nearest-free-parcel search. Sizes are schematic plan pixels.
 // East to west, directly south of the named Hanlin road. Intervening lanes
@@ -44,16 +44,23 @@ fixed('瀚林楼群','hanlin',2,725,456,20,20,26,-.24);
 fixed('瀚林楼群','hanlin',3,650,430,36,24,31,-.24);
 fixed('瀚林楼群','hanlin',4,570,408,28,24,27,-.24);
 fixed('瀚林楼群','hanlin',5,530,395,36,24,26,-.24);
-fixed('若海食堂','canteen',1,1000,800,40,29,19,-.24);
-fixed('音乐厅','music',1,777,622,33,24,23,-.24);
+fixed('若海食堂','canteen',1,999,764,35,29,19,-.24);
+fixed('音乐厅','music',1,827,597,28,28,14,0);
 fixed('孙中山雕像','statue',1,936,449,10,10,10,0);
-fixed('教学楼北端运动场','sports',1,916,320,49,75,0.4,0);
-fixed('体育馆','gym',1,1020,335,57,43,18,-.18);
+fixed('教学楼北端运动场','sports',1,916,270,51,126,0.4,0);
+fixed('体育馆','gym',1,1020,335,44,62,18,-.37);
 // Northern residential complex: two red-brick towers with a low three-storey
 // canteen between their X coordinates, south of the gate's entrance.
-fixed('槿园','jinyuan',1,930,155,35,31,72,0);
-fixed('槿园','jinyuan',2,1027,155,35,31,72,0);
-fixed('槿园食堂','jinfood',1,963,201,42,27,16.4,0);
+fixed('槿园','jinyuan',1,930,145,52,17,72,-.37);
+fixed('槿园','jinyuan',2,1035,184,48,17,72,-.37);
+fixed('槿园食堂','jinfood',1,963,201,32,28,16.4,-.37);
+fixed('网球场','tennis',1,989,276,27,39,.25,0);
+// The red-outlined Hanlin district includes a deeper cluster and west pool deck.
+// These are unnumbered sub-wings, not asserted individual building identifiers.
+fixed('瀚林楼群南片','hanlin-annex',1,571,448,31,24,26,-.24);
+fixed('瀚林楼群南片','hanlin-annex',2,649,482,31,26,29,-.24);
+fixed('瀚林楼群南片','hanlin-annex',3,715,535,37,29,28,-.24);
+fixed('瀚林游泳池','pool',1,524,436,30,25,.25,-.24);
 fixed('北门','gatepost',1,965,105,2,2,6.2,0);
 fixed('北门','gatepost',2,985,105,2,2,6.2,0);
 // Along the north side of Hanlin: courts, Liyuan, Rongyuan, east to west.
@@ -62,6 +69,18 @@ fixed('北门','gatepost',2,985,105,2,2,6.2,0);
 [[576,338],[605,348],[578,306],[605,316],[600,274]].forEach(([x,z],i)=>fixed('榕园','dorm',i+1,x!,z!,22,15,22+i%3*2,-.24));
 // Yinhu is WEST of the north-south teaching slab; music hall is to its south.
 patches.push({id:'yinhu',name:'隐湖',...planPoint(825,552),rx:15*1.35,rz:20*1.35,height:0});
+// Digitised silhouette from the user-marked aerial: narrow northern head,
+// broad middle and curved southwestern tail. Adapted to the v3 plan roads.
+// All vertices are shared by terrain, minimap and collision.
+const LAKE_PLAN:readonly [number,number][]=[
+  [920,520],[940,514],[951,531],[955,550],[964,575],[977,600],
+  [981,630],[978,652],[965,680],[940,708],[920,723],[902,720],
+  [905,698],[925,665],[940,637],[938,608],[925,575],[918,547]
+];
+export const MAIN_LAKE:Patch={id:'ruohai',name:'海琴侧大湖区（若海一带）',...planPoint(946,619),
+  rx:44*1.35,rz:106*1.35,height:0,
+  outline:LAKE_PLAN.map(([x,z])=>{const p=planPoint(x,z);return [p.x,p.z];})};
+patches.push(MAIN_LAKE);
 function blockClear(p:CampusBlock,x:number,z:number,r:number){
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw),dx=x-p.x,dz=z-p.z;
   return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-p.width/2),Math.max(0,Math.abs(dx*s+dz*c)-p.depth/2))>r+5;
@@ -71,7 +90,7 @@ function fits(x:number,z:number,rx:number,rz:number) {
     z-rz>TOUR_BOUNDS.minZ+5 && z+rz<TOUR_BOUNDS.maxZ-5 &&
     !nearRoad(x,z,rx,rz) && Math.hypot(x-ROUNDABOUT.x,z-ROUNDABOUT.z)>Math.max(rx,rz)+23 &&
     !reserved.some(p=>Math.hypot(x-p.x,z-p.z)<Math.max(rx,rz)+p.r) &&
-    !patches.some(p=>Math.hypot(x-p.x,z-p.z)<Math.max(rx,rz)+Math.max(p.rx,p.rz)+7) &&
+    !patches.some(p=>p.outline?insidePatch(p,x,z,Math.max(rx,rz)+7):Math.hypot(x-p.x,z-p.z)<Math.max(rx,rz)+Math.max(p.rx,p.rz)+7) &&
     blocks.every(p=>blockClear(p,x,z,Math.max(rx,rz)));
 }
 function offsets(radius:number, step:number) {
@@ -91,7 +110,7 @@ function addPatch(id:string,name:string,px:number,pz:number,rx:number,rz:number,
 }
 // Schematic locations prioritise major geographic relationships and unobstructed roads.
 addPatch('suiyue','岁月湖',505,300,49,35,0,110);
-addPatch('ruohai','若海',955,745,39,29,0,100);
+
 addPatch('huichi','蕙池',970,775,33,27,0,90);
 
 // Qin Lake / Wushui Lake: schematic western lakeside setting for the residential and research landmarks.
@@ -140,7 +159,7 @@ export const ENVIRONMENT_POINTS = [
     const group=blocks.filter(b=>b.district===name), b=group[0]!;
     return {id:'district-'+name,name,x:b.x,z:b.z,height:b.height,focus:190,yaw:0};
   }),
-  ...blocks.filter(b=>['statue','gym','academician','tianqin','music','canteen','jinfood','sports'].includes(b.kind)).map(b=>({
+  ...blocks.filter(b=>['statue','gym','academician','tianqin','music','canteen','jinfood','sports','tennis','pool'].includes(b.kind)).map(b=>({
     id:b.id,name:b.district,x:b.x,z:b.z,height:b.height,focus:Math.max(b.width,b.depth,b.height)*3.3,yaw:b.yaw
   })),
   ...blocks.filter(b=>b.kind==='haiqin').map((b,i)=>({
@@ -149,16 +168,26 @@ export const ENVIRONMENT_POINTS = [
   ...blocks.filter(b=>b.kind==='hanlin').map((b,i)=>({
     id:b.id,name:'瀚林'+(i+1)+'号（代表模型）',x:b.x,z:b.z,height:b.height,focus:150,yaw:b.yaw
   })),
+  ...blocks.filter(b=>b.kind==='jinyuan').map((b,i)=>({id:b.id,name:'槿园'+(i+1)+'号',x:b.x,z:b.z,height:b.height,focus:175,yaw:b.yaw})),
   {id:'north-gate',name:'北门',x:NORTH_GATE.x,z:NORTH_GATE.z,height:6.2,focus:110,yaw:0},
   {id:'roundabout',name:'教学楼前转盘',x:ROUNDABOUT.x,z:ROUNDABOUT.z,height:0,focus:100,yaw:0},
   {id:'coast',name:'滨海沙滩',x:SHORE_X+45,z:TOUR_BOUNDS.z,height:0,focus:300,yaw:0},
 ];
-function ellipse(p:Patch,x:number,z:number,margin:number) {
-  return ((x-p.x)/(p.rx+margin))**2+((z-p.z)/(p.rz+margin))**2<=1;
+export function insidePatch(p:Patch,x:number,z:number,margin=0) {
+  if(!p.outline)return ((x-p.x)/(p.rx+margin))**2+((z-p.z)/(p.rz+margin))**2<=1;
+  let inside=false;
+  const v=p.outline;
+  for(let i=0;i<v.length;i++){
+    const [ax,az]=v[i]!,[bx,bz]=v[(i+1)%v.length]!,dx=bx-ax,dz=bz-az;
+    if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/Math.max(1e-9,dx*dx+dz*dz)));
+    if((x-ax-t*dx)**2+(z-az-t*dz)**2<=margin*margin)return true;
+  }
+  return inside;
 }
 export function insideEnvironment(x:number,z:number,margin=0) {
   if(x>=shoreLine(z)-margin || insideRoundabout(x,z,margin)) return true;
-  if(patches.some(p=>ellipse(p,x,z,margin))) return true;
+  if(patches.some(p=>insidePatch(p,x,z,margin))) return true;
   return blocks.some(b=>{
     const dx=x-b.x,dz=z-b.z,c=Math.cos(b.yaw),s=Math.sin(b.yaw);
     return Math.abs(dx*c-dz*s)<=b.width/2+1+margin && Math.abs(dx*s+dz*c)<=b.depth/2+1+margin;

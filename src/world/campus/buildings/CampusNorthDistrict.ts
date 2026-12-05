@@ -105,3 +105,59 @@ export function jinFood(g:THREE.Group,p:Palette,b:CampusBlock){
   box(g,p.glass,0,2.55,d*.50,w*.30,4.8,.5);
   g.userData.planShape='three-storey-canteen';
 }
+
+export function tennis(g:THREE.Group,p:Palette,b:CampusBlock){
+  const w=b.width,d=b.depth;
+  box(g,p.stone,0,.05,0,w,.1,d);
+  const k=pen(.17),nets:Box[]=[];
+  // The image shows a rectangular court bank; four courts are representative.
+  for(const x of [-w*.235,w*.235])for(const z of [-d*.235,d*.235]){
+    const cw=w*.435,cd=d*.435;
+    box(g,p.roof,x,.12,z,cw,.06,cd);
+    k.rect(x,z,cw*.84,cd*.90);k.line(x-cw*.42,z,x+cw*.42,z);
+    k.line(x,z-cd*.45,x,z+cd*.45);
+    for(const s of [-1,1]){
+      k.line(x+s*cw*.31,z-cd*.45,x+s*cw*.31,z+cd*.45);
+      k.line(x-cw*.31,z+s*cd*.23,x+cw*.31,z+s*cd*.23);
+      nets.push([x+s*cw*.445,.55,z,.12,1.1,.12]);
+    }
+    nets.push([x,.58,z,cw*.89,.80,.06]);
+  }
+  boxes(g,p.shadow,nets);courtPaint(g,p,k.vertices);g.userData.planShape='tennis-court-bank';
+}
+export function pool(g:THREE.Group,p:Palette,b:CampusBlock){
+  const w=b.width,d=b.depth;
+  box(g,p.stone,0,.06,0,w,.12,d);
+  const lanes:Box[]=[];
+  for(const side of [-1,1]){
+    const x=side*w*.24;
+    box(g,p.white,x,.15,0,w*.44,.18,d*.91);
+    box(g,p.blue,x,.25,0,w*.38,.04,d*.84);
+    for(let i=-2;i<=2;i++)lanes.push([x+i*w*.064,.28,0,.10,.018,d*.77]);
+  }
+  boxes(g,p.ivory,lanes);g.userData.planShape='two-outdoor-pools';
+}
+export function angledGym(g:THREE.Group,p:Palette,b:CampusBlock){
+  const w=b.width,d=b.depth,h=b.height;
+  // Broad irregular polygon and a taller inset roof following the aerial.
+  const pts=[[-.46,-.46],[-.16,-.46],[-.16,-.37],[.45,-.37],[.40,.03],[.25,.18],[.22,.47],[-.47,.41],[-.42,.05]];
+  const shape=(f:number)=>new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x*w*f,-z*d*f)));
+  const slab=(f:number,y:number,thick:number,material:THREE.Material,name:string)=>{
+    const m=new THREE.Mesh(new THREE.ExtrudeGeometry(shape(f),{depth:thick,bevelEnabled:false}),[material,p.edge]);
+    m.rotation.x=-Math.PI/2;m.position.y=y;m.name=name;g.add(m);return m;
+  };
+  slab(1,.04,1.2,p.stone,'gym-polygon-plinth');
+  slab(.96,1.24,h*.65,p.ivory,'gym-irregular-body');
+  slab(1,h*.65+1.24,.55,p.edge,'gym-roof-edge');
+  slab(.91,h*.65+1.79,.60,p.roof,'gym-terrace-roof');
+  box(g,p.ivory,0,h*.79,0,w*.63,h*.21,d*.53);
+  box(g,p.roof,0,h*.91,0,w*.66,.65,d*.55);
+  const glass:Box[]=[],columns:Box[]=[];
+  for(let i=0;i<10;i++){
+    const x=(i-4.5)*w*.065;
+    glass.push([x,3.6,d*.395,w*.052,5,.4]);
+    columns.push([x+w*.03,3.6,d*.41,.35,6.6,.55]);
+  }
+  boxes(g,p.glass,glass);boxes(g,p.white,columns);
+  g.userData.planShape='irregular-gym-roof';
+}

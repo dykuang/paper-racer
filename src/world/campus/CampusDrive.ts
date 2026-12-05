@@ -1,5 +1,5 @@
 import { TOUR_ROADS, TOUR_ROAD_WIDTH, TOUR_TOP_SPEED, withinTourBounds, insideRoundabout } from './CampusTourData';
-import { CAMPUS_BLOCKS, CAMPUS_TREES, HILLS, LAKES, shoreLine } from './CampusEnvironmentData';
+import { CAMPUS_BLOCKS, CAMPUS_TREES, HILLS, LAKES, shoreLine, insidePatch } from './CampusEnvironmentData';
 import { LANDMARK_FOOTPRINTS } from './CampusLandmarkData';
 import { stepVehicle, type ControlState, type VehicleState } from '../../vehicle/Vehicle';
 import type { CarSpec } from '../../vehicle/carData';
@@ -36,7 +36,7 @@ for(const b of LANDMARK_FOOTPRINTS)rectangle(b.x,b.z,b.width/2+1.7,b.depth/2+1.7
 for(const b of CAMPUS_BLOCKS)rectangle(b.x,b.z,b.width/2+2.7,b.depth/2+2.7,b.yaw);
 for(const p of [...HILLS,...LAKES]){
   const rx=p.rx+1.7,rz=p.rz+1.7;
-  solid.add(p.x-rx,p.z-rz,p.x+rx,p.z+rz,(x,z)=>((x-p.x)/rx)**2+((z-p.z)/rz)**2<=1);
+  solid.add(p.x-rx,p.z-rz,p.x+rx,p.z+rz,(x,z)=>insidePatch(p,x,z,1.7));
 }
 for(const t of CAMPUS_TREES){
   const r=1.65;solid.add(t.x-r,t.z-r,t.x+r,t.z+r,(x,z)=>(x-t.x)**2+(z-t.z)**2<r*r);

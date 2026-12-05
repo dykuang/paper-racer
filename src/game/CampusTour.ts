@@ -313,14 +313,18 @@ export class CampusTour {
     ctx.fillStyle = '#e8e6d5'; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle='#78b4c5'; ctx.fillRect(x(SHORE_X),z(b.minZ),x(b.maxX)-x(SHORE_X),z(b.maxZ)-z(b.minZ));
     for(const p of [...HILLS,...LAKES]){
-      ctx.fillStyle=p.height?'#86a36f':'#78b4c5';ctx.beginPath();ctx.ellipse(x(p.x),z(p.z),p.rx*s,p.rz*s,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=p.height?'#86a36f':'#78b4c5';ctx.beginPath();
+      if(p.outline){p.outline.forEach(([a,c],i)=>i?ctx.lineTo(x(a),z(c)):ctx.moveTo(x(a),z(c)));ctx.closePath();}
+      else ctx.ellipse(x(p.x),z(p.z),p.rx*s,p.rz*s,0,0,Math.PI*2);ctx.fill();
     }
     ctx.fillStyle='#b65543';
     for(const p of CAMPUS_BLOCKS){
-      ctx.save();ctx.fillStyle=p.kind==='sports'||p.kind==='court'?'#5e8a76':'#b65543';ctx.translate(x(p.x),z(p.z));ctx.rotate(-p.yaw);
+      ctx.save();ctx.fillStyle=p.kind==='sports'||p.kind==='court'||p.kind==='tennis'?'#5e8a76':p.kind==='pool'?'#78b4c5':p.kind==='music'?'#f0ece2':'#b65543';ctx.translate(x(p.x),z(p.z));ctx.rotate(-p.yaw);
       if(p.kind==='haiqin'&&p.id.endsWith('-6')){
-        ctx.beginPath();for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4,xx=Math.cos(a)*p.width*s/2,zz=Math.sin(a)*p.depth*s/2;i?ctx.lineTo(xx,zz):ctx.moveTo(xx,zz);}ctx.closePath();ctx.fill();
-      }else ctx.fillRect(-p.width*s/2,-p.depth*s/2,p.width*s,p.depth*s);
+        ctx.beginPath();for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4,xx=Math.cos(a)*p.width*s*.27,zz=Math.sin(a)*p.depth*s*.48;i?ctx.lineTo(xx,zz):ctx.moveTo(xx,zz);}ctx.closePath();ctx.fill();
+        for(const side of [-1,1])ctx.fillRect((side*.37-.115)*p.width*s,-p.depth*s*.41,p.width*s*.23,p.depth*s*.82);
+      }else if(p.kind==='music'){ctx.beginPath();ctx.ellipse(0,0,p.width*s/2,p.depth*s/2,0,0,Math.PI*2);ctx.fill();}
+      else ctx.fillRect(-p.width*s/2,-p.depth*s/2,p.width*s,p.depth*s);
       ctx.restore();
     }
     ctx.strokeStyle = '#777e72'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
