@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from './TrackBuilder';
+import { createPaperMaterial, paperFoldUV } from './PaperMaterial';
 
 const TREE_COUNT = 80;
 
 export function createScenery(track: BuiltTrack): THREE.Group {
   const group = new THREE.Group();
-  const treeMaterial = new THREE.MeshStandardMaterial({ color: 0x8caa86, flatShading: true, roughness: 1 });
-  const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0xb99b74, flatShading: true });
-  const treeGeometry = new THREE.ConeGeometry(2.8, 7, 5);
-  const trunkGeometry = new THREE.CylinderGeometry(0.45, 0.65, 2, 5);
+  const treeMaterial = createPaperMaterial('landscape', 0x8caa86);
+  const trunkMaterial = createPaperMaterial('kraft', 0xb99b74);
+  const treeGeometry = paperFoldUV(new THREE.ConeGeometry(2.8, 7, 5), 'landscape');
+  const trunkGeometry = paperFoldUV(new THREE.CylinderGeometry(0.45, 0.65, 2, 5), 'kraft');
   const trunkInstances = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, TREE_COUNT * 2);
   const crownInstances = new THREE.InstancedMesh(treeGeometry, treeMaterial, TREE_COUNT * 2);
   const transform = new THREE.Object3D();
@@ -42,13 +43,8 @@ export function createScenery(track: BuiltTrack): THREE.Group {
   crownInstances.castShadow = true;
   group.add(trunkInstances, crownInstances);
 
-  const flagMaterial = new THREE.MeshStandardMaterial({
-    color: track.def.theme.accent,
-    side: THREE.DoubleSide,
-    flatShading: true,
-    roughness: 1,
-  });
-  const flagGeometry = new THREE.PlaneGeometry(1.6, 1);
+  const flagMaterial = createPaperMaterial('cardstock', track.def.theme.accent, { side: THREE.DoubleSide });
+  const flagGeometry = paperFoldUV(new THREE.PlaneGeometry(1.6, 1), 'cardstock');
   for (let i = 0; i < 16; i += 1) {
     const sample = track.samples[Math.floor(((i + 0.5) * track.samples.length) / 16)]!;
     const flag = new THREE.Mesh(flagGeometry, flagMaterial);

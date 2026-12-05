@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CarSpec } from './carData';
+import { createPaperMaterial, paperFoldUV, type PaperKind } from '../world/PaperMaterial';
 
 export type CarModel = {
   root: THREE.Group;
@@ -31,6 +32,8 @@ function material(color: number): THREE.MeshStandardMaterial {
 }
 
 function outlined(geometry: THREE.BufferGeometry, surface: THREE.Material, edgeColor = 0x514b43): THREE.Mesh {
+  const kind = surface.userData.paperKind as PaperKind | undefined;
+  if (kind) geometry = paperFoldUV(geometry, kind);
   const mesh = new THREE.Mesh(geometry, surface);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -87,10 +90,10 @@ export function createCarModel(spec: CarSpec): CarModel {
   const profile = PROFILES[spec.id] ?? PROFILES['paper-dart']!;
   const { width, length, height, cabinWidth, cabinHeight, cabinLength, cabinZ, wingHeight } = profile;
   const root = new THREE.Group();
-  const paint = material(spec.bodyColor);
-  const accent = material(spec.accentColor);
-  const dark = material(0x343b3c);
-  const glass = material(0x718c91);
+  const paint = createPaperMaterial(spec.id === 'kraft-kart' ? 'kraft' : 'cardstock', spec.bodyColor);
+  const accent = createPaperMaterial('cardstock', spec.accentColor);
+  const dark = createPaperMaterial('cutEdge', 0x343b3c);
+  const glass = createPaperMaterial('cardstock', 0x718c91, { roughness: 0.78 });
   const light = material(0xffedc4);
   const tailLight = material(0xd96852);
   const bottom = 0.38;

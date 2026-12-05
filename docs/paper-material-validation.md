@@ -1,0 +1,3 @@
+# Issue #3 — Procedural paper material
+Five deterministic 128×128 grayscale tile presets: cardstock, kraft, road, landscape and cut edge. Existing palette, flat shading and fold edges are preserved. Local face UVs and metre-based ground UVs, mipmaps and bounded anisotropy. Shared textures are reference-counted and released when the final material is disposed. Scene disposal deduplicates resources in garage and race.
+Run npm run build and npm test. Manual: compare all cars and track themes, close and distant views, road/shoulder at speed; restart and switch garage/track repeatedly and measure GPU memory and frame times. Capture before/after screenshots. Visual/performance results not measured here. No external assets.
