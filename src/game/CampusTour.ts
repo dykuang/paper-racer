@@ -3,24 +3,27 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { KeyboardSource } from '../input/KeyboardSource';
 import { createCarModel } from '../vehicle/CarModel';
 import type { CarSpec } from '../vehicle/carData';
-import { createVehicleState, selectDirection, stepVehicle } from '../vehicle/Vehicle';
+import { createVehicleState, selectDirection } from '../vehicle/Vehicle';
 import { createCampusWorld } from '../world/campus/CampusWorld';
-import { TOUR_BOUNDS, TOUR_ROADS, TOUR_ROAD_WIDTH, TOUR_TOP_SPEED, tourRoadDistance, tourSpawn,
-  withinTourBounds, overviewDistance } from '../world/campus/CampusTourData';
+import { TOUR_BOUNDS, TOUR_ROADS, tourSpawn, overviewDistance } from '../world/campus/CampusTourData';
 import { disposeScene } from '../world/disposeScene';
-import { LANDMARKS, insideLandmark, type Landmark } from '../world/campus/CampusLandmarkData';
-import { ENVIRONMENT_POINTS, HILLS, LAKES, CAMPUS_BLOCKS, SHORE_X, insideEnvironment, hitsTree } from '../world/campus/CampusEnvironmentData';
+import { LANDMARKS, type Landmark } from '../world/campus/CampusLandmarkData';
+import { ENVIRONMENT_POINTS, HILLS, LAKES, CAMPUS_BLOCKS, SHORE_X } from '../world/campus/CampusEnvironmentData';
+import { advanceTour, interpolateTour, TOUR_FIXED } from '../world/campus/CampusDrive';
+import { CampusReveal, CampusVisibility, createTourShadows } from '../world/campus/CampusVisuals';
+import { CampusLens } from '../world/campus/CampusLens';
+import type { ShadowQuality } from '../world/PaperLighting';
 const TOUR_POINTS = [...LANDMARKS,...ENVIRONMENT_POINTS];
 type TourPoint = Pick<Landmark,'name'|'x'|'z'|'height'|'focus'|'yaw'> & {id:string};
 
 type View = 'overview' | 'drive';
 type Pedal = 'left' | 'right' | 'gas' | 'brake';
-const FIXED = 1 / 120;
+const FIXED = TOUR_FIXED;
 
 // Uses the game's renderer and animation clock, but never constructs a RaceSession.
 export class CampusTour {
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(42, 1, 0.2, 20000);
+  private readonly camera = new THREE.PerspectiveCamera(35, 1, 0.2, 20000);
   private readonly orbit: OrbitControls;
   private readonly car;
   private readonly marker: THREE.Mesh;
@@ -34,21 +37,47 @@ export class CampusTour {
   private readonly held = new Map<number, Pedal>();
   private readonly driveSpec: CarSpec;
   private vehicle = this.spawn();
+  private previous = this.vehicle;
+  private visual = this.vehicle;
+  private readonly reveal: CampusReveal;
+  private readonly visibility: CampusVisibility;
+  private readonly lens = new CampusLens();
+  private readonly carShadow: THREE.Mesh;
+  private readonly mapBase = document.createElement('canvas');
+  private mapElapsed = 1;
+  private uiElapsed = 1;
+  private lensEnabled = true;
+  private readonly lensButton = document.createElement('button');
+  private readonly look = new THREE.Vector3();
+  private readonly desiredLook = new THREE.Vector3();
+  private readonly desiredCamera = new THREE.Vector3();
+  private touchSteer=0;
+  private touchGas=0;
+  private touchBrake=0;
   private gear = 1;
   private accumulator = 0;
   private view: View = 'overview';
   private aspect = 0;
-  private readonly clearInput = () => { this.held.clear(); this.keyboard.clearAll(); };
+  private readonly clearInput = () => { this.held.clear(); this.keyboard.clearAll(); this.touchSteer=this.touchGas=this.touchBrake=0; };
 
   constructor(private readonly canvas: HTMLCanvasElement, spec: CarSpec,
-    private readonly keyboard: KeyboardSource, private readonly onExit: () => void) {
-    this.driveSpec = { ...spec, topSpeed: TOUR_TOP_SPEED };
+    private readonly keyboard: KeyboardSource, private readonly onExit: () => void,
+    private readonly reducedMotion=false, quality:ShadowQuality='medium') {
+    this.driveSpec = spec;
+    this.lensEnabled=!reducedMotion&&quality!=='low';
     this.scene.background = new THREE.Color(0xe8dfcf);
-    this.scene.add(createCampusWorld());
-    this.scene.add(new THREE.HemisphereLight(0xfff9ed, 0xa3b591, 2.1));
-    const sun = new THREE.DirectionalLight(0xffe4c2, 2.2);
-    sun.position.set(-250, 700, 400);
-    this.scene.add(sun);
+    const world=createCampusWorld();
+    this.scene.add(world);
+    this.visibility=new CampusVisibility(world);
+    this.reveal=new CampusReveal(world);
+    const shadows=createTourShadows(quality);
+    this.carShadow=shadows.car;this.scene.add(shadows.group,this.carShadow);
+    this.scene.add(new THREE.HemisphereLight(0xfff3dc, 0xb2b497, 1.25));
+    const sun = new THREE.DirectionalLight(0xffdfb8, 1.85);
+    sun.position.set(-450, 600, 340);
+    const fill=new THREE.DirectionalLight(0xf1e4ce,.48);
+    fill.position.set(250,250,450);
+    this.scene.add(sun,fill);
     this.car = createCarModel(spec);
     this.scene.add(this.car.root);
     this.marker = new THREE.Mesh(new THREE.RingGeometry(13, 18, 32),
@@ -67,6 +96,8 @@ export class CampusTour {
     canvas.parentElement!.append(this.panel);
     this.fitOverview();
     this.updateCar();
+    this.drawMapBase();
+    if(!reducedMotion)this.reveal.replay();
     window.addEventListener('blur', this.clearInput);
     document.addEventListener('visibilitychange', this.clearInput);
   }
@@ -96,7 +127,11 @@ export class CampusTour {
     actions.className = 'campus-tour-card campus-tour-actions';
     this.viewButton.type = 'button';
     this.viewButton.addEventListener('click', () => this.switchView());
-    actions.append(this.viewButton, this.button('全图', () => this.setView('overview')),
+    this.lensButton.type='button';
+    this.lensButton.addEventListener('click',()=>{this.lensEnabled=!this.lensEnabled;this.syncUI();});
+    const replay=this.button('纸艺展开',()=>{this.setView('overview');if(!this.reducedMotion)this.reveal.replay();});
+    replay.disabled=this.reducedMotion;
+    actions.append(this.viewButton, this.button('全图', () => this.setView('overview')),this.lensButton,replay,
       this.button('重置车辆', () => this.reset()), this.button('退出 · Esc', this.onExit));
     const mapCard = document.createElement('div');
     mapCard.className = 'campus-tour-card campus-tour-map';
@@ -143,14 +178,17 @@ export class CampusTour {
     this.viewButton.textContent = this.view === 'overview' ? '自由驾驶 · C' : '沙盘 · C';
     this.driveControls.hidden = this.view !== 'drive';
     this.directionButton.textContent = this.gear === -1 ? 'R → D' : 'D → R';
-    this.status.textContent = this.view === 'overview' ? '完整校园 · 沙盘' :
+    this.lensButton.textContent=this.lensEnabled?'微缩景深 开':'微缩景深 关';
+    this.lensButton.disabled=this.view==='drive';
+    const status=this.view === 'overview' ? '完整校园 · 沙盘' :
       (this.gear === -1 ? 'R' : 'D') + ' · ' + Math.round(Math.abs(this.vehicle.speed) * 3.6) + ' km/h';
+    if(this.status.textContent!==status)this.status.textContent=status;
   }
 
   private fitOverview() {
     this.landmarkSelect.value = '';
     const b = TOUR_BOUNDS;
-    const d = overviewDistance(this.camera.aspect);
+    const d = overviewDistance(this.camera.aspect,this.camera.fov);
     this.orbit.target.set(b.x, 0, b.z);
     this.camera.position.copy(this.orbit.target).add(new THREE.Vector3(0.36, 0.82, 0.45).normalize().multiplyScalar(d));
     this.orbit.maxDistance = Math.max(12000, d * 2);
@@ -161,7 +199,7 @@ export class CampusTour {
     this.setView('overview');
     this.landmarkSelect.value = l.id;
     this.orbit.target.set(l.x, l.height * 0.45, l.z);
-    const distance = l.focus * Math.max(1, 1 / this.camera.aspect);
+    const distance = l.focus * Math.max(1, 1 / this.camera.aspect)*1.18;
     // Teaching east facade is the characteristic view; the book faces the south.
     const direction = l.id === 'teaching' ? new THREE.Vector3(0.9,0.55,0.5) : new THREE.Vector3(0.35,0.6,1);
     this.camera.position.copy(this.orbit.target).add(direction.normalize().multiplyScalar(distance));
@@ -171,21 +209,24 @@ export class CampusTour {
   private switchView() { this.setView(this.view === 'overview' ? 'drive' : 'overview'); }
   private setView(view: View) {
     this.view = view;
+    this.reveal.finish();
+    this.scene.fog=view==='drive'?new THREE.Fog(0xe8dfcf,130,225):null;
     this.clearInput();
     this.vehicle = { ...this.vehicle, speed: 0, lateralSpeed: 0, steering: 0, yawRate: 0 };
+    this.previous=this.visual=this.vehicle;
     this.accumulator = 0;
     this.orbit.enabled = view === 'overview';
-    this.camera.fov = view === 'overview' ? 42 : 62;
+    this.camera.fov = view === 'overview' ? 35 : 62;
     this.camera.updateProjectionMatrix();
     if (view === 'overview') this.fitOverview();
     else this.follow(0, true);
     this.marker.visible = view === 'overview';
-    this.syncUI();
+    this.mapElapsed=1;this.updateCar();this.syncUI();
   }
   private toggleDirection() { this.gear = selectDirection(this.gear, this.vehicle.speed, true); this.syncUI(); }
   private reset() {
-    this.vehicle = this.spawn(); this.gear = 1; this.accumulator = 0; this.clearInput();
-    this.updateCar();
+    this.vehicle = this.spawn(); this.previous=this.visual=this.vehicle; this.gear = 1; this.accumulator = 0; this.clearInput();
+    this.updateCar();this.mapElapsed=1;
     if (this.view === 'drive') this.follow(0, true);
   }
 
@@ -195,46 +236,55 @@ export class CampusTour {
     if (this.keyboard.consumePressed('t')) this.reset();
     if (this.view === 'drive' && this.keyboard.consumePressed('r')) this.toggleDirection();
     this.keyboard.clearPressed();
-    if (document.hidden) { this.accumulator = 0; return; }
-    if (this.view === 'overview') { this.orbit.update(); return; }
-    this.accumulator += Math.min(dt, 0.1);
-    while (this.accumulator >= FIXED) {
-      this.accumulator -= FIXED;
-      const input = this.keyboard.update(FIXED);
-      const held = [...this.held.values()];
-      if (held.length) {
-        input.steer = Number(held.includes('right')) - Number(held.includes('left'));
-        input.throttle = Number(held.includes('gas'));
-        input.brake = Number(held.includes('brake'));
-      }
-      const next = stepVehicle(this.vehicle, input, this.driveSpec, FIXED,
-        { lateralOffset: tourRoadDistance(this.vehicle.x, this.vehicle.z), halfWidth: TOUR_ROAD_WIDTH * 0.44,
-          gear: this.gear === -1 ? -1 : undefined });
-      this.vehicle = withinTourBounds(next.x, next.z) && !insideLandmark(next.x, next.z, 1.7) && !insideEnvironment(next.x,next.z,1.7) && !hitsTree(next.x,next.z,1.2) ? next :
-        { ...this.vehicle, speed: 0, lateralSpeed: 0, yawRate: 0 };
+    if (document.hidden) { this.accumulator = 0; this.previous=this.visual=this.vehicle;return; }
+    if (this.view === 'overview') { this.reveal.update(dt);this.orbit.update();return; }
+    const elapsed=Math.min(dt,.1);
+    const keyboard=this.keyboard.update(elapsed);
+    const held=[...this.held.values()];
+    const mix=1-Math.exp(-12*elapsed);
+    this.touchSteer+=(Number(held.includes('right'))-Number(held.includes('left'))-this.touchSteer)*mix;
+    this.touchGas+=(Number(held.includes('gas'))-this.touchGas)*mix;
+    this.touchBrake+=(Number(held.includes('brake'))-this.touchBrake)*mix;
+    const input={...keyboard,steer:Math.abs(this.touchSteer)>Math.abs(keyboard.steer)?this.touchSteer:keyboard.steer,
+      throttle:Math.max(keyboard.throttle,this.touchGas),brake:Math.max(keyboard.brake,this.touchBrake)};
+    this.accumulator=Math.min(this.accumulator+elapsed,FIXED*12);
+    let guard=0;
+    while(this.accumulator>=FIXED&&guard++<12){
+      this.previous=this.vehicle;
+      this.vehicle=advanceTour(this.vehicle,input,this.driveSpec,this.gear,FIXED);
+      this.accumulator-=FIXED;
     }
-    this.updateCar();
-    this.follow(dt);
-    this.syncUI();
+    this.visual=interpolateTour(this.previous,this.vehicle,this.accumulator/FIXED);
+    this.updateCar(elapsed);
+    this.follow(elapsed);
+    this.uiElapsed+=elapsed;
+    if(this.uiElapsed>=.10){this.uiElapsed=0;this.syncUI();}
+    this.mapElapsed+=elapsed;
   }
 
-  private updateCar() {
-    const v = this.vehicle;
-    this.car.root.position.set(v.x, 0.03, v.z);
-    this.car.root.rotation.y = v.yaw;
-    this.marker.position.set(v.x, 0.12, v.z);
+  private updateCar(dt=0) {
+    const v=this.visual;
+    this.car.root.position.set(v.x,.03,v.z);
+    this.car.root.rotation.y=v.yaw;
+    for(const wheel of this.car.wheels)wheel.rotation.x+=v.speed*dt/.34;
+    for(const wheel of this.car.frontWheels)wheel.rotation.y=-v.steering*.35;
+    this.marker.position.set(v.x,.12,v.z);
+    this.carShadow.position.set(v.x,.023,v.z);
+    this.carShadow.rotation.set(-Math.PI/2,0,v.yaw);
   }
   private follow(dt: number, snap = false) {
-    const v = this.vehicle;
-    const back = new THREE.Vector3(Math.sin(v.yaw), 0, Math.cos(v.yaw));
-    const target = new THREE.Vector3(v.x, 2, v.z);
-    const position = target.clone().addScaledVector(back, 11).add(new THREE.Vector3(0, 4.5, 0));
-    this.camera.position.lerp(position, snap ? 1 : 1 - Math.exp(-7 * dt));
-    this.camera.lookAt(target.addScaledVector(back, -7));
+    const v=this.visual,s=Math.sin(v.yaw),c=Math.cos(v.yaw);
+    this.desiredCamera.set(v.x+s*7.6,3.1,v.z+c*7.6);
+    this.desiredLook.set(v.x-s*6,1.3,v.z-c*6);
+    const alpha=snap?1:1-Math.exp(-10*dt);
+    this.camera.position.lerp(this.desiredCamera,alpha);
+    this.look.lerp(this.desiredLook,snap?1:1-Math.exp(-12*dt));
+    this.camera.lookAt(this.look);
   }
 
-  private drawMap() {
-    const ctx = this.map.getContext('2d');
+  private drawMapBase() {
+    this.mapBase.width=this.map.width;this.mapBase.height=this.map.height;
+    const ctx = this.mapBase.getContext('2d');
     if (!ctx) return;
     const b = TOUR_BOUNDS;
     const w = this.map.width, h = this.map.height;
@@ -258,7 +308,13 @@ export class CampusTour {
     for (const l of LANDMARKS) {
       ctx.beginPath(); ctx.arc(x(l.x),z(l.z),3,0,Math.PI*2); ctx.fill();
     }
-    ctx.save(); ctx.translate(x(this.vehicle.x), z(this.vehicle.z)); ctx.rotate(-this.vehicle.yaw);
+    this.drawMap();
+  }
+  private drawMap(){
+    const ctx=this.map.getContext('2d');if(!ctx)return;
+    const b=TOUR_BOUNDS,w=this.map.width,h=this.map.height,s=Math.min((w-12)/b.width,(h-12)/b.depth);
+    ctx.drawImage(this.mapBase,0,0);
+    ctx.save();ctx.translate(w/2+(this.visual.x-b.x)*s,h/2+(this.visual.z-b.z)*s);ctx.rotate(-this.visual.yaw);
     ctx.fillStyle = '#a43b48'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4, 5); ctx.lineTo(-4, 5);
     ctx.closePath(); ctx.fill(); ctx.restore();
   }
@@ -270,8 +326,10 @@ export class CampusTour {
       this.camera.aspect = aspect; this.camera.updateProjectionMatrix();
       if (this.view === 'overview') this.fitOverview();
     }
-    this.drawMap();
-    renderer.render(this.scene, this.camera);
+    if(this.mapElapsed>=.067){this.mapElapsed=0;this.drawMap();}
+    this.visibility.update(this.view==='drive',this.camera.position);
+    if(this.view==='overview'&&this.lensEnabled)this.lens.render(renderer,this.scene,this.camera,this.orbit.target);
+    else renderer.render(this.scene,this.camera);
   }
 
   dispose() {
@@ -280,6 +338,7 @@ export class CampusTour {
     window.removeEventListener('blur', this.clearInput);
     document.removeEventListener('visibilitychange', this.clearInput);
     this.panel.remove();
+    this.lens.dispose();
     disposeScene(this.scene);
   }
 }

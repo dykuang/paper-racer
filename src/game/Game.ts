@@ -583,7 +583,7 @@ export class Game {
       url.searchParams.delete('car');
       history.replaceState(history.state, '', url);
       this.showTrackSelect();
-    });
+    }, this.reducedMotion, this.settings.shadowQuality());
     this.keysClearAndResetClock();
   }
 
