@@ -27,8 +27,12 @@ export function haiqin(g:THREE.Group,p:Palette,b:CampusBlock,wing:Wing){
   const w=b.width,d=b.depth,h=b.height,n=Number(b.id.split('-').pop());
   // Haiqin 6: eight-sided closed ring around a courtyard, not a reused U block.
   if(n===6){
-    g.userData.planShape='octagon';
-    const outer=octagon(w*.49,d*.49),inner=octagon(w*.26,d*.26);
+    g.userData.planShape='octagon-with-side-wings';
+    const outer=octagon(w*.27,d*.48),inner=octagon(w*.14,d*.25);
+    for(const side of [-1,1]){
+      wing(g,p,side*w*.37,0,w*.23,d*.82,h*.72,true);
+      wing(g,p,side*w*.23,d*.19,w*.17,d*.22,h*.58,true);
+    }
     plate(g,p,outer,0,.45,p.stone);
     for(let i=0;i<8;i++){
       const a=outer[i]!,b=outer[(i+1)%8]!,c=inner[i]!,e=inner[(i+1)%8]!;
@@ -44,31 +48,45 @@ export function haiqin(g:THREE.Group,p:Palette,b:CampusBlock,wing:Wing){
         panels.push([-length/2+(k+.5)*3,y,0,1.45,2.05,.5]);
       boxes(row,p.glass,panels);
     }
-    portico(g,p,w*.33,d*.13,h*.28,d*.39);
+    portico(g,p,w*.24,d*.11,h*.28,d*.39);
     return;
   }
-  // Individually varied enclosed courtyard wings, red upper walls over a pale
-  // arcaded plinth. No. 4 has an extra transverse wing and tallest central mass.
-  const main=h*(n===4?.91:.82),sideH=h*(n===2?.80:.70);
-  const z0=-d*.33,span=d*.63;
-  wing(g,p,0,z0,w*.94,d*.29,main,true);
-  wing(g,p,0,d*.34,w*.94,d*.27,h*.73,true);
-  for(const side of [-1,1])wing(g,p,side*w*.36,0,w*.25,span,sideH+(side===1?2:0),true);
-  const base:Box[]=[];
-  for(const side of [-1,1]){
-    base.push([0,1.65,side*d*.445,w*.95,3.3,.35]);
-    base.push([side*w*.485,1.65,0,.35,3.3,d*.68]);
+  // Distinct roof silhouettes traced conceptually from the annotated aerial.
+  // Main widths/depths already reflect each marked footprint.
+  if(n===1){
+    // Two elongated bars with a narrow continuous lightwell and end connectors.
+    for(const side of [-1,1]){
+      wing(g,p,0,side*d*.31,w*.94,d*.28,h*(side===1?.87:1),true);
+      wing(g,p,side*w*.415,0,w*.11,d*.36,h*.74,true);
+    }
+    g.userData.planShape='elongated-lightwell';return;
   }
-  boxes(g,p.ivory,base);
-  box(g,p.stone,0,.13,0,w*.45,.26,d*.39);
-  portico(g,p,w*(n===4?.56:.41),d*.15,h*.26,d*.405);
-  if(n===4){
-    wing(g,p,0,0,w*.18,d*.41,h*.66,true);
-    box(g,p.white,0,h*.94,z0,w*.26,.35,d*.24);
-    foldedRoof(g,p,0,h*.95,z0,w*.27,d*.25,2.2);
-    g.userData.planShape='largest-double-court';
-  } else g.userData.planShape='courtyard-'+n;
+  // No.2: rectangular perimeter with a pair of courtyards. No.3: long
+  // double courtyard with a broad raised central entrance. No.4: very large
+  // deep square ring with nested inner wing, open court and inset roof.
+  // No.5: smaller compact square court.
+  const band=n===4?.22:n===5?.26:.24;
+  for(const side of [-1,1]){
+    wing(g,p,0,side*d*(.5-band/2-.018),w*.95,d*band,h*(side===1?.84:.93),true);
+    wing(g,p,side*w*(.5-band/2-.018),0,w*band,d*(1-2*band-.026),h*.84,true);
+  }
+  box(g,p.stone,0,.13,0,w*(1-2*band),.26,d*(1-2*band));
+  if(n===2||n===3){
+    wing(g,p,0,0,w*(n===2?.14:.18),d*(1-2*band),h*(n===3?.92:.72),true);
+    portico(g,p,w*.27,d*.10,h*.24,d*.40);
+    g.userData.planShape=n===2?'rectangular-two-courts':'long-double-court';
+  }else if(n===4){
+    wing(g,p,w*.09,0,w*.16,d*.49,h*.70,true);
+    wing(g,p,w*.18,d*.16,w*.29,d*.13,h*.66,true);
+    wing(g,p,w*.18,-d*.16,w*.29,d*.13,h*.71,true);
+    portico(g,p,w*.44,d*.09,h*.24,d*.40);
+    g.userData.planShape='largest-nested-court';
+  }else{
+    portico(g,p,w*.27,d*.10,h*.23,d*.39);
+    g.userData.planShape='compact-square-court';
+  }
 }
+
 export function canteen(g:THREE.Group,p:Palette,b:CampusBlock,wing:Wing){
   // A five-floor curved red-brick canteen, pale podium and green stepped roofs.
   // Polygonal die-cut fan creates a genuinely curved facade instead of a box.
@@ -92,17 +110,59 @@ export function canteen(g:THREE.Group,p:Palette,b:CampusBlock,wing:Wing){
   wing(g,p,0,d*.27,w*.78,d*.28,h*.60,true);
   g.userData.planShape='curved-five-storey';
 }
-export function music(g:THREE.Group,p:Palette,b:CampusBlock,wing:Wing){
+// White oval hall at the south tip of Yinhu. Rings are actual extruded
+// curved cardstock with an open recess, not a square hall hidden by a decal.
+function ellipsePoints(w:number,d:number,count=48){
+  return Array.from({length:count},(_,i)=>new THREE.Vector2(Math.cos(i*Math.PI*2/count)*w/2,Math.sin(i*Math.PI*2/count)*d/2));
+}
+function ring(g:THREE.Group,p:Palette,w:number,d:number,iw:number,id:number,y:number,h:number,face:THREE.Material){
+  const s=new THREE.Shape(ellipsePoints(w,d));
+  const hole=new THREE.Path(ellipsePoints(iw,id).reverse());s.holes.push(hole);
+  const m=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false}),[face,p.edge]);
+  m.rotation.x=-Math.PI/2;m.position.y=y;m.castShadow=m.receiveShadow=true;g.add(m);return m;
+}
+export function music(g:THREE.Group,p:Palette,b:CampusBlock,_wing:Wing){
   const w=b.width,d=b.depth,h=b.height;
-  // Schematic concert hall: tall auditorium volume, low glazed foyer,
-  // layered roof and ceremonial stairs; exact external elevation unverified.
-  box(g,p.red,0,h*.44,-d*.10,w*.84,h*.88,d*.74);
-  box(g,p.ivory,0,2.1,d*.36,w*.94,4.2,d*.20);
-  box(g,p.glass,0,h*.27,d*.37,w*.76,h*.42,d*.13);
-  box(g,p.white,0,h*.52,d*.35,w*.94,.42,d*.26);
-  for(let i=0;i<10;i++)box(g,p.ivory,(i-4.5)*w*.082,h*.28,d*.44,.6,h*.48,.6);
-  foldedRoof(g,p,0,h*.88,-d*.10,w*.88,d*.78,h*.11);
-  for(let i=0;i<5;i++)box(g,p.stone,0,.12+i*.18,d*.46-i*.30,w*.78,.24,.40);
-  for(const side of [-1,1])wing(g,p,side*w*.43,-d*.08,w*.12,d*.55,h*.52,true);
-  g.userData.planShape='auditorium';
+  plate(g,p,ellipsePoints(w*.98,d*.98),.04,.45,p.stone);
+  plate(g,p,ellipsePoints(w*.89,d*.90),.49,h*.37,p.ivory);
+  ring(g,p,w*.91,d*.93,w*.73,d*.75,h*.37,.65,p.white);
+  plate(g,p,ellipsePoints(w*.74,d*.77),h*.40,h*.26,p.glassLight);
+  ring(g,p,w*.80,d*.84,w*.57,d*.61,h*.64,h*.13,p.white);
+  plate(g,p,ellipsePoints(w*.57,d*.62),h*.66,h*.17,p.ivory);
+  plate(g,p,ellipsePoints(w*.44,d*.49),h*.83,.4,p.white);
+  const surround:Box[]=[];
+  for(let i=0;i<28;i++){
+    const a=i*Math.PI*2/28;
+    surround.push([Math.cos(a)*w*.445,h*.19,Math.sin(a)*d*.445,.42,h*.35,.42]);
+  }
+  boxes(g,p.white,surround);
+  g.userData.planShape='white-oval-concert-hall';
+}
+export function hanlinPlan(g:THREE.Group,p:Palette,b:CampusBlock,wing:Wing){
+  const w=b.width,d=b.depth,h=b.height,n=Number(b.id.split('-').pop());
+  const type=b.kind==='hanlin-annex'?'annex-'+n:['','east-linked-bars','deep-u','double-courtyard','l-court','west-long-bars'][n]??'courtyard';
+  const bar=(x:number,z:number,ww:number,dd:number,hh=1)=>wing(g,p,x*w,z*d,ww*w,dd*d,h*hh,true);
+  if(type==='east-linked-bars'){
+    for(const side of [-1,1])bar(0,side*.30,.94,.30,side===1?.9:1);
+    bar(0,0,.23,.40,.69);
+  }else if(type==='deep-u'){
+    bar(0,-.34,.94,.26);
+    for(const s of [-1,1])bar(s*.35,.12,.25,.63,.84);
+  }else if(type==='double-courtyard'||type==='annex-2'){
+    for(const s of [-1,1]){bar(0,s*.34,.95,.25);bar(s*.36,0,.22,.50,.86);}
+    bar(0,0,.17,.52,.70);
+  }else if(type==='l-court'||type==='annex-1'){
+    bar(0,-.34,.94,.26);bar(-.34,.11,.26,.65,.89);
+    bar(.20,.26,.42,.28,.78);
+  }else if(type==='annex-3'){
+    bar(0,-.34,.94,.26);
+    bar(-.34,.10,.27,.65,.87);bar(.30,.14,.28,.55,.82);
+    bar(0,.33,.40,.25,.75);
+  }else{
+    // Three long linked teaching blocks at the western end of the photo.
+    bar(0,-.29,.95,.34);
+    for(const s of [-1,1])bar(s*.25,.24,.44,.32,.78);
+    box(g,p.ivory,0,h*.47,.025*d,.72*w,2.6,.18*d);
+  }
+  g.userData.planShape=type;
 }

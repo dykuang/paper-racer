@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { TEACH_LENGTH as L, TEACH_DEPTH as D, TEACH_HEIGHT as H, TEACH_PIERS, landmark } from '../CampusLandmarkData';
+import { TEACH_LENGTH as L, TEACH_DEPTH as D, TEACH_HEIGHT as H, TEACH_PIERS, TEACH_CLEAR_HEIGHT,TEACH_PASSAGE, landmark } from '../CampusLandmarkData';
 import { box, boxes, foldedPlate, place, type Box, type Palette } from './PaperBuildingKit';
 
 export function createTeachingBuilding(parent: THREE.Group, p: Palette) {
   const l=landmark('teaching'), g=place(parent,'landmark-teaching',l.x,l.z,l.yaw);
   // Elevated continuous card body; the first-floor passages remain open at grade.
-  const bottom=8.5, floors=4, floor=(H-bottom-0.9)/floors;
+  const bottom=TEACH_CLEAR_HEIGHT, floors=4, floor=(H-bottom-0.9)/floors;
   box(g,p.ivory,0,(bottom+H)/2,0,L,H-bottom,D-1);
   box(g,p.edge,0,bottom+0.2,0,L+0.8,0.5,D+0.6);
   box(g,p.white,0,H+0.15,0,L+0.8,0.6,D+0.6);
@@ -16,6 +16,12 @@ export function createTeachingBuilding(parent: THREE.Group, p: Palette) {
     feet.push([x,0.22,z,2.4,0.44,2.4]);
   }
   boxes(g,p.ivory,piers); boxes(g,p.edge,feet);
+  // Pale folded lintel and broad portal fascia mark the actual drive-through.
+  const cross=TEACH_PASSAGE.z-l.z;
+  for(const side of [-1,1]){
+    const lintel=box(g,p.white,cross,bottom+.22,side*(D/2+.1),26,.44,.65);
+    lintel.name='teaching-drive-through-lintel';
+  }
   for (const side of [-1,1]) {
     for (let x=-L/2+3;x<L/2-2;x+=4) {
       for (let row=0;row<floors;row++) {

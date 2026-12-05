@@ -1,4 +1,4 @@
-import { tourRoadDistance } from './CampusTourData';
+import { tourRoadDistance,TEACH_CROSS_X,TEACH_CROSS_Z } from './CampusTourData';
 
 export type LandmarkId = 'library' | 'administration' | 'teaching' | 'rainbow';
 export type Footprint = { x: number; z: number; width: number; depth: number; yaw: number };
@@ -13,6 +13,8 @@ const [teachX, teachZ] = plan(865, 425);
 const [gateX, gateZ] = plan(919, 805);
 export const BOOK_WING_WIDTH = 39, BOOK_WING_DEPTH = 25, BOOK_HEIGHT = 48;
 export const TEACH_LENGTH = 486, TEACH_DEPTH = 30, TEACH_HEIGHT = 22.6;
+export const TEACH_CLEAR_HEIGHT=8.5;
+export const TEACH_PASSAGE={x:TEACH_CROSS_X,z:TEACH_CROSS_Z,halfWidth:11};
 export const GATE_SPAN = 52, GATE_RISE = 17;
 export const LANDMARKS: readonly Landmark[] = [
   { id: 'library', name: '图书馆（旧馆）', x: bookX - 22, z: bookZ, yaw: -0.31, height: BOOK_HEIGHT, focus: 160 },
@@ -39,7 +41,7 @@ export const TEACH_PIERS = (() => {
   for (let x = -TEACH_LENGTH / 2 + 6; x <= TEACH_LENGTH / 2 - 6; x += 12) {
     for (const z of [-11, 11]) {
       const world = localPoint(building, x, z);
-      if (tourRoadDistance(world.x, world.z) >= 12) result.push({ x, z });
+      if (tourRoadDistance(world.x, world.z) >= 12 && Math.abs(world.z-TEACH_PASSAGE.z)>TEACH_PASSAGE.halfWidth) result.push({ x, z });
     }
   }
   return result;
