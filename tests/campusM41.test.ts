@@ -8,12 +8,12 @@ import {disposeScene} from '../src/world/disposeScene';
 import {pavingPixels} from '../src/world/campus/CampusPaving';
 
 describe('M4.1 campus spatial correction',()=>{
-  it('places Haiqin 1–4 on an avenue-perpendicular axis, 1/2 north, 3/4/5 south, with 4 largest',()=>{
+  it('places Haiqin 1/3/4 on the axis and Haiqin 2 by the north avenue edge, with 4 largest',()=>{
     const h=CAMPUS_BLOCKS.filter(b=>b.kind==='haiqin');
     expect(h).toHaveLength(6);
     for(let i=1;i<4;i++){
       expect(h[i]!.z).toBeGreaterThan(h[i-1]!.z);
-      expect((h[i]!.x-h[0]!.x)/(h[i]!.z-h[0]!.z)).toBeCloseTo(-.25,5);
+      if(i!==1)expect((h[i]!.x-h[0]!.x)/(h[i]!.z-h[0]!.z)).toBeCloseTo(-.25,5);
     }
     for(let i=0;i<2;i++)expect(h[i]!.z).toBeLessThan(avenueZAt(h[i]!.x));
     for(let i=2;i<5;i++)expect(h[i]!.z).toBeGreaterThan(avenueZAt(h[i]!.x));

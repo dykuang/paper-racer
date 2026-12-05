@@ -436,3 +436,29 @@ html[data-motion="reduced"] .screen {animation:none!important;}
 }
 
 .campus-tour-map select { display:block; width:100%; margin-top:5px; padding:5px; font:inherit; font-size:12px; background:#fcf8ee; color:#343735; border:1px solid #bcb39f; border-radius:4px; }
+
+/* M5: book chapter card, collection and auto-tour controls. */
+.campus-tour-ui [hidden]{display:none!important;}
+.campus-tour-actions{max-width:min(60%,680px);}
+.campus-story-card{position:absolute;left:12px;top:105px;width:min(310px,35vw);max-height:50vh;overflow:auto;display:grid;gap:7px;border-radius:3px;border-left:4px solid #b98443;box-shadow:3px 3px 0 #c8b89d;}
+.campus-story-card p{font-size:13px;line-height:1.5;margin:0;}
+.campus-story-card progress{width:100%;height:8px;accent-color:#b98443;}
+.campus-story-collection{border-top:1px solid #c5b89d;padding-top:7px;}
+.campus-story-stamps{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
+.campus-story-stamps span{font-size:11px;border:1px solid #b7a88e;padding:3px 6px;border-radius:3px;}
+.campus-story-stamps .collected{background:#dae4cc;color:#435c47;transform:rotate(-1deg);}
+.campus-story-stamps .uncollected{opacity:.6;}
+.campus-tour-map{top:142px;}
+@media(max-width:640px){
+ .campus-tour-actions{max-width:calc(100% - 16px);top:86px;}
+ .campus-tour-map{top:228px;}
+ .campus-story-card{top:228px;left:8px;width:calc(66vw - 22px);padding:7px;max-height:35vh;}
+ .campus-story-card p{font-size:11px;}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .campus-tour-actions{max-width:65%;top:5px;}
+ .campus-tour-map{top:115px;width:19vw;}
+ .campus-story-card{top:92px;width:24vw;max-height:40vh;}
+ .campus-tour-help{display:none;}
+ .campus-tour-drive{bottom:6px;}
+}

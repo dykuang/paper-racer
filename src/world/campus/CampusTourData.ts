@@ -32,10 +32,10 @@ export const TOUR_ROADS:Point[][]=[...CAMPUS_ROADS.flatMap((road,i)=>i===LAKE_CR
 // North is -Z. The named road changes at the teaching building, not at the island.
 export const TEACH_CROSS_Z=a[1]+(TEACH_CROSS_X-a[0])*uz/ux;
 export function crossRoadName(x:number){return x<TEACH_CROSS_X?'翰林路':'逸仙大道';}
-const westAxis:Point[]=[[505,368],[596,394],[649,409],[716,428],[755,448],[805,460],[859,474]].map(([x,z])=>plan(x!,z!));
+export const HANLIN_AXIS:Point[]=[[505,368],[596,394],[649,409],[716,428],[755,448],[805,460],[859,474]].map(([x,z])=>plan(x!,z!));
 export function hanlinZAt(x:number){
-  for(let i=1;i<westAxis.length;i++){
-    const [ax,az]=westAxis[i-1]!,[bx,bz]=westAxis[i]!;
+  for(let i=1;i<HANLIN_AXIS.length;i++){
+    const [ax,az]=HANLIN_AXIS[i-1]!,[bx,bz]=HANLIN_AXIS[i]!;
     if(x<=bx)return az+(x-ax)*(bz-az)/(bx-ax);
   }return TEACH_CROSS_Z;
 }
@@ -47,7 +47,8 @@ export function insideRoundabout(x:number,z:number,margin=0){
   return Math.hypot(x-ROUNDABOUT.x,z-ROUNDABOUT.z)<=ROUNDABOUT.island+margin;
 }
 // In the current v3 schematic the avenue runs gently southeast, not exactly
-// horizontal on the page. Haiqin 1–4 align on its perpendicular.
+// horizontal on the page. Haiqin 1, 3 and 4 retain the perpendicular axis;
+// Haiqin 2 occupies the road-safe parcel immediately north of Yixian.
 export function avenueZAt(x:number) {
   const j=CAMPUS_ROADS[CAMPUS_EDGES.findIndex(([a,b])=>a===9&&b===10)]!;
   const p=j[0]!,q=j[j.length-1]!;

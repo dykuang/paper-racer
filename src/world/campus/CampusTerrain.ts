@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { TOUR_BOUNDS } from './CampusTourData';
-import { HILLS, LAKES, SHORE_X, shoreLine, insidePatch, type Patch } from './CampusEnvironmentData';
+import { HILLS, LAKES, HAIQIN_LAWN, SHORE_X, shoreLine, insidePatch, type Patch } from './CampusEnvironmentData';
 
 // Die-cut nested paper contours: a relief assembled from sheets, never a smooth mesh.
 function outline(rx:number,rz:number,phase:number) {
@@ -32,13 +32,13 @@ function lake(g:THREE.Group,p:Patch,mat:THREE.Material[],edge:THREE.Material,wav
     const f=1-i*(p.outline?.028:.105);
     const shape=p.outline?new THREE.Shape(p.outline.map(([x,z])=>new THREE.Vector2((x-p.x)*f,-(z-p.z)*f))):outline(p.rx*f,p.rz*f,index*.9);
     const m=sheet(g,shape,p.x,p.z,.035+i*.10,.09,mat[i]!,edge);
-    if(p.outline)m.name='main-lake-layer-'+i;
+    if(p.outline)m.name=(p.id==='ruohai'?'main-lake':p.id==='wushui'?'qin-lake':p.id)+'-layer-'+i;
   }
   if(p.outline){
     const points=p.outline.map(([x,z])=>new THREE.Vector3(x,.045,z));
     const geo=new THREE.BufferGeometry().setFromPoints(points);
     const bank=new THREE.LineLoop(geo,new THREE.LineBasicMaterial({color:0xf1e1bc}));
-    bank.name='main-lake-shoreline';g.add(bank);
+    bank.name=(p.id==='ruohai'?'main-lake':p.id==='wushui'?'qin-lake':p.id)+'-shoreline';g.add(bank);
   }
   // Printed, short ripples on the inner water sheet.
   const points:number[]=[];
@@ -75,6 +75,12 @@ export function createCampusTerrain() {
   const edge=createPaperMaterial('cutEdge',0x7d9167);
   const greens=[0x9bb47d,0x86a36f,0x739564,0x64885e,0x527653].map(m);
   HILLS.forEach((p,i)=>hill(g,p,greens,edge,i));
+  const lawn=HAIQIN_LAWN;
+  const shape=new THREE.Shape(lawn.outline!.map(([x,z])=>new THREE.Vector2(x-lawn.x,-(z-lawn.z))));
+  // Flush, printed cardstock grass with a very thin edge; no obstacle.
+  const grass=createPaperMaterial('landscape',0x8fae6c,{roughness:1});
+  const lawnMesh=sheet(g,shape,lawn.x,lawn.z,.001,.005,grass,edge);
+  lawnMesh.name='haiqin-open-lawn';lawnMesh.castShadow=false;
   const waters=[0xd5d4a8,0x94c3c4,0x6aa5b4].map(m);
   const waterEdge=m(0x8daeb0);
   const wave=new THREE.LineBasicMaterial({color:0xe1e9d6,transparent:true,opacity:.78});
