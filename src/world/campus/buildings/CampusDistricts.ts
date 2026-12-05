@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { haiqin,canteen,music } from './CampusArchitecture';
 import { CAMPUS_BLOCKS, type CampusBlock } from '../CampusEnvironmentData';
 import { box, boxes, foldedPlate, foldedRoof, place, type Box, type Palette } from './PaperBuildingKit';
 
@@ -115,21 +116,43 @@ export function createCampusDistricts(p:Palette) {
   const g=new THREE.Group();g.name='campus-districts';
   for(const b of CAMPUS_BLOCKS){
     const root=place(g,b.id,b.x,b.z,b.yaw);root.userData.district=b.district;
-    if(b.kind==='haiqin'){
-      // U-shaped red-wall courtyard, green folded roofs, white pilasters.
-      const w=b.width,d=b.depth,h=b.height;
-      wing(root,p,0,-d*.34,w,d*.30,h,true);
-      for(const side of [-1,1]){
-        wing(root,p,side*w*.34,d*.12,w*.29,d*.57,h-2,true);
-        for(let i=0;i<3;i++) box(root,p.white,side*w*.34+(i-1)*w*.085,2.2,d*.405,.55,4.4,.65);
-      }
-      box(root,p.stone,0,.14,d*.03,w*.34,.28,d*.43);
+    // Low paved base makes each block part of a continuous campus street,
+    // rather than an isolated model on grass. Keep the pad inside collider margin.
+    box(root,p.stone,0,.012,0,b.width+1.2,.024,b.depth+1.2);
+    if(b.kind==='haiqin'){haiqin(root,p,b,wing);
+    }else if(b.kind==='canteen'){canteen(root,p,b,wing);
+    }else if(b.kind==='music'){music(root,p,b,wing);
+    }else if(b.kind==='infill'){wing(root,p,0,0,b.width,b.depth,b.height,true);
     }else if(b.kind==='statue')statue(root,p,b);
     else if(b.kind==='gym')gym(root,p,b);
     else if(b.kind==='academician')academician(root,p,b);
     else if(b.kind==='tianqin')tianqin(root,p,b);
     else if(b.kind==='hanlin')hanlin(root,p,b);
     else dorm(root,p,b);
+    batchStaticBoxes(root);
   }
   return g;
+}
+
+// Merge ordinary box details of a district by material. Existing instanced
+// window meshes and multi-material folded faces are preserved.
+function batchStaticBoxes(root:THREE.Group){
+  const groups=new Map<THREE.Material,THREE.Mesh[]>();
+  for(const child of root.children){
+    if(!(child instanceof THREE.Mesh)||child instanceof THREE.InstancedMesh||!(child.geometry instanceof THREE.BoxGeometry)||Array.isArray(child.material))continue;
+    const items=groups.get(child.material)??[];items.push(child);groups.set(child.material,items);
+  }
+  const matrix=new THREE.Matrix4(),scale=new THREE.Matrix4();
+  for(const [material,items] of groups){
+    if(items.length<4)continue;
+    const merged=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),material,items.length);
+    items.forEach((m,i)=>{
+      const g=m.geometry as THREE.BoxGeometry;
+      m.updateMatrix();scale.makeScale(g.parameters.width,g.parameters.height,g.parameters.depth);
+      merged.setMatrixAt(i,matrix.multiplyMatrices(m.matrix,scale));
+      root.remove(m);g.dispose();
+    });
+    merged.castShadow=merged.receiveShadow=true;merged.instanceMatrix.needsUpdate=true;
+    merged.computeBoundingBox();merged.computeBoundingSphere();root.add(merged);
+  }
 }

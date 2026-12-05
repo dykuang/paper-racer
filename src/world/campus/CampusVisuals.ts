@@ -52,13 +52,18 @@ export class CampusReveal {
     const districts=world.getObjectByName('campus-districts');
     const objects=[...(landmarks?.children.filter(o=>o!==districts)??[]),...(districts?.children??[])];
     objects.sort((a,b)=>a.position.x-b.position.x);
-    objects.forEach((object,i)=>this.pieces.push({object,angle:object.rotation.x,delay:Math.min(.75,i*.024),hinge:object.name==='landmark-rainbow'||object.name.startsWith('statue-')}));
+    objects.forEach((object,i)=>{
+      const haiqin=object.name.startsWith('haiqin-');
+      const book=object.name==='landmark-library'||object.name==='landmark-administration'||object.name==='book-ground-connector';
+      const delay=haiqin?.06+(Number(object.name.split('-').pop())||1)*.09:book?1.68:object.name==='landmark-rainbow'?1.85:2.1+Math.min(.55,i*.02);
+      this.pieces.push({object,angle:object.rotation.x,delay,hinge:object.name==='landmark-rainbow'||object.name.startsWith('statue-')});
+    });
     const vegetation=world.getObjectByName('campus-vegetation');
-    if(vegetation)this.pieces.push({object:vegetation,angle:0,delay:.55,hinge:false});
+    if(vegetation)this.pieces.push({object:vegetation,angle:0,delay:2.3,hinge:false});
   }
   replay(){this.time=0;this.active=true;this.apply();}
   finish(){this.active=false;for(const p of this.pieces){p.object.rotation.x=p.angle;p.object.scale.y=1;}}
-  update(dt:number){if(!this.active)return;this.time+=Math.max(0,dt);if(this.time>=1.65){this.finish();return;}this.apply();}
+  update(dt:number){if(!this.active)return;this.time+=Math.max(0,dt);if(this.time>=3.55){this.finish();return;}this.apply();}
   private apply(){for(const p of this.pieces){const v=popProgress(this.time,p.delay);
     p.object.rotation.x=p.angle-(1-v)*(p.hinge?Math.PI/2:.16);
     p.object.scale.y=p.hinge?1:Math.max(.018,v);
