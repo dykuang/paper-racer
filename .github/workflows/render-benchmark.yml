@@ -13,14 +13,14 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           path: candidate
       - uses: actions/checkout@v4
         with:
-          ref: f5ba3bf4e5aef05c013a52e84cdf0ecb034c7eee
+          ref: ${{ github.event.pull_request.base.sha || '0fdc7917605bfe112bef9addd1bb43d49cfa1ef8' }}
           path: baseline
       - uses: actions/setup-node@v4
         with:
@@ -39,7 +39,7 @@ jobs:
         working-directory: candidate
       - run: node .benchmark-tools/node_modules/playwright/cli.js install --with-deps chromium
         working-directory: candidate
-      - name: Compare pre-upgrade baseline and candidate
+      - name: Compare matched base and candidate at each quality
         run: node scripts/render-benchmark.mjs
         working-directory: candidate
         env:

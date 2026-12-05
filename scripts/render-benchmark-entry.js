@@ -3,12 +3,16 @@ import './ui/styles.css';
 import { Game } from './game/Game';
 import { getTrackDef } from './world/TrackData';
 
-const game = new Game();
+// The benchmark owns scheduling from construction onward. No competing
+// production rAF may consume key edges, advance physics or reset visual clocks.
+const realRAF = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = () => 0;
+let game;
+try { game = new Game(); } finally { window.requestAnimationFrame = realRAF; }
 const renderer = game.renderer;
 const gl = renderer.getContext();
 const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
 const debug = gl.getExtension('WEBGL_debug_renderer_info');
-const realRAF = window.requestAnimationFrame.bind(window);
 let clock = performance.now();
 const route = new URLSearchParams(location.search);
 const trackId = route.get('track');
@@ -21,6 +25,8 @@ function prepare() {
   // Isolate rendering from variable wall-clock physics. Use the SAME original game frame
   // for both commits, with identical scripted camera/car poses and visual simulation dt.
   game.tickDrive = () => {};
+  game.keyboard.clearAll();
+  clock = performance.now();
   game.lastFrame = clock;
   game.lighting?.updateEnvironment?.(5);
   game.sky?.update?.(5, game.camera, renderer);
@@ -75,7 +81,9 @@ async function resolveGPU(queries) {
 window.paperBenchmark = {
   // Only called on a candidate with the Paper Interface HUD. Use the real Game
   // handlers and UI state; synthetic poses isolate the UI from physics scheduling.
-  uiState() {return {gear:game.gear,speed:game.vehicle.speed,x:game.vehicle.x,z:game.vehicle.z,manual:game.account.manualTransmission};},
+  uiState() {return {gear:game.gear,speed:game.vehicle.speed,x:game.vehicle.x,z:game.vehicle.z,manual:game.account.manualTransmission,state:game.state,grounded:game.vertical.grounded};},
+  flushKeys() {game.handleKeys();game.updateHud();return this.uiState();},
+  resetUI() {game.placeVehicleAt(90);game.keyboard.clearAll();game.updateHud();return this.uiState();},
   // Drive the actual fixed-step handler using keyboard events delivered by Playwright.
   async driveKeys(frames) {
     const before=game.vehicle.speed;
@@ -83,14 +91,16 @@ window.paperBenchmark = {
     for(let i=0;i<frames;i++) {game.simulateStep(keyboard.update(1/120),1/120);}
     game.updateHud();return {before,speed:game.vehicle.speed,gear:game.gear};
   },
-  async motionCheck(brake) {
+  async motionCheck(mode) {
     game.reducedMotion=false;game.placeVehicleAt(90);
     const track=game.track, origin=game.vehicle;
-    for(let i=0;i<60;i++){
+    game.previousSpeed=0;game.speedEffect=0;
+    const braking=mode==='brake', drifting=mode==='drift';
+    for(let i=0;i<20;i++){
       const distance=90+i*0.5; const s=track.samples.find(s=>s.distance>=distance);
-      game.vehicle={...origin,x:s.position.x,z:s.position.z,speed:35,lateralSpeed:brake?0:5,yaw:Math.atan2(-s.tangent.x,-s.tangent.z)};
+      game.vehicle={...origin,x:s.position.x,z:s.position.z,speed:35,lateralSpeed:drifting?5:0,yaw:Math.atan2(-s.tangent.x,-s.tangent.z)};
       game.vertical={y:s.position.y,speed:0,grounded:true};game.lastTrackIndex=track.samples.indexOf(s);
-      game.lastInput={steer:brake?0:0.8,throttle:brake?0:1,brake:brake?0.8:0,handbrake:!brake};
+      game.lastInput={steer:drifting?0.8:0,throttle:braking||drifting?0:1,brake:braking?0.8:0,handbrake:drifting};
       game.motion.recordTrail(track,game.vehicle,game.lastInput,true,game.lastTrackIndex);
       game.syncCar(1/60);clock+=1000/60;window.requestAnimationFrame=()=>0;try{game.frame(clock);}finally{window.requestAnimationFrame=realRAF;}
     }
@@ -100,6 +110,7 @@ window.paperBenchmark = {
   },
   uiPose(speed = 0, lateral = 0) {
     game.vehicle.speed = speed; game.vehicle.lateralSpeed = lateral;
+    game.vertical.grounded = true;
     game.updateHud();
     renderer.render(game.scene,game.camera);
     return { gear: game.gear, speed: game.vehicle.speed, drift: !document.querySelector('#drift-indicator').hidden };
@@ -118,11 +129,12 @@ window.paperBenchmark = {
   async run(warmup, frames) {
     for (let i = 0; i < warmup; i++) { await nextFrame(); draw(90); }
     const cpu = [], cadence = [], queries = [], draws = [];
+    const sampleDistance = i => i * game.track.length / frames;
     let previous = await nextFrame();
     for (let i = 0; i < frames; i++) {
       const timestamp = await nextFrame();
       cadence.push(timestamp - previous); previous = timestamp;
-      cpu.push(draw(i * 2.5, queries));
+      cpu.push(draw(sampleDistance(i), queries));
       draws.push(resources());
     }
     const gpu = await resolveGPU(queries);

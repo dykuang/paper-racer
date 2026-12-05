@@ -5,7 +5,7 @@ import { HandSource } from '../input/HandSource';
 import { getTrackDef, resolveRaceTrack, RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
 import { buildTrack, createGround, createTrackMeshes, trackSurface, type BuiltTrack } from '../world/TrackBuilder';
 import { createScenery } from '../world/Scenery';
-import { createBiomeGround } from '../world/BiomeScenery';
+import { createBiomeGround, updateBiomeScenery } from '../world/BiomeScenery';
 import { PaperLighting } from '../world/PaperLighting';
 import { PaperSky, skyPreset } from '../world/Sky';
 import { ContactShadow } from '../world/ContactShadow';
@@ -133,6 +133,7 @@ export class Game {
   private settingsOpen = false;
 
   private world?: THREE.Group;
+  private scenery?: THREE.Group;
   private track?: BuiltTrack;
   private trackDef?: TrackDef;
   private car?: CarModel;
@@ -702,7 +703,8 @@ export class Game {
     const group = new THREE.Group();
     group.add(createBiomeGround(track) ?? createGround(def.theme.grass));
     group.add(createTrackMeshes(track, weather === 'rain'));
-    group.add(createScenery(track));
+    this.scenery = createScenery(track);
+    group.add(this.scenery);
     if (def.kind === 'tutorial') group.add(createTutorialProps(track, TUTORIAL_STATIONS));
     this.obstacleField = new ObstacleField(generateObstacles(track, this.seed));
     group.add(this.obstacleField.root);
@@ -773,6 +775,7 @@ export class Game {
     }
     this.sky.hide();
     this.world = undefined;
+    this.scenery = undefined;
     this.track = undefined;
     this.car = undefined;
     this.race = undefined;
@@ -880,6 +883,15 @@ export class Game {
         this.campusGuide.rotation.y=Math.atan2(-sample.tangent.x,-sample.tangent.z);
       }
       this.lighting.follow(this.car.root.position);
+      if (this.scenery) {
+        const sun = this.lighting.sun;
+        if (sun.castShadow) {
+          sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); sun.shadow.updateMatrices(sun);
+        }
+        updateBiomeScenery(this.scenery, this.camera, this.car.root.position, this.settings.shadowQuality(),
+          this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : 560,
+          sun.castShadow ? sun.shadow.getFrustum() : undefined);
+      }
       for (const entry of this.contactShadows) {
         const isPlayer = entry.car === this.car;
         const visible = entry.car.root.visible &&

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const baseline = process.env.BASELINE_DIR && resolve(process.env.BASELINE_DIR);
-assert(baseline && baseline !== root, 'Set BASELINE_DIR to a separate pre-upgrade checkout');
+assert(baseline && baseline !== root, 'Set BASELINE_DIR to a separate matched baseline checkout');
 const out = resolve(process.env.BENCHMARK_OUT || resolve(root,'benchmark-results'));
 const frames = Number(process.env.BENCHMARK_FRAMES || 60);
 const warmup = Number(process.env.BENCHMARK_WARMUP || 30);
@@ -40,7 +40,7 @@ const warnings = [];
 const errors = [];
 const report = { schema: 1, baseline: sha(baseline), candidate: sha(root), host: { platform: os.platform(),
   release: os.release(), cpu: os.cpus()[0]?.model, cores: os.cpus().length, memoryBytes: os.totalmem(), node: process.version },
-  viewport, seed, warmup, frames, sampleRoute: '0..(frames-1)*2.5 metres, 60 Hz fixed visual dt, chase camera, Paper Dart', runs: [], warnings, errors };
+  viewport, seed, warmup, frames, sampleRoute: 'evenly spaced poses across entire route, 60 Hz fixed visual dt, chase camera, Paper Dart', runs: [], warnings, errors };
 
 async function serve(dir, port) {
   // Separate temporary HTML entry and module; never edit the game's source files.
@@ -77,13 +77,14 @@ async function run(url, version, scenario, quality) {
     assert.equal(environment.track, scenario.track);
     assert.equal(environment.width, viewport.width);
     assert.equal(environment.height, viewport.height);
-    if(version==='after') assert.equal(environment.quality,quality);
+    assert.equal(environment.quality,quality, id+' quality mismatch');
     const measurement = await page.evaluate(({warmup,frames})=>window.paperBenchmark.run(warmup,frames),{warmup,frames});
     await page.evaluate(()=>window.paperBenchmark.capture(90));
     const screenshot = id+'.png';
     await page.screenshot({path:resolve(out,screenshot)});
     const restarts = version==='after' ? await page.evaluate(()=>window.paperBenchmark.restartCheck(3)) : [];
     const result = { id, version, scenario, quality, environment, screenshot,
+      drawCalls:summary(measurement.draws.map(x=>x.calls)), triangles:summary(measurement.draws.map(x=>x.triangles)),
       cpu:summary(measurement.cpu), cadence:summary(measurement.cadence), gpu:summary(measurement.gpu.samples),
       gpuUnavailableReason:measurement.gpu.reason, resources:measurement.resources, raw:measurement, restarts, pageErrors };
     report.runs.push(result);
@@ -102,6 +103,8 @@ async function checkInterface(url) {
   // UI checks are independent of the performance samples and use actual DOM controls.
   const context=await browser.newContext({viewport,deviceScaleFactor:1});
   const page=await context.newPage(), failures=[];
+  let stage='login';
+  const step = name => {stage=name;console.log('UI smoke: '+name);};
   page.on('pageerror',e=>failures.push(e.message));
   try {
     await page.goto(url+'/',{waitUntil:'load'});
@@ -110,6 +113,7 @@ async function checkInterface(url) {
     await page.setViewportSize({width:390,height:844});
     await page.screenshot({path:resolve(out,'ui-login-mobile.png')});
     await page.setViewportSize(viewport);
+    step('campus HUD');
     await page.goto(url+'/benchmark-temp.html?scene=race&track=sysu-zhuhai&seed=42&weather=clear&time=day&car=paper-dart',{waitUntil:'load'});
     await page.waitForFunction(()=>Boolean(window.paperBenchmark),undefined,{timeout:60000});
     await page.evaluate(()=>window.paperBenchmark.uiPose(0,0));
@@ -124,24 +128,33 @@ async function checkInterface(url) {
     await page.locator('#direction-button').click();
     assert.equal((await page.evaluate(()=>window.paperBenchmark.uiPose(0,0))).gear,1);
     assert(await page.locator('#map-legend').isVisible());
-    // Real keys, not only direct method invocations. T is reset; R is reverse.
-    await page.locator('body').click({position:{x:450,y:300}});
-    await page.keyboard.press('r');
-    await page.waitForFunction(()=>window.paperBenchmark.uiState().gear===-1);
+    step('keyboard reverse, throttle and braking');
+    // Playwright sends actual DOM key events; drain the production edge handler
+    // explicitly because the benchmark owns rAF. No wall-clock polling race.
+    await page.evaluate(()=>{document.activeElement?.blur();window.paperBenchmark.resetUI();});
+    const key = async k => {await page.keyboard.press(k);return page.evaluate(()=>window.paperBenchmark.flushKeys());};
+    assert.equal((await key('r')).gear,-1);
     await page.keyboard.down('w');
     const backing=await page.evaluate(()=>window.paperBenchmark.driveKeys(40));
     await page.keyboard.up('w');assert(backing.speed<0,'R + throttle must reverse');
     await page.keyboard.down('s');const stopped=await page.evaluate(()=>window.paperBenchmark.driveKeys(120));await page.keyboard.up('s');assert(Math.abs(stopped.speed)<0.3,'brake must stop reverse');
-    await page.keyboard.press('r');await page.waitForFunction(()=>window.paperBenchmark.uiState().gear===1);
-    await page.keyboard.press('m');await page.waitForFunction(()=>window.paperBenchmark.uiState().manual===true);
-    await page.locator('#transmission-button').click();await page.waitForFunction(()=>window.paperBenchmark.uiState().manual===false);
-    const effects=await page.evaluate(()=>window.paperBenchmark.motionCheck(true));
-    assert(effects.overlay&&effects.pixels>1000&&effects.marks>0&&effects.visible&&effects.glError===0,JSON.stringify(effects));
+    assert.equal((await key('r')).gear,1);
+    step('transmission toggle');
+    assert.equal((await key('m')).manual,true);
+    await page.locator('#transmission-button').click();
+    assert.equal((await page.evaluate(()=>window.paperBenchmark.uiState())).manual,false);
+    step('speed lines under throttle, not braking or handbrake');
+    const acceleration=await page.evaluate(()=>window.paperBenchmark.motionCheck('accelerate'));
+    assert(acceleration.overlay&&acceleration.pixels>1000&&acceleration.glError===0,JSON.stringify(acceleration));
+    await page.screenshot({path:resolve(out,'ui-speed-accelerating.png')});
+    const effects=await page.evaluate(()=>window.paperBenchmark.motionCheck('brake'));
+    assert(!effects.overlay&&effects.marks>0&&effects.visible&&effects.glError===0,JSON.stringify(effects));
     await page.screenshot({path:resolve(out,'ui-speed-braking.png')});
-    const driftEffects=await page.evaluate(()=>window.paperBenchmark.motionCheck(false));
-    assert(driftEffects.overlay&&driftEffects.marks>0&&driftEffects.visible&&driftEffects.glError===0,JSON.stringify(driftEffects));
+    const driftEffects=await page.evaluate(()=>window.paperBenchmark.motionCheck('drift'));
+    assert(!driftEffects.overlay&&driftEffects.marks>0&&driftEffects.visible&&driftEffects.glError===0,JSON.stringify(driftEffects));
     await page.screenshot({path:resolve(out,'ui-speed-drift.png')});
-    report.effects={braking:effects,drift:driftEffects};
+    report.effects={acceleration,braking:effects,drift:driftEffects};
+    step('drift HUD and mobile layout');
     assert((await page.evaluate(()=>window.paperBenchmark.uiPose(20,6))).drift);
     assert(await page.locator('#drift-indicator').isVisible());
     await page.screenshot({path:resolve(out,'ui-drift-desktop.png')});
@@ -152,8 +165,8 @@ async function checkInterface(url) {
       assert(box && box.x>=-1 && box.y>=-1 && box.x+box.width<=391 && box.y+box.height<=845,selector+' outside mobile viewport');
     }
     assert(!failures.length,failures.join('; '));
-    report.ui={status:'passed',screenshots:['ui-login-desktop.png','ui-login-mobile.png','ui-drift-desktop.png','ui-drift-mobile.png','ui-speed-braking.png','ui-speed-drift.png'],checks:['login cover','R/D stopped and moving interlock','selected gear','campus legend','drift readout','mobile bounds','R key and reverse throttle/brake','M and AT/MT live toggle','speed canvas nontransparent pixels and live skid mesh']};
-  } catch(e) { errors.push('UI smoke: '+String(e));report.ui={status:'failed',error:String(e)}; }
+    report.ui={status:'passed',screenshots:['ui-login-desktop.png','ui-login-mobile.png','ui-drift-desktop.png','ui-drift-mobile.png','ui-speed-accelerating.png','ui-speed-braking.png','ui-speed-drift.png'],checks:['login cover','R/D stopped and moving interlock','selected gear','campus legend','drift readout','mobile bounds','R key and reverse throttle/brake','M and AT/MT live toggle','speed lines only on throttle; live skid mesh under brake/drift']};
+  } catch(e) { errors.push('UI smoke ['+stage+']: '+String(e));report.ui={status:'failed',stage,error:String(e)}; }
   finally {await context.close();}
 }
 try {
@@ -163,29 +176,29 @@ try {
   report.browserVersion = browser.version();
   await checkInterface(newUrl);
   for (const scenario of scenarios) {
-    await run(oldUrl,'before',scenario,'legacy');
-    for (const quality of qualities) await run(newUrl,'after',scenario,quality);
+    for (const quality of qualities) {
+      await run(oldUrl,'before',scenario,quality);
+      await run(newUrl,'after',scenario,quality);
+    }
   }
   for(const after of report.runs.filter(r=>r.version==='after')) {
-    const before = report.runs.find(r=>r.version==='before'&&r.scenario.track===after.scenario.track);
+    const before = report.runs.find(r=>r.version==='before'&&r.scenario.track===after.scenario.track&&r.quality===after.quality);
     if(!before) continue;
     if(before.environment.layout!==after.environment.layout || Math.abs(before.environment.trackLength-after.environment.trackLength)>1e-5) {
-      // Campus v2 deliberately changes topology and elevation; old route is not comparable.
-      if(after.scenario.track==='sysu-zhuhai' && after.environment.layout?.includes(':campus-v2:')) {
-        warnings.push(after.id+': campus v2 is a new route; no matched-route delta');
-        continue;
-      }
       errors.push(after.id+': baseline/candidate route mismatch');
       continue;
     }
     after.delta = { cpuP95Ms: after.cpu.p95-before.cpu.p95, cadenceP95Ms: after.cadence.p95-before.cadence.p95,
-      gpuP95Ms: before.gpu&&after.gpu ? after.gpu.p95-before.gpu.p95 : null };
+      gpuP95Ms: before.gpu&&after.gpu ? after.gpu.p95-before.gpu.p95 : null,
+      triangleP95:after.triangles.p95-before.triangles.p95,drawCallP95:after.drawCalls.p95-before.drawCalls.p95 };
     if(after.quality==='medium' && after.cpu.p95>Math.max(before.cpu.p95*1.3,before.cpu.p95+3))
       warnings.push(after.id+': CPU p95 exceeded provisional +30% / +3 ms warning');
+    if(after.quality==='medium' && after.gpu&&before.gpu && after.gpu.p95>Math.max(before.gpu.p95*1.3,before.gpu.p95+8))
+      warnings.push(after.id+': GPU p95 exceeded provisional +30% / +8 ms warning');
     if(after.quality==='medium' && after.cadence.p95>Math.max(before.cadence.p95*1.3,before.cadence.p95+8))
       warnings.push(after.id+': rAF p95 exceeded provisional +30% / +8 ms warning');
   }
-  if(report.runs.length!==scenarios.length*(qualities.length+1)) errors.push('Incomplete scenario matrix');
+  if(report.runs.length!==scenarios.length*qualities.length*2) errors.push('Incomplete scenario matrix');
 } catch(e) { errors.push(String(e)); }
 finally {
   if(browser) await browser.close();
@@ -196,9 +209,9 @@ finally {
     'Viewport: 960×540, DPR 1; Chromium '+(report.browserVersion??'unavailable')+' / '+report.host.cpu,
     'Fixed pose route, seed 42, '+frames+' measured frames after '+warmup+' warmup frames per scenario.',
     'CPU is game-frame wall time including GL submission (not isolated CPU utilization). rAF is observed cadence; GPU timer query only when available. SwiftShader is a software-rendering smoke benchmark, not hardware FPS acceptance.','',
-    '| Version / scene / quality | CPU median / p95 ms | rAF median / p95 ms | GPU median / p95 ms | CPU p95 delta ms | Geometry / textures | Screenshot |',
-    '|---|---:|---:|---:|---:|---:|---|'];
-  for(const r of report.runs) lines.push('| '+r.id+' | '+round(r.cpu.median)+' / '+round(r.cpu.p95)+' | '+round(r.cadence.median)+' / '+round(r.cadence.p95)+' | '+round(r.gpu?.median)+' / '+round(r.gpu?.p95)+' | '+round(r.delta?.cpuP95Ms)+' | '+r.resources.geometries+' / '+r.resources.textures+' | ['+r.screenshot+']('+r.screenshot+') |');
+    '| Version / scene / quality | CPU median / p95 ms | rAF median / p95 ms | GPU median / p95 ms | CPU p95 delta ms | Calls / triangles p95 | Geometry / textures | Screenshot |',
+    '|---|---:|---:|---:|---:|---:|---:|---|'];
+  for(const r of report.runs) lines.push('| '+r.id+' | '+round(r.cpu.median)+' / '+round(r.cpu.p95)+' | '+round(r.cadence.median)+' / '+round(r.cadence.p95)+' | '+round(r.gpu?.median)+' / '+round(r.gpu?.p95)+' | '+round(r.delta?.cpuP95Ms)+' | '+r.drawCalls.p95+' / '+r.triangles.p95+' | '+r.resources.geometries+' / '+r.resources.textures+' | ['+r.screenshot+']('+r.screenshot+') |');
   lines.push('','## Interface smoke check',report.ui?.status??'not run',...(report.ui?.screenshots??[]).map(p=>'- ['+p+']('+p+')'),'','## Regression warnings',...(warnings.length?warnings.map(x=>'- '+x):['None']),'','## Errors',...(errors.length?errors.map(x=>'- '+x):['None']),'','Raw per-frame samples, GPU availability, environment and restart counts are in report.json.');
   await writeFile(resolve(out,'report.json'),JSON.stringify(report,null,2));
   await writeFile(resolve(out,'report.md'),lines.join('\n')+'\n');
