@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CARS, CRANE_CRUISER, isCarUnlocked, ORIGAMI_BOLT } from '../src/vehicle/carData';
 import { createCarModel } from '../src/vehicle/CarModel';
 import * as THREE from 'three';
+import { disposeScene } from '../src/world/disposeScene';
 
 describe('garage cars', () => {
   it('ships four distinct cars with different performance envelopes', () => {
@@ -37,6 +38,45 @@ describe('garage cars', () => {
       expect(frontWheels).toHaveLength(2);
       expect(wheels.every((wheel) => wheel.children.length >= 2)).toBe(true);
       expect(frontWheels.every((pivot) => wheels.some((wheel) => wheel.parent === pivot))).toBe(true);
+    }
+  });
+  it('builds curved paper panels and detailed wheels within a bounded mesh budget', () => {
+    for (const spec of CARS) {
+      const model = createCarModel(spec);
+      try {
+        const body = model.root.getObjectByName('body') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+        const cabin = model.root.getObjectByName('cabin') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+        expect(body.material.flatShading).toBe(false);
+        expect(cabin.material.flatShading).toBe(false);
+        expect(body.geometry.getAttribute('position').count).toBeGreaterThan(600);
+        expect(body.geometry.getAttribute('uv').count).toBe(body.geometry.getAttribute('position').count);
+        for (const name of ['roof-panel', 'hood-livery', 'rear-livery', 'front-intake',
+          'rear-diffuser', 'window-pillar', 'headlight-lens', 'tail-lens', 'wheel-arch']) {
+          expect(model.root.getObjectByName(name)).toBeTruthy();
+        }
+        expect((model.root.getObjectByName('headlight-lens') as THREE.Mesh).material)
+          .toBe(model.headlightMaterial);
+        for (const wheel of model.wheels) {
+          expect(wheel.geometry).toBeInstanceOf(THREE.LatheGeometry);
+          expect((wheel.geometry as THREE.LatheGeometry).parameters.segments).toBeGreaterThanOrEqual(32);
+          expect(wheel.getObjectByName('spoked-rim')).toBeTruthy();
+          expect(wheel.getObjectByName('brake-disc')).toBeTruthy();
+        }
+        let triangles = 0;
+        model.root.traverse(object => {
+          if (!(object instanceof THREE.Mesh)) return;
+          const geometry = object.geometry as THREE.BufferGeometry;
+          const positions = geometry.getAttribute('position');
+          const normals = geometry.getAttribute('normal');
+          expect(normals.count).toBe(positions.count);
+          expect(Array.from(positions.array).every(Number.isFinite)).toBe(true);
+          expect(Array.from(normals.array).every(Number.isFinite)).toBe(true);
+          triangles += (geometry.index?.count ?? positions.count) / 3;
+        });
+        expect(triangles).toBeLessThan(20000);
+      } finally {
+        disposeScene(model.root);
+      }
     }
   });
 });
