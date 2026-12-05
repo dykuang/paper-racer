@@ -264,6 +264,7 @@ export class Game {
     requiredElement('#view-button').addEventListener('click', () => this.toggleCamera());
     this.lightsButton.addEventListener('click', () => this.toggleHeadlights());
     this.directionButton.addEventListener('click', () => this.toggleDirection());
+    requiredElement('#transmission-button').addEventListener('click', () => this.toggleTransmission());
     requiredElement('#gear-down').addEventListener('click', () => this.shiftGear(-1));
     requiredElement('#gear-up').addEventListener('click', () => this.shiftGear(1));
     requiredElement('#pause-button').addEventListener('click', () => {
@@ -487,10 +488,7 @@ export class Game {
         else if (mode !== 'hand') this.hand.disable();
       },
       onAutoThrottle: (enabled) => this.mutateAccount({ autoThrottle: enabled }),
-      onManualTransmission: (enabled) => {
-        this.mutateAccount({ manualTransmission: enabled });
-        if (!enabled && this.gear !== REVERSE_GEAR) this.gear = automaticGear(1,this.vehicle.speed,this.spec.topSpeed/3.6);
-      },
+      onManualTransmission: (enabled) => this.setTransmission(enabled),
       onResetCalibration: () => {
         this.hand.resetCalibration();
       },
@@ -747,6 +745,7 @@ export class Game {
     if (index < 0) index = 0;
     const sample = this.track.samples[index]!;
     const yaw = Math.atan2(-sample.tangent.x, -sample.tangent.z);
+    this.motion?.breakTrail();
     this.vehicle = createVehicleState(sample.position.x, sample.position.z, yaw);
     this.gear = 1;
     this.vertical = { y: sample.position.y, speed: 0, grounded: true };
@@ -793,7 +792,7 @@ export class Game {
     const feedback = driving ? speedFeedback(this.vehicle.speed, this.spec.topSpeed / 3.6, acceleration, this.reducedMotion) : 0;
     this.speedEffect = this.reducedMotion ? 0 : THREE.MathUtils.lerp(this.speedEffect, feedback, 1 - Math.exp(-5 * frameDt));
     this.speedLines.update(driving ? this.speedEffect : 0, frameDt);
-    if (this.track && this.state !== 'paused') this.motion?.update(this.track, this.vehicle, this.lastInput, this.vertical.grounded, this.lastTrackIndex, frameDt, driving);
+    if (this.track && this.state !== 'paused') this.motion?.update(this.track, this.vehicle, this.lastInput, this.vertical.grounded, this.lastTrackIndex, frameDt, driving, false);
     if (this.world) {
       this.updateCamera(frameDt);
       const visualDt = this.state === 'paused' ? 0 : frameDt;
@@ -953,6 +952,7 @@ export class Game {
     }
     this.lastAlongS = projectionAfter.alongS;
     this.vehicle = next;
+    this.motion?.recordTrail(this.track, next, input, this.vertical.grounded, this.lastTrackIndex);
 
     if (this.state === 'racing' && this.race) {
       const onRoute = Math.abs(projectionAfter.lateralOffset) <= halfWidth + 0.5 &&
@@ -1082,8 +1082,11 @@ export class Game {
     if (this.keyboard.consumePressed('F2')) this.tutorialDebugVisible = !this.tutorialDebugVisible;
     if (!this.settingsOpen && (this.state === 'racing' || this.state === 'tutorial')) {
       if (this.keyboard.consumePressed('c')) this.toggleCamera();
-      if (this.keyboard.consumePressed('r')) this.resetVehicle();
-      if (this.keyboard.consumePressed('v')) this.toggleDirection();
+      if (this.keyboard.consumePressed('t')) this.resetVehicle();
+      const reversePressed = this.keyboard.consumePressed('r');
+      const legacyReversePressed = this.keyboard.consumePressed('v');
+      if (reversePressed || legacyReversePressed) this.toggleDirection();
+      if (this.keyboard.consumePressed('m')) this.toggleTransmission();
       if (this.keyboard.consumePressed('l')) this.toggleHeadlights();
       if (this.keyboard.consumePressed('q')) this.shiftGear(-1);
       if (this.keyboard.consumePressed('e')) this.shiftGear(1);
@@ -1125,6 +1128,17 @@ export class Game {
   private toggleHeadlights(): void {
     if (!this.account || !this.car) return;
     this.mutateAccount({ headlights: !this.account.headlights });
+  }
+
+  private setTransmission(manual: boolean): void {
+    this.mutateAccount({ manualTransmission: manual });
+    if (this.gear !== REVERSE_GEAR) this.gear = automaticGear(this.gear,this.vehicle.speed,this.spec.topSpeed/3.6);
+  }
+
+  private toggleTransmission(): void {
+    if (this.state !== 'racing' || !this.account || !this.race) return;
+    this.setTransmission(!this.account.manualTransmission);
+    this.updateHud();
   }
 
   private toggleDirection(): void {
@@ -1312,7 +1326,12 @@ export class Game {
     requiredElement('#gear-mode').textContent = reverse ? '倒车挡' : manual ? '手动挡 MT' : '自动挡 AT';
     requiredElement<HTMLButtonElement>('#gear-down').disabled = this.state !== 'racing' || !manual || reverse || this.gear <= 1;
     requiredElement<HTMLButtonElement>('#gear-up').disabled = this.state !== 'racing' || !manual || reverse || this.gear >= MAX_GEAR;
-    this.directionButton.textContent = performance.now() < this.directionMessageUntil ? '请先停稳' : reverse ? 'D 前进 · V' : 'R 倒车 · V';
+    this.directionButton.textContent = performance.now() < this.directionMessageUntil ? '请先停稳' : reverse ? 'D 前进 · R' : 'R 倒车 · R';
+    const transmission = requiredElement<HTMLButtonElement>('#transmission-button');
+    transmission.textContent = manual ? 'MT → AT · M' : 'AT → MT · M';
+    transmission.setAttribute('aria-pressed',String(manual));
+    transmission.disabled = this.state !== 'racing' || !this.race;
+    transmission.title = '比赛中切换自动挡/手动挡（M）';
     this.directionButton.setAttribute('aria-pressed',String(reverse));
     this.directionButton.title = Math.abs(this.vehicle.speed)>DIRECTION_SHIFT_SPEED ? '停稳后切换方向' : '切换前进与倒车挡';
     this.directionButton.disabled = this.state !== 'racing' && this.state !== 'tutorial';
@@ -1364,8 +1383,8 @@ export class Game {
       ? `手势 · ${this.hand.status}`
       : this.lastInput.steerSource === 'touch' ? '触屏' : '键盘';
     const help = this.effectiveInputMode() === 'hand'
-      ? '左手左右转向；右手上油门、下刹车、握拳手刹。按驾驶键可独占接管；切换按钮返回键盘。V 或 R/D 按钮切换倒挡，C 视角，L 车灯，Q/E 换挡，Esc 暂停。'
-      : 'W / ↑ 油门　S / ↓ 刹车　V 前进/倒挡　A / D 转向　Space 漂移　Q / E 手动换挡　L 车灯　C 视角　R 重置　Esc 暂停';
+      ? '左手左右转向；右手上油门、下刹车、握拳手刹。按驾驶键可独占接管；切换按钮返回键盘。R 或 R/D 按钮切换倒挡，M 自动/手动，T 复位，C 视角，L 车灯，Q/E 换挡，Esc 暂停。'
+      : 'W / ↑ 油门　S / ↓ 刹车　R 前进/倒挡　A / D 转向　Space 漂移　M 自动/手动　Q / E 换挡　L 车灯　C 视角　T 重置　Esc 暂停';
     if (this.helpElement.textContent !== help) this.helpElement.textContent = help;
     this.handPointsElement.replaceChildren(...this.hand.handPoints.map((point) => {
       const marker = document.createElement('i');

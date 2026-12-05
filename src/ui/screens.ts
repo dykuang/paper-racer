@@ -84,7 +84,7 @@ const MODE_LABELS: Record<InputMode, string> = {
 
 const MODE_NOTES: Record<InputMode, string> = {
   keyboard: '零权限、开箱即玩，推荐。',
-  hand: '左手转向，右手上下控制油门和刹车、握拳手刹；停稳后使用 R/D 按钮或 V 切换方向。进入驾驶后标定双手。',
+  hand: '左手转向，右手上下控制油门和刹车、握拳手刹；停稳后使用 R/D 按钮或 R 切换方向。进入驾驶后标定双手。',
   touch: '拖动方向盘转向，按住油门、刹车或手刹。停稳后按 R/D 切换方向。',
 };
 
@@ -607,7 +607,7 @@ export class Screens {
     manual.type = 'checkbox';
     manual.checked = payload.account.manualTransmission;
     manual.addEventListener('change', () => payload.onManualTransmission(manual.checked));
-    transmissionRow.append(manual, document.createTextNode('手动变速（Q / E 或屏幕按钮换 1～5 挡；停稳后 V / R·D 切换方向）'));
+    transmissionRow.append(manual, document.createTextNode('手动变速（Q / E 或屏幕按钮换 1～5 挡；停稳后 R / R·D 切换方向；比赛中 M / AT·MT 切换变速模式）'));
     card.append(transmissionRow);
 
     const calibrationRow = element('div', 'field-row');

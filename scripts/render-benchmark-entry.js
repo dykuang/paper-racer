@@ -75,6 +75,29 @@ async function resolveGPU(queries) {
 window.paperBenchmark = {
   // Only called on a candidate with the Paper Interface HUD. Use the real Game
   // handlers and UI state; synthetic poses isolate the UI from physics scheduling.
+  uiState() {return {gear:game.gear,speed:game.vehicle.speed,x:game.vehicle.x,z:game.vehicle.z,manual:game.account.manualTransmission};},
+  // Drive the actual fixed-step handler using keyboard events delivered by Playwright.
+  async driveKeys(frames) {
+    const before=game.vehicle.speed;
+    const keyboard=game.keyboard;
+    for(let i=0;i<frames;i++) {game.simulateStep(keyboard.update(1/120),1/120);}
+    game.updateHud();return {before,speed:game.vehicle.speed,gear:game.gear};
+  },
+  async motionCheck(brake) {
+    game.reducedMotion=false;game.placeVehicleAt(90);
+    const track=game.track, origin=game.vehicle;
+    for(let i=0;i<60;i++){
+      const distance=90+i*0.5; const s=track.samples.find(s=>s.distance>=distance);
+      game.vehicle={...origin,x:s.position.x,z:s.position.z,speed:35,lateralSpeed:brake?0:5,yaw:Math.atan2(-s.tangent.x,-s.tangent.z)};
+      game.vertical={y:s.position.y,speed:0,grounded:true};game.lastTrackIndex=track.samples.indexOf(s);
+      game.lastInput={steer:brake?0:0.8,throttle:brake?0:1,brake:brake?0.8:0,handbrake:!brake};
+      game.motion.recordTrail(track,game.vehicle,game.lastInput,true,game.lastTrackIndex);
+      game.syncCar(1/60);clock+=1000/60;window.requestAnimationFrame=()=>0;try{game.frame(clock);}finally{window.requestAnimationFrame=realRAF;}
+    }
+    const canvas=document.querySelector('#speed-lines'), data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+    let pixels=0;for(let i=3;i<data.length;i+=4)if(data[i]>90)pixels++;
+    return {pixels,overlay:!canvas.hidden,marks:game.motion.visibleMarkCount,visible:game.motion.root.getObjectByName('paper-skid-marks').visible,glError:gl.getError()};
+  },
   uiPose(speed = 0, lateral = 0) {
     game.vehicle.speed = speed; game.vehicle.lateralSpeed = lateral;
     game.updateHud();

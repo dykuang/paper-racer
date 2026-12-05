@@ -45,7 +45,7 @@ export const TUTORIAL_STATIONS: TutorialStation[] = [
   {
     id: 4,
     title: '倒车',
-    hint: '停稳后按 V 或 R/D 按钮切入 R 挡，再按 W / 油门向后穿过倒车门；完成后停稳切回 D',
+    hint: '停稳后按 R 或 R/D 按钮切入 R 挡，再按 W / 油门向后穿过倒车门；完成后停稳切回 D',
     activateAt: 100,
     startS: 112,
     targetS: 96,
