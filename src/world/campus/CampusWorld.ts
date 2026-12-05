@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
-import { createCampusRoadNetwork } from '../TrackBuilder';
-import { TOUR_BOUNDS, TOUR_ROAD_WIDTH } from './CampusTourData';
+import { createTourPaving } from './CampusPaving';
+import { TOUR_BOUNDS } from './CampusTourData';
 import { createCampusLandmarks } from './CampusLandmarks';
 import { createCampusTerrain } from './CampusTerrain';
 import { createCampusVegetation } from './CampusVegetation';
@@ -20,7 +20,7 @@ export function createCampusWorld(): THREE.Group {
   }
   slab(0xa68a69, 9, -16.5, 36);
   slab(0xe9dfc8, 8, -8, 18);
-  slab(0xa5b98b, 4, -2.025, 0);
-  group.add(createCampusTerrain(), createCampusRoadNetwork(TOUR_ROAD_WIDTH), createCampusLandmarks(), createCampusVegetation());
+  slab(0xadb990, 4, -2.025, 0);
+  group.add(createCampusTerrain(), createTourPaving(), createCampusLandmarks(), createCampusVegetation());
   return group;
 }

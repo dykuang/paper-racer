@@ -1,4 +1,4 @@
-import { TOUR_ROADS, TOUR_ROAD_WIDTH, TOUR_TOP_SPEED, withinTourBounds } from './CampusTourData';
+import { TOUR_ROADS, TOUR_ROAD_WIDTH, TOUR_TOP_SPEED, withinTourBounds, insideRoundabout } from './CampusTourData';
 import { CAMPUS_BLOCKS, CAMPUS_TREES, HILLS, LAKES, shoreLine } from './CampusEnvironmentData';
 import { LANDMARK_FOOTPRINTS } from './CampusLandmarkData';
 import { stepVehicle, type ControlState, type VehicleState } from '../../vehicle/Vehicle';
@@ -42,7 +42,7 @@ for(const t of CAMPUS_TREES){
   const r=1.65;solid.add(t.x-r,t.z-r,t.x+r,t.z+r,(x,z)=>(x-t.x)**2+(z-t.z)**2<r*r);
 }
 export function onTourRoad(x:number,z:number){return roads.hit(x,z);}
-export function canTourDrive(x:number,z:number){return withinTourBounds(x,z)&&x<shoreLine(z)-1.7&&!solid.hit(x,z);}
+export function canTourDrive(x:number,z:number){return withinTourBounds(x,z)&&x<shoreLine(z)-1.7&&!insideRoundabout(x,z,1.7)&&!solid.hit(x,z);}
 export const TOUR_FIXED=1/120;
 export function advanceTour(state:VehicleState,input:ControlState,spec:CarSpec,gear:number,dt=TOUR_FIXED){
   // Preserve the real car's steering speed ratio. Limit propulsion separately.

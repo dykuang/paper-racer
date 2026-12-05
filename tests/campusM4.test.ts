@@ -38,7 +38,7 @@ describe('campus M4',()=>{
     const arch=world.getObjectByName('landmark-rainbow')!;
     const original=arch.rotation.x;
     reveal.replay();expect(arch.rotation.x).toBeLessThan(original);
-    reveal.update(2);expect(reveal.active).toBe(false);expect(arch.rotation.x).toBe(original);
+    reveal.update(4);expect(reveal.active).toBe(false);expect(arch.rotation.x).toBe(original);
     expect(popProgress(0,1)).toBe(0);expect(popProgress(2,1)).toBe(1);
     const shadow=createTourShadows('medium'),root=new THREE.Group();root.add(world,shadow.group,shadow.car);
     expect(shadow.group.children.length).toBe(1);

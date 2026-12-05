@@ -5,13 +5,14 @@ import { createCarModel } from '../vehicle/CarModel';
 import type { CarSpec } from '../vehicle/carData';
 import { createVehicleState, selectDirection } from '../vehicle/Vehicle';
 import { createCampusWorld } from '../world/campus/CampusWorld';
-import { TOUR_BOUNDS, TOUR_ROADS, tourSpawn, overviewDistance } from '../world/campus/CampusTourData';
+import { TOUR_BOUNDS, TOUR_ROADS, tourSpawn, overviewDistance, ROUNDABOUT } from '../world/campus/CampusTourData';
 import { disposeScene } from '../world/disposeScene';
 import { LANDMARKS, type Landmark } from '../world/campus/CampusLandmarkData';
 import { ENVIRONMENT_POINTS, HILLS, LAKES, CAMPUS_BLOCKS, SHORE_X } from '../world/campus/CampusEnvironmentData';
 import { advanceTour, interpolateTour, TOUR_FIXED } from '../world/campus/CampusDrive';
 import { CampusReveal, CampusVisibility, createTourShadows } from '../world/campus/CampusVisuals';
 import { CampusLens } from '../world/campus/CampusLens';
+import { introPose,INTRO_DURATION } from '../world/campus/CampusIntro';
 import type { ShadowQuality } from '../world/PaperLighting';
 const TOUR_POINTS = [...LANDMARKS,...ENVIRONMENT_POINTS];
 type TourPoint = Pick<Landmark,'name'|'x'|'z'|'height'|'focus'|'yaw'> & {id:string};
@@ -58,6 +59,7 @@ export class CampusTour {
   private accumulator = 0;
   private view: View = 'overview';
   private aspect = 0;
+  private introTime:number|null=null;
   private readonly clearInput = () => { this.held.clear(); this.keyboard.clearAll(); this.touchSteer=this.touchGas=this.touchBrake=0; };
 
   constructor(private readonly canvas: HTMLCanvasElement, spec: CarSpec,
@@ -97,7 +99,7 @@ export class CampusTour {
     this.fitOverview();
     this.updateCar();
     this.drawMapBase();
-    if(!reducedMotion)this.reveal.replay();
+    if(!reducedMotion)this.startIntro();
     window.addEventListener('blur', this.clearInput);
     document.addEventListener('visibilitychange', this.clearInput);
   }
@@ -129,7 +131,7 @@ export class CampusTour {
     this.viewButton.addEventListener('click', () => this.switchView());
     this.lensButton.type='button';
     this.lensButton.addEventListener('click',()=>{this.lensEnabled=!this.lensEnabled;this.syncUI();});
-    const replay=this.button('纸艺展开',()=>{this.setView('overview');if(!this.reducedMotion)this.reveal.replay();});
+    const replay=this.button('纸艺展开',()=>{this.setView('overview');if(!this.reducedMotion)this.startIntro();});
     replay.disabled=this.reducedMotion;
     actions.append(this.viewButton, this.button('全图', () => this.setView('overview')),this.lensButton,replay,
       this.button('重置车辆', () => this.reset()), this.button('退出 · Esc', this.onExit));
@@ -195,6 +197,14 @@ export class CampusTour {
     this.orbit.update();
   }
 
+  private startIntro(){
+    this.introTime=0;this.orbit.enabled=false;this.reveal.replay();this.applyIntro();
+  }
+  private applyIntro(){
+    const pose=introPose(this.introTime??0,this.camera.aspect,this.camera.fov);
+    this.orbit.target.copy(pose.target);this.camera.position.copy(pose.position);this.camera.lookAt(pose.target);
+    this.orbit.maxDistance=Math.max(12000,overviewDistance(this.camera.aspect,this.camera.fov)*2);
+  }
   private focusLandmark(l: TourPoint) {
     this.setView('overview');
     this.landmarkSelect.value = l.id;
@@ -209,6 +219,7 @@ export class CampusTour {
   private switchView() { this.setView(this.view === 'overview' ? 'drive' : 'overview'); }
   private setView(view: View) {
     this.view = view;
+    this.introTime=null;
     this.reveal.finish();
     this.scene.fog=view==='drive'?new THREE.Fog(0xe8dfcf,130,225):null;
     this.clearInput();
@@ -237,7 +248,14 @@ export class CampusTour {
     if (this.view === 'drive' && this.keyboard.consumePressed('r')) this.toggleDirection();
     this.keyboard.clearPressed();
     if (document.hidden) { this.accumulator = 0; this.previous=this.visual=this.vehicle;return; }
-    if (this.view === 'overview') { this.reveal.update(dt);this.orbit.update();return; }
+    if (this.view === 'overview') {
+      if(this.introTime!==null){
+        this.introTime=Math.min(INTRO_DURATION,this.introTime+Math.min(dt,.1));
+        this.reveal.update(Math.min(dt,.1));this.applyIntro();
+        if(this.introTime>=INTRO_DURATION){this.introTime=null;this.reveal.finish();this.orbit.enabled=true;this.orbit.update();}
+      }else this.orbit.update();
+      return;
+    }
     const elapsed=Math.min(dt,.1);
     const keyboard=this.keyboard.update(elapsed);
     const held=[...this.held.values()];
@@ -297,13 +315,20 @@ export class CampusTour {
       ctx.fillStyle=p.height?'#86a36f':'#78b4c5';ctx.beginPath();ctx.ellipse(x(p.x),z(p.z),p.rx*s,p.rz*s,0,0,Math.PI*2);ctx.fill();
     }
     ctx.fillStyle='#b65543';
-    for(const p of CAMPUS_BLOCKS)ctx.fillRect(x(p.x)-p.width*s/2,z(p.z)-p.depth*s/2,p.width*s,p.depth*s);
+    for(const p of CAMPUS_BLOCKS){
+      ctx.save();ctx.translate(x(p.x),z(p.z));ctx.rotate(-p.yaw);
+      if(p.kind==='haiqin'&&p.id.endsWith('-6')){
+        ctx.beginPath();for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4,xx=Math.cos(a)*p.width*s/2,zz=Math.sin(a)*p.depth*s/2;i?ctx.lineTo(xx,zz):ctx.moveTo(xx,zz);}ctx.closePath();ctx.fill();
+      }else ctx.fillRect(-p.width*s/2,-p.depth*s/2,p.width*s,p.depth*s);
+      ctx.restore();
+    }
     ctx.strokeStyle = '#777e72'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const road of TOUR_ROADS) {
       ctx.beginPath();
       road.forEach(([a, c], i) => i ? ctx.lineTo(x(a), z(c)) : ctx.moveTo(x(a), z(c)));
       ctx.stroke();
     }
+    ctx.fillStyle='#78955e';ctx.beginPath();ctx.arc(x(ROUNDABOUT.x),z(ROUNDABOUT.z),Math.max(1.5,ROUNDABOUT.island*s),0,Math.PI*2);ctx.fill();
     ctx.fillStyle = '#496c66';
     for (const l of LANDMARKS) {
       ctx.beginPath(); ctx.arc(x(l.x),z(l.z),3,0,Math.PI*2); ctx.fill();
@@ -324,11 +349,11 @@ export class CampusTour {
     if (Math.abs(aspect - this.aspect) > 0.001) {
       this.aspect = aspect;
       this.camera.aspect = aspect; this.camera.updateProjectionMatrix();
-      if (this.view === 'overview') this.fitOverview();
+      if (this.view === 'overview') {if(this.introTime!==null)this.applyIntro();else this.fitOverview();}
     }
     if(this.mapElapsed>=.067){this.mapElapsed=0;this.drawMap();}
     this.visibility.update(this.view==='drive',this.camera.position);
-    if(this.view==='overview'&&this.lensEnabled)this.lens.render(renderer,this.scene,this.camera,this.orbit.target);
+    if(this.view==='overview'&&this.lensEnabled&&this.introTime===null)this.lens.render(renderer,this.scene,this.camera,this.orbit.target);
     else renderer.render(this.scene,this.camera);
   }
 

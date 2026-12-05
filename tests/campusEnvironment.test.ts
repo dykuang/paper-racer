@@ -10,7 +10,7 @@ describe('campus environment M3',()=>{
     expect(CAMPUS_BLOCKS.filter(b=>b.kind==='haiqin')).toHaveLength(6);
     expect(CAMPUS_BLOCKS.filter(b=>b.kind==='dorm')).toHaveLength(13);
     expect(CAMPUS_BLOCKS.filter(b=>b.kind==='hanlin')).toHaveLength(5);
-    for(const kind of ['statue','gym','academician','tianqin'])expect(CAMPUS_BLOCKS.filter(b=>b.kind===kind)).toHaveLength(1);
+    for(const kind of ['statue','gym','academician','tianqin','music','canteen'])expect(CAMPUS_BLOCKS.filter(b=>b.kind===kind)).toHaveLength(1);
     expect(LAKES).toHaveLength(5);expect(HILLS.length).toBeGreaterThanOrEqual(4);
     expect(CAMPUS_TREES.length).toBeGreaterThan(150);
     expect(insideEnvironment(shoreLine(0)+20,0)).toBe(true);
@@ -31,7 +31,7 @@ describe('campus environment M3',()=>{
     const before=paperCacheSize(),world=createCampusWorld();
     expect(world.getObjectByName('campus-terrain')?.children.length).toBeGreaterThan(45);
     expect(world.getObjectByName('campus-districts')?.children.length).toBe(CAMPUS_BLOCKS.length);
-    for(const kind of ['statue','gym','academician','tianqin','hanlin']){
+    for(const kind of ['statue','gym','academician','tianqin','hanlin','music','canteen']){
       for(const b of CAMPUS_BLOCKS.filter(b=>b.kind===kind)){
         expect(world.getObjectByName(b.id)?.children.length).toBeGreaterThan(5);
         expect(ENVIRONMENT_POINTS.some(p=>p.id===b.id)).toBe(true);
