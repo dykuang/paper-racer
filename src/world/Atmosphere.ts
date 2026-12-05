@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Weather, TimeOfDay } from '../game/Settings';
 import type { CarModel } from '../vehicle/CarModel';
 import type { BuiltTrack, TrackSample } from './TrackBuilder';
+import type { ShadowQuality } from './PaperLighting';
 
 type Puddle = { distance: number; lateral: number; halfLength: number; halfWidth: number };
 export type DrivingEffects = { speed: number; grounded: boolean };
@@ -61,10 +62,11 @@ function puddleMesh(track: BuiltTrack, puddles: readonly Puddle[]): THREE.Mesh {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    color: 0x729ba7, roughness: 0.22, metalness: 0.25, transparent: true,
-    opacity: 0.65, depthWrite: false, side: THREE.DoubleSide,
+    color: 0x829eaa, roughness: 0.48, metalness: 0.02, transparent: true,
+    opacity: 0.52, depthWrite: false, side: THREE.DoubleSide,
   }));
   mesh.name = 'puddles';
+  mesh.receiveShadow = true;
   return mesh;
 }
 
@@ -152,6 +154,7 @@ class ParticlePool {
 
 export function createAtmosphere(track: BuiltTrack, weather: Weather, timeOfDay: TimeOfDay): {
   root: THREE.Group;
+  setQuality: (quality: ShadowQuality) => void;
   update: (car: CarModel, dt: number, driving?: DrivingEffects) => void;
 } {
   const root = new THREE.Group();
@@ -204,10 +207,15 @@ export function createAtmosphere(track: BuiltTrack, weather: Weather, timeOfDay:
   const velocity = new THREE.Vector3();
   return {
     root,
+    setQuality: (quality) => {
+      leaves.visible = quality !== 'low';
+      if (fog) fog.visible = quality === 'high';
+      dust.points.visible = quality !== 'low';
+    },
     update: (car, dt, driving) => {
       time += dt;
       const wind = 1.6 + Math.sin(time * 0.4) * 0.7;
-      for (let i = 0; i < leafCount; i += 1) {
+      for (let i = 0; leaves.visible && i < leafCount; i += 1) {
         const [x, y, z, phase] = leafSeeds[i]!;
         leafTransform.position.set(
           car.root.position.x + ((x! * 45 + time * wind) % 45) - 22.5,
@@ -220,7 +228,7 @@ export function createAtmosphere(track: BuiltTrack, weather: Weather, timeOfDay:
         leaves.setMatrixAt(i, leafTransform.matrix);
       }
       leaves.instanceMatrix.needsUpdate = true;
-      if (fog) {
+      if (fog?.visible) {
         fog.position.copy(car.root.position);
         const positions = fog.geometry.getAttribute('position') as THREE.BufferAttribute;
         for (let i = 0; i < fogSeeds.length; i += 1) {

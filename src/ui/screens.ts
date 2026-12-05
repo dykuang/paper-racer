@@ -370,7 +370,7 @@ export class Screens {
     weatherLabel.append(weather);
     const timeLabel = element('label', 'field-label', '时间');
     const time = element('select', 'text-input condition-select');
-    for (const [value, label] of [['day', '白天'], ['night', '夜晚']] as const) {
+    for (const [value, label] of [['dawn', '清晨'], ['day', '白天'], ['dusk', '黄昏'], ['night', '夜晚']] as const) {
       const option = element('option', undefined, label);
       option.value = value;
       time.append(option);

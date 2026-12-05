@@ -146,6 +146,16 @@ describe('account persistence', () => {
     expect(store.shadowQuality()).toBe('medium');
   });
 
+  it('persists dawn and dusk without invalidating old day/night values', () => {
+    const storage = new MemoryStorage();
+    const store = new SettingsStore(storage);
+    store.create('晨昏车手');
+    for (const timeOfDay of ['dawn', 'dusk', 'day', 'night'] as const) {
+      store.update('晨昏车手', { timeOfDay });
+      expect(new SettingsStore(storage).find('晨昏车手')?.timeOfDay).toBe(timeOfDay);
+    }
+  });
+
   it('clears only paper-racer keys', () => {
     const storage = new MemoryStorage();
     const store = new SettingsStore(storage);
