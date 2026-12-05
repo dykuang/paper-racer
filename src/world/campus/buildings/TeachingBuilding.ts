@@ -27,6 +27,10 @@ export function createTeachingBuilding(parent: THREE.Group, p: Palette) {
     }
   }
   boxes(g,p.glassLight,windows); boxes(g,p.white,fins); boxes(g,p.edge,sills);
+  const lips:Box[]=[];
+  for(const side of [-1,1])for(let row=0;row<=floors;row++)
+    lips.push([0,bottom+row*floor,side*(D/2+.48),L,.18,.5]);
+  boxes(g,p.white,lips);
   for (const x of [-L/2+0.9,L/2-0.9]) box(g,p.white,x,(bottom+H)/2,0,1.8,H-bottom,D+0.6);
   // Six teaching sections, five coloured egg-shaped cardstock appliques, east face.
   // Local -Z maps to world +X. Reverse the plate around Y to face east.

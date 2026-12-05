@@ -24,6 +24,14 @@ export function createBookBuildings(parent: THREE.Group, p: Palette) {
       }
     }
     boxes(g,p.glass,glass); boxes(g,p.glassLight,light); boxes(g,p.edge,bands); boxes(g,p.white,trim);
+    // Vertical paper mullions and setback strips make the windows layered relief,
+    // instead of flat painted glass. Shared instancing keeps draw calls bounded.
+    const mullions: Box[] = [];
+    for (const side of [-1,1]) for(let j=0;j<=10;j++){
+      const x=-W/2+2.1+j*(W-4.2)/10;
+      mullions.push([x,(H+3.7)/2,side*(D/2+.19),.22,H-4.1,.35]);
+    }
+    boxes(g,p.white,mullions);
     for (const side of [-1,1]) {
       box(g,p.ivory,side*(W/2-0.65),H/2,0,1.3,H,D+0.65);
       box(g,p.white,side*(W/2-1.45),H/2,D/2+0.17,1.15,H,0.65);

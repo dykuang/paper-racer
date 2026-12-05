@@ -1,0 +1,140 @@
+import { TOUR_BOUNDS, TOUR_ROADS, tourRoadDistance } from './CampusTourData';
+import { LANDMARKS, LANDMARK_FOOTPRINTS, TEACH_LENGTH, TEACH_DEPTH, insideLandmark } from './CampusLandmarkData';
+
+export type Patch = { id: string; name: string; x: number; z: number; rx: number; rz: number; height: number };
+export type CampusBlock = { id: string; district: string; kind: 'haiqin'|'dorm'|'hanlin'|'gym'|'statue'|'academician'|'tianqin'; x: number; z: number; width: number; depth: number; height: number; yaw: number };
+export type Tree = { x: number; z: number; size: number; variant: number; yaw: number };
+export const planPoint = (x: number,z: number) => ({ x:(x-650)*1.35,z:(z-445)*1.35 });
+export const SHORE_X = TOUR_BOUNDS.maxX - 172;
+export const shoreLine = (z:number) => SHORE_X + 7*Math.sin(z/125)+4*Math.sin(z/51);
+
+// Static road samples used once during layout, never during the physics step.
+const roadSamples = TOUR_ROADS.flatMap(road => road.slice(1).flatMap((b,i)=>{
+  const a=road[i]!, n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3));
+  return Array.from({length:n+1},(_,j)=>({x:a[0]+(b[0]-a[0])*j/n,z:a[1]+(b[1]-a[1])*j/n}));
+}));
+function nearRoad(x:number,z:number,rx:number,rz:number,margin=13) {
+  return roadSamples.some(p=>((p.x-x)/(rx+margin))**2+((p.z-z)/(rz+margin))**2<=1);
+}
+const reserved = [
+  ...LANDMARK_FOOTPRINTS.map(f=>({x:f.x,z:f.z,r:Math.hypot(f.width,f.depth)/2+6})),
+  ...LANDMARKS.filter(l=>l.id==='teaching').flatMap(l=>Array.from({length:25},(_,i)=>({
+    x:l.x, z:l.z+(i-12)*TEACH_LENGTH/25, r:TEACH_DEPTH/2+10 }))),
+];
+const patches: Patch[]=[];
+const blocks: CampusBlock[]=[];
+function fits(x:number,z:number,rx:number,rz:number) {
+  return x-rx>TOUR_BOUNDS.minX+5 && x+rx<shoreLine(z)-22 &&
+    z-rz>TOUR_BOUNDS.minZ+5 && z+rz<TOUR_BOUNDS.maxZ-5 &&
+    !nearRoad(x,z,rx,rz) &&
+    !reserved.some(p=>Math.hypot(x-p.x,z-p.z)<Math.max(rx,rz)+p.r) &&
+    !patches.some(p=>Math.hypot(x-p.x,z-p.z)<Math.max(rx,rz)+Math.max(p.rx,p.rz)+7) &&
+    !blocks.some(p=>Math.hypot(x-p.x,z-p.z)<Math.max(rx,rz)+Math.hypot(p.width,p.depth)/2+7);
+}
+function offsets(radius:number, step:number) {
+  const a:{x:number;z:number}[]=[];
+  for(let x=-radius;x<=radius;x+=step) for(let z=-radius;z<=radius;z+=step) if(Math.hypot(x,z)<=radius) a.push({x,z});
+  return a.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z));
+}
+function addPatch(id:string,name:string,px:number,pz:number,rx:number,rz:number,height:number,search:number) {
+  const target=planPoint(px,pz);
+  for(const scale of [1,.82,.66,.5]) for(const d of offsets(search,10)){
+    const x=target.x+d.x,z=target.z+d.z;
+    if(fits(x,z,rx*scale,rz*scale)){
+      patches.push({id,name,x,z,rx:rx*scale,rz:rz*scale,height:height*scale});return;
+    }
+  }
+  throw new Error('No clear atlas patch: '+id);
+}
+// Schematic locations prioritise major geographic relationships and unobstructed roads.
+addPatch('suiyue','岁月湖',505,300,49,35,0,110);
+addPatch('ruohai','若海',895,750,42,31,0,100);
+addPatch('huichi','蕙池',970,775,33,27,0,90);
+addPatch('yinhu','隐湖',875,565,33,28,0,85);
+// Qin Lake / Wushui Lake: schematic western lakeside setting for the residential and research landmarks.
+addPatch('wushui','沕水湖（琴湖）',445,315,34,30,0,100);
+addPatch('west-ridge','西部山林',190,240,145,105,85,130);
+addPatch('southwest-ridge','西南山林',265,620,150,112,98,150);
+addPatch('north-ridge','北部山林',525,180,105,88,72,130);
+addPatch('northeast-ridge','东北山林',895,205,112,80,68,130);
+addPatch('west-foothill','西部山麓',125,575,87,64,52,100);
+export const LAKES = patches.filter(p=>p.height===0);
+export const HILLS = patches.filter(p=>p.height>0);
+
+function addBlock(district:string,kind:CampusBlock['kind'],index:number,px:number,pz:number,width:number,depth:number,height:number,yaw:number) {
+  const target=planPoint(px,pz);
+  for(const scale of [1,.85,.68,.55]) for(const d of offsets(kind==='dorm'||kind==='haiqin'?100:155,8)){
+    const x=target.x+d.x,z=target.z+d.z,r=Math.hypot(width,depth)*scale/2+2;
+    if(fits(x,z,r,r)) {
+      blocks.push({id:kind+'-'+district+'-'+index,district,kind,x,z,width:width*scale,depth:depth*scale,height,yaw});return;
+    }
+  }
+  throw new Error('No clear atlas block: '+district+' '+index);
+}
+// Distinct complexes, not cadastral building footprints or individual dorm IDs.
+[[1015,607],[1107,716],[1075,766],[975,770],[1150,780],[1000,670]].forEach(([x,z],i)=>
+  addBlock('海琴楼群','haiqin',i+1,x,z,42,34,19+i%3*3,-.23));
+for(const [district,anchors] of [
+  ['荔园',[[580,310],[570,276],[610,240],[600,288],[620,310]]],
+  ['榕园',[[780,290],[830,310],[890,330],[800,278],[850,270]]],
+  ['梅园',[[1060,365],[1120,390],[1170,430]]]
+] as const) anchors.forEach(([x,z],i)=>addBlock(district,'dorm',i+1,x,z,district==='榕园'?28:30,district==='榕园'?19:16,district==='荔园'?16+i%3*2:19+i%3*2,district==='榕园'?.08:-.24));
+// Public landmarks use road-safe approximations, not surveyed footprints.
+// Keep the academicians' residence separate from the existing Haiqin-3 model.
+addBlock('孙中山雕像','statue',1,842,536,11,13,10,0);
+addBlock('体育馆','gym',1,1008,329,76,60,18,-.18);
+const lake=LAKES.find(p=>p.id==='wushui')!;
+const lakePlan={x:lake.x/1.35+650,z:lake.z/1.35+445};
+addBlock('院士楼（院士公寓）','academician',1,lakePlan.x-65,lakePlan.z,34,25,10,-.10);
+addBlock('天琴中心','tianqin',1,lakePlan.x+52,lakePlan.z-37,62,36,23,-.2);
+for(const [i,px,pz] of [[1,805,405],[2,695,360],[3,930,305],[4,755,315],[5,680,540]])
+  addBlock('瀚林楼群','hanlin',i,px,pz,42,30,22+i%3*3,-.22);
+export const CAMPUS_BLOCKS = blocks;
+export const ENVIRONMENT_POINTS = [
+  ...LAKES.map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,height:0,focus:Math.max(p.rx,p.rz)*4,yaw:0})),
+  ...HILLS.slice(0,2).map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,height:p.height,focus:p.rx*4,yaw:0})),
+  ...['海琴楼群','荔园','榕园','梅园','瀚林楼群'].map(name=>{
+    const group=blocks.filter(b=>b.district===name), b=group[0]!;
+    return {id:'district-'+name,name,x:b.x,z:b.z,height:b.height,focus:190,yaw:0};
+  }),
+  ...blocks.filter(b=>['statue','gym','academician','tianqin'].includes(b.kind)).map(b=>({
+    id:b.id,name:b.district,x:b.x,z:b.z,height:b.height,focus:Math.max(b.width,b.depth,b.height)*3.3,yaw:b.yaw
+  })),
+  ...blocks.filter(b=>b.kind==='haiqin' && b.id.endsWith('-3')).map(b=>({
+    id:b.id,name:'海琴3号楼',x:b.x,z:b.z,height:b.height,focus:150,yaw:b.yaw
+  })),
+  ...blocks.filter(b=>b.kind==='hanlin').map((b,i)=>({
+    id:b.id,name:'瀚林'+(i+1)+'号（代表模型）',x:b.x,z:b.z,height:b.height,focus:150,yaw:b.yaw
+  })),
+  {id:'coast',name:'滨海沙滩',x:SHORE_X+45,z:TOUR_BOUNDS.z,height:0,focus:300,yaw:0},
+];
+function ellipse(p:Patch,x:number,z:number,margin:number) {
+  return ((x-p.x)/(p.rx+margin))**2+((z-p.z)/(p.rz+margin))**2<=1;
+}
+export function insideEnvironment(x:number,z:number,margin=0) {
+  if(x>=shoreLine(z)-margin) return true;
+  if(patches.some(p=>ellipse(p,x,z,margin))) return true;
+  return blocks.some(b=>{
+    const dx=x-b.x,dz=z-b.z,c=Math.cos(b.yaw),s=Math.sin(b.yaw);
+    return Math.abs(dx*c-dz*s)<=b.width/2+1+margin && Math.abs(dx*s+dz*c)<=b.depth/2+1+margin;
+  });
+}
+let seed=73921;
+function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+export const CAMPUS_TREES: Tree[] = (()=>{
+  const result:Tree[]=[];
+  // Grouped roadside groves, seeded and repeatable. Avoid all building and water footprints.
+  for(let i=0;i<7000&&result.length<460;i++){
+    const x=TOUR_BOUNDS.minX+random()*(SHORE_X-TOUR_BOUNDS.minX-15);
+    const z=TOUR_BOUNDS.minZ+random()*TOUR_BOUNDS.depth;
+    const distance=tourRoadDistance(x,z);
+    if(distance<13||distance>72||insideLandmark(x,z,8)||insideEnvironment(x,z,8)||
+       reserved.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+5)||
+       result.some(p=>Math.hypot(x-p.x,z-p.z)<8))continue;
+    result.push({x,z,size:6+random()*7,variant:Math.floor(random()*3),yaw:random()*Math.PI});
+  }
+  return result;
+})();
+export function hitsTree(x:number,z:number,margin=0) {
+  return CAMPUS_TREES.some(t=>Math.hypot(x-t.x,z-t.z)<.45+margin);
+}

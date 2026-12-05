@@ -1,0 +1,75 @@
+import * as THREE from 'three';
+import { createPaperMaterial } from '../PaperMaterial';
+import { TOUR_BOUNDS } from './CampusTourData';
+import { HILLS, LAKES, SHORE_X, shoreLine, type Patch } from './CampusEnvironmentData';
+
+// Die-cut nested paper contours: a relief assembled from sheets, never a smooth mesh.
+function outline(rx:number,rz:number,phase:number) {
+  const s=new THREE.Shape();
+  for(let i=0;i<=64;i++){
+    const a=i*Math.PI*2/64;
+    const r=.91+.055*Math.sin(3*a+phase)+.03*Math.cos(5*a-phase);
+    const x=rx*r*Math.cos(a),z=rz*r*Math.sin(a);
+    if(i===0)s.moveTo(x,z);else s.lineTo(x,z);
+  }
+  s.closePath();return s;
+}
+function sheet(g:THREE.Group,shape:THREE.Shape,x:number,z:number,y:number,depth:number,face:THREE.Material,edge:THREE.Material) {
+  const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:12});
+  const m=new THREE.Mesh(geo,[face,edge]);
+  m.rotation.x=-Math.PI/2; m.position.set(x,y,z);m.receiveShadow=true;m.castShadow=true;
+  g.add(m);return m;
+}
+function hill(g:THREE.Group,p:Patch,mats:THREE.Material[],edge:THREE.Material,index:number) {
+  const layers=11,thick=p.height/layers;
+  for(let i=0;i<layers;i++){
+    const f=1-i*.075;
+    sheet(g,outline(p.rx*f,p.rz*f,index*.7),p.x,p.z,i*thick,thick,mats[Math.min(mats.length-1,Math.floor(i*mats.length/layers))]!,edge);
+  }
+}
+function lake(g:THREE.Group,p:Patch,mat:THREE.Material[],edge:THREE.Material,wave:THREE.Material,index:number) {
+  for(let i=0;i<3;i++){
+    const f=1-i*.105;
+    sheet(g,outline(p.rx*f,p.rz*f,index*.9),p.x,p.z,.035+i*.10,.09,mat[i]!,edge);
+  }
+  // Printed, short ripples on the inner water sheet.
+  const points:number[]=[];
+  for(let row=-2;row<=2;row++) for(let col=-2;col<=2;col++){
+    const x=col*p.rx*.21+(row%2)*p.rx*.06,z=row*p.rz*.21;
+    if((x/p.rx)**2+(z/p.rz)**2>.42)continue;
+    points.push(p.x+x-p.rx*.065,.35,p.z+z,p.x+x+p.rx*.065,.35,p.z+z+1);
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  g.add(new THREE.LineSegments(geo,wave));
+}
+function coast(g:THREE.Group,mat:THREE.Material[],edge:THREE.Material,wave:THREE.Material) {
+  const b=TOUR_BOUNDS;
+  for(let layer=0;layer<4;layer++){
+    const s=new THREE.Shape(),start=[-15,0,9,22][layer]!;
+    for(let i=0;i<=60;i++){
+      const z=b.minZ+(b.maxZ-b.minZ)*i/60,x=shoreLine(z)+start;
+      if(i===0)s.moveTo(x,-z);else s.lineTo(x,-z);
+    }
+    s.lineTo(b.maxX,-b.maxZ);s.lineTo(b.maxX,-b.minZ);s.closePath();
+    sheet(g,s,0,0,.025+layer*.085,.08,mat[layer]!,edge);
+  }
+  const p:number[]=[];
+  for(let z=b.minZ+18;z<b.maxZ-18;z+=36)for(let k=0;k<3;k++){
+    const x=SHORE_X+45+k*35;
+    p.push(x,.4,z,x+10,.4,z+12,x+10,.4,z+12,x+12,.4,z+25);
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.add(new THREE.LineSegments(geo,wave));
+}
+export function createCampusTerrain() {
+  const g=new THREE.Group();g.name='campus-terrain';
+  const m=(color:number)=>createPaperMaterial('cardstock',color,{roughness:1});
+  const edge=createPaperMaterial('cutEdge',0x7d9167);
+  const greens=[0x9bb47d,0x86a36f,0x739564,0x64885e,0x527653].map(m);
+  HILLS.forEach((p,i)=>hill(g,p,greens,edge,i));
+  const waters=[0xd5d4a8,0x94c3c4,0x6aa5b4].map(m);
+  const waterEdge=m(0x8daeb0);
+  const wave=new THREE.LineBasicMaterial({color:0xe1e9d6,transparent:true,opacity:.78});
+  LAKES.forEach((p,i)=>lake(g,p,waters,waterEdge,wave,i));
+  coast(g,[0xd8c5a1,0xadd2cc,0x78b4c5,0x559bad].map(m),waterEdge,wave);
+  return g;
+}

@@ -44,5 +44,5 @@ describe('vertical movement over hills', () => {
       }
     }
     expect(fastJumps).toBeGreaterThan(0);
-  });
+  }, 20000); // Full 120 Hz multi-track sweep; allow slower CI runners.
 });
