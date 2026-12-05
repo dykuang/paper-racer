@@ -1,4 +1,4 @@
-import { chromium } from 'playwright';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 import { spawn, execFileSync } from 'node:child_process';
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
@@ -72,7 +72,7 @@ async function run(url, version, scenario, quality) {
     await page.addInitScript(q => localStorage.setItem('paper-racer:shadow-quality:v1',q), quality);
     const params = new URLSearchParams({...scenario,scene:'race',seed:String(seed),car:'paper-dart'});
     await page.goto(url+'/benchmark-temp.html?'+params,{waitUntil:'load'});
-    await page.waitForFunction(()=>Boolean(window.paperBenchmark),{timeout:60000});
+    await page.waitForFunction(()=>Boolean(window.paperBenchmark),undefined,{timeout:60000});
     const environment = await page.evaluate(()=>window.paperBenchmark.environment());
     assert.equal(environment.track, scenario.track);
     assert.equal(environment.width, viewport.width);
