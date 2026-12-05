@@ -434,3 +434,5 @@ html[data-motion="reduced"] .screen {animation:none!important;}
   .campus-tour-drive { bottom:85px; padding:5px; }
   .campus-tour-help { bottom:8px; left:8px; font-size:11px; padding:6px; }
 }
+
+.campus-tour-map select { display:block; width:100%; margin-top:5px; padding:5px; font:inherit; font-size:12px; background:#fcf8ee; color:#343735; border:1px solid #bcb39f; border-radius:4px; }
