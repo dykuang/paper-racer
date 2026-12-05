@@ -5,6 +5,7 @@ import { HandSource } from '../input/HandSource';
 import { getTrackDef, resolveRaceTrack, RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
 import { buildTrack, createGround, createTrackMeshes, trackSurface, type BuiltTrack } from '../world/TrackBuilder';
 import { createScenery } from '../world/Scenery';
+import { createBiomeGround } from '../world/BiomeScenery';
 import { PaperLighting } from '../world/PaperLighting';
 import { PaperSky, skyPreset } from '../world/Sky';
 import { ContactShadow } from '../world/ContactShadow';
@@ -699,7 +700,7 @@ export class Game {
     const weather = def.kind === 'race' ? this.account?.weather ?? 'clear' : 'clear';
     const timeOfDay = def.kind === 'race' ? this.account?.timeOfDay ?? 'day' : 'day';
     const group = new THREE.Group();
-    group.add(createGround(def.theme.grass));
+    group.add(createBiomeGround(track) ?? createGround(def.theme.grass));
     group.add(createTrackMeshes(track, weather === 'rain'));
     group.add(createScenery(track));
     if (def.kind === 'tutorial') group.add(createTutorialProps(track, TUTORIAL_STATIONS));

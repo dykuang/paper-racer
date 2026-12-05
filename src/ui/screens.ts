@@ -7,6 +7,7 @@ import { INPUT_MODES, validateNickname, type Account, type InputMode, type TimeO
 import { SHADOW_QUALITIES, type ShadowQuality } from '../world/PaperLighting';
 import { GaragePreview } from './GaragePreview';
 import { createTrackThumbnail } from './TrackThumbnail';
+import { trackBiome, BIOME_LABELS } from '../world/BiomeScenery';
 
 export type LoginPayload = {
   accounts: Account[];
@@ -453,7 +454,8 @@ export class Screens {
       title.append(element('span', 'difficulty', stars(track.difficulty)));
       body.append(title);
       body.append(element('p', 'track-en', track.nameEn));
-      const routeMeta = element('p','track-meta',`${track.laps} 圈 · 路宽 ${track.width} m`);
+      const biome = trackBiome(track.id);
+      const routeMeta = element('p','track-meta',`${biome ? BIOME_LABELS[biome] + ' · ' : ''}${track.laps} 圈 · 路宽 ${track.width} m`);
       if(track.id===CAMPUS_TRACK_ID){
         const updatePreview=()=>{
           const seed=seedInput.value.trim();

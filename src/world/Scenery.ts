@@ -3,10 +3,14 @@ import type { BuiltTrack } from './TrackBuilder';
 import { CAMPUS_ROADS, CAMPUS_TRACK_ID, campusRoadDistance } from './CampusRoutes';
 import { createPaperMaterial, paperFoldUV } from './PaperMaterial';
 
+import { createBiomeScenery } from './BiomeScenery';
+
 const TREE_COUNT = 80;
 
 export function createScenery(track: BuiltTrack): THREE.Group {
-  const group = new THREE.Group();
+  const themed = createBiomeScenery(track);
+  const group = themed ?? new THREE.Group();
+  if (!themed) {
   const treeMaterial = createPaperMaterial('landscape', 0x8caa86);
   const trunkMaterial = createPaperMaterial('kraft', 0xb99b74);
   const treeGeometry = paperFoldUV(new THREE.ConeGeometry(2.8, 7, 5), 'landscape');
@@ -45,6 +49,7 @@ export function createScenery(track: BuiltTrack): THREE.Group {
   trunkInstances.castShadow = true;
   crownInstances.castShadow = true;
   group.add(trunkInstances, crownInstances);
+  }
 
   const flagMaterial = createPaperMaterial('cardstock', track.def.theme.accent, { side: THREE.DoubleSide });
   const flagGeometry = paperFoldUV(new THREE.PlaneGeometry(1.6, 1), 'cardstock');
