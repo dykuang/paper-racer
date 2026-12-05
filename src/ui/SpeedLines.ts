@@ -13,8 +13,10 @@ export class SpeedLines {
   }
   update(strength:number,dt:number):void{
     const active=strength>0.04;
+    const wasActive=!this.canvas.hidden;
     this.canvas.hidden=!active;
-    if(!this.context||!active)return;
+    if(!this.context)return;
+    if(!active){if(wasActive)this.context.clearRect(0,0,this.canvas.width,this.canvas.height);return;}
     const c=this.context;this.time+=Math.max(0,dt);
     const w=this.canvas.width,h=this.canvas.height,cx=w/2,cy=h/2;
     c.clearRect(0,0,w,h);

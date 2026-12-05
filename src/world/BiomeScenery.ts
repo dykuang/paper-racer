@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createGround, type BuiltTrack } from './TrackBuilder';
 import { createPaperMaterial, paperFoldUV, paperGroundUV, type PaperKind } from './PaperMaterial';
+import type { ShadowQuality } from './PaperLighting';
 
 // Original geometry inspired by xikhar/papercraft: cross-slotted cards, stacked
 // die-cut contours and clusters with clearings. No upstream code/assets are bundled.
@@ -95,38 +96,128 @@ export function createBiomeGround(track: BuiltTrack): THREE.Group | undefined {
   return root;
 }
 
-type Batch = { geometry: THREE.BufferGeometry; material: THREE.MeshStandardMaterial; matrices: THREE.Matrix4[] };
+type Instance = { matrix: THREE.Matrix4; color: THREE.Color };
+type Batch = { geometry: THREE.BufferGeometry; material: THREE.MeshStandardMaterial; cells: Map<string, Instance[]>; mesh?: THREE.InstancedMesh; selection?: string };
+export const BIOME_CELL_SIZE = 48;
+export const BIOME_DETAIL_DISTANCE = { low: 52, medium: 82, high: 112 } as const;
+const LOD_HYSTERESIS = 12;
+type Cell = { bounds: THREE.Box3; sphere: THREE.Sphere; near: boolean };
+type GeometryFactory = (flat?: boolean) => THREE.BufferGeometry;
+function cellKey(x: number, z: number): string {
+  return Math.floor(x / BIOME_CELL_SIZE) + ':' + Math.floor(z / BIOME_CELL_SIZE);
+}
 const boxGeo=()=>new THREE.BoxGeometry(1,1,1);
 const cylinderGeo=()=>new THREE.CylinderGeometry(.86,1,1,9);
 const stratumGeo=()=>new THREE.CylinderGeometry(1,1,1,9);
-function card(points: readonly [number,number][]): THREE.BufferGeometry {
+function card(points: readonly [number,number][], flat = false): THREE.BufferGeometry {
   const s=new THREE.Shape(); points.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();
+  if (flat) return new THREE.ShapeGeometry(s);
   const g=new THREE.ExtrudeGeometry(s,{depth:.035,bevelEnabled:false});g.translate(0,0,-.0175);return g;
 }
-const pineGeo=()=>card([[-.06,0],[-.06,.15],[-.42,.15],[-.25,.42],[-.34,.42],[-.15,.66],[-.22,.66],[0,1],[.22,.66],[.15,.66],[.34,.42],[.25,.42],[.42,.15],[.06,.15],[.06,0]]);
-const leafGeo=()=>card([[0,0],[.32,.19],[.72,.20],[1,-.27],[.67,-.08],[.35,.04]]);
-const broadGeo=()=>card([[-.07,0],[-.07,.3],[-.35,.36],[-.48,.6],[-.29,.86],[0,1],[.32,.87],[.46,.61],[.3,.36],[.07,.3],[.07,0]]);
-const cactusGeo=()=>card([[-.11,0],[-.11,.37],[-.32,.37],[-.44,.5],[-.44,.77],[-.27,.77],[-.27,.54],[-.11,.54],[-.11,.96],[.01,1],[.13,.96],[.13,.42],[.30,.42],[.30,.68],[.47,.68],[.47,.39],[.32,.25],[.13,.25],[.13,0]]);
-const archGeo=()=>card([[-1,0],[-.93,.76],[-.62,1], [.62,1],[.93,.76],[1,0],[.48,0],[.42,.59],[.21,.72],[-.21,.72],[-.42,.59],[-.48,0]]);
-const roofGeo=()=>card([[-.6,0],[0,.48],[.6,0]]);
+const pineGeo=(flat=false)=>card([[-.06,0],[-.06,.15],[-.42,.15],[-.25,.42],[-.34,.42],[-.15,.66],[-.22,.66],[0,1],[.22,.66],[.15,.66],[.34,.42],[.25,.42],[.42,.15],[.06,.15],[.06,0]],flat);
+const leafGeo=(flat=false)=>card([[0,0],[.32,.19],[.72,.20],[1,-.27],[.67,-.08],[.35,.04]],flat);
+const broadGeo=(flat=false)=>card([[-.07,0],[-.07,.3],[-.35,.36],[-.48,.6],[-.29,.86],[0,1],[.32,.87],[.46,.61],[.3,.36],[.07,.3],[.07,0]],flat);
+const cactusGeo=(flat=false)=>card([[-.11,0],[-.11,.37],[-.32,.37],[-.44,.5],[-.44,.77],[-.27,.77],[-.27,.54],[-.11,.54],[-.11,.96],[.01,1],[.13,.96],[.13,.42],[.30,.42],[.30,.68],[.47,.68],[.47,.39],[.32,.25],[.13,.25],[.13,0]],flat);
+const archGeo=(flat=false)=>card([[-1,0],[-.93,.76],[-.62,1], [.62,1],[.93,.76],[1,0],[.48,0],[.42,.59],[.21,.72],[-.21,.72],[-.42,.59],[-.48,0]],flat);
+const roofGeo=(flat=false)=>card([[-.6,0],[0,.48],[.6,0]],flat);
+// Spatial cells index whole props, so all pieces of a tree/building switch together.
+// Visible cell lists are compacted into a handful of instanced draws by geometry,
+// rather than allocating one draw/material per cell or drawing the entire biome.
 class PaperBatches {
   private readonly batches=new Map<string,Batch>();
-  add(name:string,kind:PaperKind,color:number,geometry:()=>THREE.BufferGeometry,
+  private key='';
+  constructor(readonly detailed:boolean) {}
+  begin(x:number,z:number) { this.key=cellKey(x,z); }
+  add(name:string,kind:PaperKind,color:number,geometry:GeometryFactory,
     x:number,y:number,z:number,sx:number,sy:number,sz:number,yaw=0,roll=0) {
-    const key=name+':'+color;
+    const key=name+':'+kind;
     let b=this.batches.get(key);
-    if(!b){b={geometry:paperFoldUV(geometry(),kind),material:createPaperMaterial(kind,color),matrices:[]};this.batches.set(key,b);}
+    if(!b){
+      b={geometry:paperFoldUV(geometry(!this.detailed),kind),
+        material:this.detailed?createPaperMaterial(kind,0xffffff):
+          new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,side:THREE.DoubleSide}),
+        cells:new Map()};
+      this.batches.set(key,b);
+    }
     const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,yaw,roll,'YXZ'));
-    b.matrices.push(new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(sx,sy,sz)));
+    const instance={matrix:new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(sx,sy,sz)),color:new THREE.Color(color)};
+    const cell=b.cells.get(this.key);
+    if(cell)cell.push(instance);else b.cells.set(this.key,[instance]);
   }
   finish(root:THREE.Group) {
     for(const [name,b] of this.batches){
-      const mesh=new THREE.InstancedMesh(b.geometry,b.material,b.matrices.length);
-      mesh.name=name;b.matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));
-      mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
-      mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
+      const count=[...b.cells.values()].reduce((n,cell)=>n+cell.length,0);
+      const mesh=new THREE.InstancedMesh(b.geometry,b.material,count);
+      mesh.name=(this.detailed?'near-':'far-')+name;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      // Keep contact and large silhouette shadows; tiny trim/bush shadows cost a
+      // separate depth draw and are not perceptible at racing distance.
+      mesh.castShadow=this.detailed&&!/window|door|bush|gable|sailboat/.test(name);
+      mesh.receiveShadow=this.detailed;
+      b.mesh=mesh;root.add(mesh);
+      this.compact(b,this.detailed?[...b.cells.keys()]:[]);
     }
   }
+  private compact(b:Batch,keys:string[]) {
+    const mesh=b.mesh!;
+    const signature=keys.join('|');
+    if(signature===b.selection)return;
+    b.selection=signature;
+    let i=0;
+    for(const key of keys)for(const instance of b.cells.get(key)??[]){
+      mesh.setMatrixAt(i,instance.matrix);mesh.setColorAt(i,instance.color);i++;
+    }
+    mesh.count=i;mesh.visible=i>0;
+    if(i){
+      mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor){mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);mesh.instanceColor.needsUpdate=true;}
+      mesh.computeBoundingSphere();
+    }
+  }
+  update(keys:ReadonlySet<string>, shadows=false) {
+    for(const [name,b] of this.batches){
+      b.mesh!.castShadow=shadows&&this.detailed&&!/window|door|bush|gable|sailboat/.test(name);
+      this.compact(b,[...b.cells.keys()].filter(key=>keys.has(key)));
+    }
+  }
+}
+type BiomeController={near:PaperBatches;far:PaperBatches;cells:Map<string,Cell>};
+const controllers=new WeakMap<THREE.Group,BiomeController>();
+const viewProjection=new THREE.Matrix4(), viewFrustum=new THREE.Frustum();
+const expandedSphere=new THREE.Sphere();
+/** Update after camera and light matrices. Shadow-only cells remain present even
+ * behind the camera, preventing a tree shadow from vanishing across the road. */
+export function updateBiomeScenery(root:THREE.Group, camera:THREE.Camera,
+  player:THREE.Vector3, quality:ShadowQuality, fogFar:number, shadow?:THREE.Frustum):void {
+  const controller=controllers.get(root);if(!controller)return;
+  camera.updateMatrixWorld();
+  viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const near=new Set<string>(),far=new Set<string>();
+  const limit=BIOME_DETAIL_DISTANCE[quality];
+  for(const [key,cell] of controller.cells){
+    const distance=cell.bounds.distanceToPoint(player);
+    // Conservative sphere padding keeps silhouettes around the frame edge and
+    // prevents rapid selection churn while the chase camera oscillates.
+    expandedSphere.copy(cell.sphere);expandedSphere.radius+=8;
+    const seen=cell.bounds.distanceToPoint(camera.position)<=fogFar+12&&viewFrustum.intersectsSphere(expandedSphere);
+    const casts=quality!=='low'&&Boolean(shadow?.intersectsSphere(cell.sphere));
+    cell.near=casts||distance<limit+(cell.near?LOD_HYSTERESIS:-LOD_HYSTERESIS);
+    if(casts||(seen&&cell.near))near.add(key);
+    else if(seen)far.add(key);
+  }
+  controller.near.update(near,quality!=='low');controller.far.update(far);
+}
+export function biomeRenderStats(root:THREE.Group) {
+  const c=controllers.get(root);
+  const result={cells:c?.cells.size??0,nearInstances:0,farInstances:0,shadowInstances:0,triangles:0,draws:0};
+  for(const o of root.children)if(o instanceof THREE.InstancedMesh&&o.visible&&o.count){
+    if(o.name.startsWith('near-'))result.nearInstances+=o.count;
+    if(o.name.startsWith('far-'))result.farInstances+=o.count;
+    if(o.castShadow)result.shadowInstances+=o.count;
+    result.triangles+=o.count*(o.geometry.index?.count??o.geometry.getAttribute('position').count)/3;
+    result.draws++;
+  }
+  return result;
 }
 function buildProp(b:PaperBatches,p:ScenicProp) {
   const {kind,x,z,radius:r,height:h,yaw}=p;
@@ -137,7 +228,7 @@ function buildProp(b:PaperBatches,p:ScenicProp) {
   switch(kind){
     case 'palm':
       b.add('palm-trunk','kraft',0xb48e59,cylinderGeo,x,h*.34,z,r*.10,h*.68,r*.10,yaw);
-      for(let j=0;j<6;j++)b.add('palm-frond','cardstock',j%2?0x428968:0x70a66a,leafGeo,x,h*.69,z,r,h*.66,1,yaw+j*Math.PI/3);
+      for(let j=0;j<6;j+=b.detailed?1:2)b.add('palm-frond','cardstock',j%2?0x428968:0x70a66a,leafGeo,x,h*.69,z,r,h*.66,1,yaw+j*Math.PI/3);
       break;
     case 'pine': case 'birch': case 'bush': case 'cactus': {
       const geo=kind==='pine'?pineGeo:kind==='cactus'?cactusGeo:broadGeo;
@@ -149,9 +240,9 @@ function buildProp(b:PaperBatches,p:ScenicProp) {
     }
     case 'hill': case 'mesa': {
       const palette=kind==='hill'?[0x82986c,0x6c875f,0x58775b,0x446a56]:[0xa8704c,0xd1a06f,0xb77e57,0xe2b587,0xc58e62];
-      const n=kind==='hill'?9:7;
+      const n=b.detailed?(kind==='hill'?9:7):4;
       for(let j=0;j<n;j++){
-        const f=kind==='hill'?1-j*.085:1-j*.043;
+        const f=1-(j/(n-1))*(kind==='hill'?.68:.258);
         b.add(kind+'-stratum','cutEdge',palette[Math.min(palette.length-1,Math.floor(j*palette.length/n))]!,stratumGeo,x,h*(j+.5)/n,z,r*f,h/n,r*f*.85,yaw);
       }
       break;
@@ -165,9 +256,9 @@ function buildProp(b:PaperBatches,p:ScenicProp) {
     case 'hut': case 'cabin': {
       box(kind+'-base',0xc9af86,0,h*.05,0,r*1.35,h*.10,r*1.05);
       box(kind+'-wall',kind==='hut'?0xf0d5a4:0xb49167,0,h*.33,0,r*1.18,h*.56,r*.85);
-      box(kind+'-door',0x725c49,0,h*.23,r*.435,r*.23,h*.37,.12);
+      if(b.detailed)box(kind+'-door',0x725c49,0,h*.23,r*.435,r*.23,h*.37,.12);
       for(const side of [-1,1]){
-        box(kind+'-window',0x557c79,side*r*.36,h*.43,r*.435,r*.24,h*.19,.12);
+        if(b.detailed)box(kind+'-window',0x557c79,side*r*.36,h*.43,r*.435,r*.24,h*.19,.12);
         b.add(kind+'-roof','cardstock',kind==='hut'?0xd17c57:0x536b54,boxGeo,x+side*r*.30*Math.cos(yaw),h*.70,z-side*r*.30*Math.sin(yaw),r*.81,.14,r*1.12,yaw,-side*.48);
       }
       for(const side of [-1,1])b.add(kind+'-gable','kraft',0xb49167,roofGeo,x+side*r*.425*Math.sin(yaw),h*.61,z+side*r*.425*Math.cos(yaw),r,(h*.09+r*.156)/.48,1,yaw);
@@ -177,7 +268,7 @@ function buildProp(b:PaperBatches,p:ScenicProp) {
       b.add('boulder-fold','kraft',0xb68b65,()=>new THREE.DodecahedronGeometry(1,0),x,h*.36,z,r*.8,h*.55,r*.72,yaw);
       break;
     case 'arch':
-      for(let j=0;j<3;j++)b.add('arch-cutout','kraft',[0x9e694b,0xd5a477,0xbc865b][j]!,archGeo,
+      for(let j=0;j<3;j+=b.detailed?1:3)b.add('arch-cutout','kraft',[0x9e694b,0xd5a477,0xbc865b][j]!,archGeo,
         x+(j-1)*.45*Math.sin(yaw),0,z+(j-1)*.45*Math.cos(yaw),r*.88,h,5,yaw);
       break;
   }
@@ -185,15 +276,32 @@ function buildProp(b:PaperBatches,p:ScenicProp) {
 export function createBiomeScenery(track:BuiltTrack): THREE.Group | undefined {
   const biome=trackBiome(track.def.id);if(!biome)return undefined;
   const root=new THREE.Group();root.name='biome-'+biome;
-  const b=new PaperBatches();
-  for(const p of planBiomeScenery(track))buildProp(b,p);
+  const near=new PaperBatches(true),far=new PaperBatches(false);
+  const cells=new Map<string,Cell>();
+  function register(x:number,z:number,r:number,h:number) {
+    const key=cellKey(x,z);
+    const bounds=new THREE.Box3(new THREE.Vector3(x-r,-1,z-r),new THREE.Vector3(x+r,h+2,z+r));
+    let cell=cells.get(key);
+    if(!cell){cell={bounds,sphere:new THREE.Sphere(),near:true};cells.set(key,cell);}
+    else cell.bounds.union(bounds);
+    cell.bounds.getBoundingSphere(cell.sphere);
+    near.begin(x,z);far.begin(x,z);
+  }
+  for(const p of planBiomeScenery(track)){
+    register(p.x,p.z,p.radius,p.height);
+    buildProp(near,p);buildProp(far,p);
+  }
   if(biome==='island'){
     const island=islandBounds(track);
     for(let i=0;i<8;i++){
       const a=(i+.4)*Math.PI/4,x=island.x+Math.cos(a)*island.rx*1.27,z=island.z+Math.sin(a)*island.rz*1.27;
-      b.add('sailboat-hull','kraft',0xb67c51,boxGeo,x,.12,z,2.5,.6,6,a);
-      b.add('sailboat-sail','cardstock',0xf6e9d1,()=>card([[0,0],[.85,0],[0,1]]),x,.7,z,4,6,1,a);
+      register(x,z,6,7);
+      for(const b of [near,far]){
+        b.add('sailboat-hull','kraft',0xb67c51,boxGeo,x,.12,z,2.5,.6,6,a);
+        b.add('sailboat-sail','cardstock',0xf6e9d1,(flat=false)=>card([[0,0],[.85,0],[0,1]],flat),x,.7,z,4,6,1,a);
+      }
     }
   }
-  b.finish(root);return root;
+  near.finish(root);far.finish(root);
+  controllers.set(root,{near,far,cells});return root;
 }
