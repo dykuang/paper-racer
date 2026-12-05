@@ -191,9 +191,11 @@ export function createTrackMeshes(track: BuiltTrack): THREE.Group {
   bankGeometry.setAttribute('position', new THREE.Float32BufferAttribute(bankPositions, 3));
   bankGeometry.setIndex(bankIndices);
   bankGeometry.computeVertexNormals();
-  group.add(new THREE.Mesh(bankGeometry, new THREE.MeshStandardMaterial({
+  const bank = new THREE.Mesh(bankGeometry, new THREE.MeshStandardMaterial({
     color: def.theme.grass, side: THREE.DoubleSide, roughness: 1,
-  })));
+  }));
+  bank.receiveShadow = true;
+  group.add(bank);
 
   const shoulderGeometry = new THREE.BufferGeometry();
   const shoulderIndices: number[] = [];
@@ -215,10 +217,12 @@ export function createTrackMeshes(track: BuiltTrack): THREE.Group {
   shoulderGeometry.setAttribute('position', new THREE.Float32BufferAttribute(shoulderPositions, 3));
   shoulderGeometry.setIndex(shoulderIndices);
   shoulderGeometry.computeVertexNormals();
-  group.add(new THREE.Mesh(
+  const shoulder = new THREE.Mesh(
     shoulderGeometry,
     new THREE.MeshStandardMaterial({ color: 0xe7d9bb, side: THREE.DoubleSide, roughness: 1 }),
-  ));
+  );
+  shoulder.receiveShadow = true;
+  group.add(shoulder);
 
   const lineMaterial = new THREE.MeshStandardMaterial({ color: 0xf3eddf, roughness: 1 });
   const lineGeometry = new THREE.BoxGeometry(0.14, 0.035, 2.4);
@@ -230,6 +234,7 @@ export function createTrackMeshes(track: BuiltTrack): THREE.Group {
     dash.rotation.order = 'YXZ';
     dash.rotation.y = Math.atan2(-sample.tangent.x, -sample.tangent.z);
     dash.rotation.x = Math.asin(sample.tangent.y);
+    dash.receiveShadow = true;
     group.add(dash);
   }
 
@@ -241,6 +246,7 @@ export function createTrackMeshes(track: BuiltTrack): THREE.Group {
     );
     startLine.position.copy(start.position).add(new THREE.Vector3(0, 0.055, 0));
     startLine.rotation.y = Math.atan2(-start.tangent.x, -start.tangent.z);
+    startLine.receiveShadow = true;
     group.add(startLine);
     for (let i = 0; i < 8; i += 1) {
       const square = new THREE.Mesh(
@@ -251,6 +257,7 @@ export function createTrackMeshes(track: BuiltTrack): THREE.Group {
         .addScaledVector(start.right, (i - 3.5) * def.width / 8)
         .add(new THREE.Vector3(0, 0.08, 0));
       square.rotation.y = Math.atan2(-start.tangent.x, -start.tangent.z);
+      square.receiveShadow = true;
       group.add(square);
     }
   }

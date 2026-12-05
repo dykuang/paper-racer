@@ -2,6 +2,7 @@ import { getCar } from '../vehicle/carData';
 import { RACE_TRACKS } from '../world/TrackData';
 import { CAMPUS_ROUTES, CAMPUS_TRACK_ID } from '../world/CampusRoutes';
 import type { HandCalibration } from '../input/steeringMath';
+import { normalizeShadowQuality, type ShadowQuality } from '../world/PaperLighting';
 
 export const INPUT_MODES = ['keyboard', 'hand', 'touch'] as const;
 export type InputMode = (typeof INPUT_MODES)[number];
@@ -31,6 +32,7 @@ export type NicknameCheck = { ok: true; value: string } | { ok: false; error: st
 const ACCOUNTS_KEY = 'paper-racer:accounts:v2';
 const CURRENT_KEY = 'paper-racer:current:v2';
 const DRAFT_MODE_KEY = 'paper-racer:input-mode:v1';
+const SHADOW_QUALITY_KEY = 'paper-racer:shadow-quality:v1';
 const BEST_PREFIX = 'paper-racer:best';
 const STORAGE_PREFIX = 'paper-racer:';
 
@@ -218,6 +220,14 @@ export class SettingsStore {
 
   setDraftInputMode(mode: InputMode): void {
     this.write(DRAFT_MODE_KEY, mode);
+  }
+
+  shadowQuality(): ShadowQuality {
+    return normalizeShadowQuality(this.read(SHADOW_QUALITY_KEY));
+  }
+
+  setShadowQuality(quality: ShadowQuality): void {
+    this.write(SHADOW_QUALITY_KEY, normalizeShadowQuality(quality));
   }
 
   clearAll(): void {

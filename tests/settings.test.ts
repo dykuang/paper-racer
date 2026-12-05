@@ -133,6 +133,19 @@ describe('account persistence', () => {
     });
   });
 
+  it('persists global shadow quality including guest sessions and resets invalid values', () => {
+    const storage = new MemoryStorage();
+    const store = new SettingsStore(storage);
+    expect(store.shadowQuality()).toBe('medium');
+    store.setShadowQuality('high');
+    expect(new SettingsStore(storage).shadowQuality()).toBe('high');
+    storage.setItem('paper-racer:shadow-quality:v1', 'invalid');
+    expect(store.shadowQuality()).toBe('medium');
+    store.setShadowQuality('low');
+    store.clearAll();
+    expect(store.shadowQuality()).toBe('medium');
+  });
+
   it('clears only paper-racer keys', () => {
     const storage = new MemoryStorage();
     const store = new SettingsStore(storage);

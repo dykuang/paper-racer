@@ -3,6 +3,7 @@ import { RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
 import { CAMPUS_TRACK_ID } from '../world/CampusRoutes';
 import { formatTime } from '../game/RaceSession';
 import { INPUT_MODES, validateNickname, type Account, type InputMode, type TimeOfDay, type Weather } from '../game/Settings';
+import { SHADOW_QUALITIES, type ShadowQuality } from '../world/PaperLighting';
 import { GaragePreview } from './GaragePreview';
 import { createTrackThumbnail } from './TrackThumbnail';
 
@@ -62,6 +63,8 @@ export type TutorialDonePayload = {
 
 export type SettingsPayload = {
   account: Account;
+  shadowQuality: ShadowQuality;
+  onShadowQuality: (quality: ShadowQuality) => void;
   onInputMode: (mode: InputMode) => void;
   onAutoThrottle: (enabled: boolean) => void;
   onManualTransmission: (enabled: boolean) => void;
@@ -531,6 +534,34 @@ export class Screens {
     for (const entry of entries) entry.button.classList.toggle('active', entry.value === mode);
     modeBlock.append(row, note);
     card.append(modeBlock);
+
+    const shadowBlock = element('div', 'mode-block');
+    shadowBlock.append(element('p', 'field-label', '阴影画质'));
+    const shadowRow = element('div', 'segmented');
+    const shadowLabels = { low: '低', medium: '中（默认）', high: '高' };
+    const shadowNotes = {
+      low: '仅保留柔和车底阴影，减少 GPU 开销。',
+      medium: '局部动态阴影 + 车底阴影，兼顾清晰度与性能。',
+      high: '更高分辨率、更广范围的局部动态阴影。',
+    };
+    const shadowNote = element('p', 'mode-note', shadowNotes[payload.shadowQuality]);
+    const shadowButtons = SHADOW_QUALITIES.map((quality) => {
+      const button = actionButton(shadowLabels[quality], 'segment');
+      button.classList.toggle('active', quality === payload.shadowQuality);
+      button.setAttribute('aria-pressed', String(quality === payload.shadowQuality));
+      button.addEventListener('click', () => {
+        for (const entry of shadowButtons) {
+          entry.button.classList.toggle('active', entry.quality === quality);
+          entry.button.setAttribute('aria-pressed', String(entry.quality === quality));
+        }
+        shadowNote.textContent = shadowNotes[quality];
+        payload.onShadowQuality(quality);
+      });
+      shadowRow.append(button);
+      return { quality, button };
+    });
+    shadowBlock.append(shadowRow, shadowNote);
+    card.append(shadowBlock);
 
     const autoRow = element('label', 'checkbox-row');
     const auto = element('input');
