@@ -7,6 +7,7 @@ export class TouchSource {
   private brake = 0;
   private handbrake = false;
   private steering = false;
+  private readonly pedalCleanup: (()=>void)[] = [];
   private readonly onWheelDown = (event: PointerEvent): void => {
     this.steering = true;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -63,6 +64,8 @@ export class TouchSource {
     this.wheel.removeEventListener('pointermove', this.onWheelMove);
     this.wheel.removeEventListener('pointerup', this.onWheelUp);
     this.wheel.removeEventListener('pointercancel', this.onWheelUp);
+    for(const cleanup of this.pedalCleanup) cleanup();
+    this.pedalCleanup.length=0;
   }
 
   private updateSteer(event: PointerEvent): void {
@@ -82,5 +85,9 @@ export class TouchSource {
     element.addEventListener('pointercancel', clear);
     element.addEventListener('lostpointercapture', clear);
     element.addEventListener('pointerleave', clear);
+    this.pedalCleanup.push(()=>{
+      element.removeEventListener('pointerdown',set);
+      for(const name of ['pointerup','pointercancel','lostpointercapture','pointerleave']) element.removeEventListener(name,clear);
+    });
   }
 }

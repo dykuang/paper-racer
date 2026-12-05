@@ -182,6 +182,7 @@ export class Game {
   private readonly scratchPosition = new THREE.Vector3();
 
   constructor() {
+    document.documentElement.dataset.motion = this.reducedMotion ? 'reduced' : 'normal';
     this.canvas = requiredElement<HTMLCanvasElement>('#scene');
     this.hud = requiredElement('#hud');
     this.overlay = requiredElement('#overlay');
@@ -472,7 +473,7 @@ export class Game {
       account: this.account,
       shadowQuality: this.settings.shadowQuality(),
       reducedMotion: this.reducedMotion,
-      onReducedMotion: (value) => { this.settings.setReducedMotion(value); this.reducedMotion = value; },
+      onReducedMotion: (value) => { this.settings.setReducedMotion(value); this.reducedMotion = value; document.documentElement.dataset.motion=value?'reduced':'normal'; },
       onShadowQuality: (quality) => {
         this.settings.setShadowQuality(quality);
         this.lighting.setQuality(this.renderer, quality);
@@ -496,6 +497,7 @@ export class Game {
       onClearData: () => {
         this.settings.clearAll();
         this.reducedMotion = this.settings.reducedMotion();
+        document.documentElement.dataset.motion = this.reducedMotion?'reduced':'normal';
         this.lighting.setQuality(this.renderer, this.settings.shadowQuality());
         this.environment?.setQuality(this.settings.shadowQuality());
         this.settingsOpen = false;
@@ -1302,20 +1304,21 @@ export class Game {
     this.lightsButton.textContent = `车灯 ${headlights ? '开' : '关'}`;
     this.lightsButton.setAttribute('aria-pressed', String(headlights));
     this.gearControls.hidden = false;
-    const manual = this.state !== 'tutorial' && Boolean(this.account?.manualTransmission);
+    const manual = Boolean(this.race && this.account?.manualTransmission);
     const reverse = this.gear === REVERSE_GEAR;
     this.gearDisplay.textContent = reverse ? 'R' : String(this.gear);
     this.gearControls.dataset.gear = reverse ? 'reverse' : 'forward';
     this.gearControls.dataset.mode = manual ? 'manual' : 'auto';
     requiredElement('#gear-mode').textContent = reverse ? '倒车挡' : manual ? '手动挡 MT' : '自动挡 AT';
-    requiredElement<HTMLButtonElement>('#gear-down').disabled = !manual || reverse || this.gear <= 1;
-    requiredElement<HTMLButtonElement>('#gear-up').disabled = !manual || reverse || this.gear >= MAX_GEAR;
+    requiredElement<HTMLButtonElement>('#gear-down').disabled = this.state !== 'racing' || !manual || reverse || this.gear <= 1;
+    requiredElement<HTMLButtonElement>('#gear-up').disabled = this.state !== 'racing' || !manual || reverse || this.gear >= MAX_GEAR;
     this.directionButton.textContent = performance.now() < this.directionMessageUntil ? '请先停稳' : reverse ? 'D 前进 · V' : 'R 倒车 · V';
     this.directionButton.setAttribute('aria-pressed',String(reverse));
     this.directionButton.title = Math.abs(this.vehicle.speed)>DIRECTION_SHIFT_SPEED ? '停稳后切换方向' : '切换前进与倒车挡';
+    this.directionButton.disabled = this.state !== 'racing' && this.state !== 'tutorial';
     const angle = driftAngle(this.vehicle);
     const drifting = this.vertical.grounded && this.vehicle.speed > 4 && angle >= 7;
-    this.driftIndicator.hidden = !drifting;
+    this.driftIndicator.hidden = !drifting || (this.state !== 'racing' && this.state !== 'tutorial');
     this.driftAngleElement.textContent = `${Math.round(angle)}°`;
     this.driftMeter.style.width = `${Math.min(100,angle/30*100)}%`;
     const progress = this.track && this.race ? THREE.MathUtils.clamp(this.raceDistance/(this.track.length*this.track.def.laps),0,1) : 0;
@@ -1325,6 +1328,7 @@ export class Game {
     this.minimap.draw(this.vehicle, this.rivals
       .filter((rival) => !rival.finished)
       .map((rival) => ({ x: rival.model.root.position.x, z: rival.model.root.position.z })));
+    requiredElement('#drift-pedal').classList.toggle('active',this.lastInput.handbrake);
     this.throttleBar.style.height = `${Math.round(this.lastInput.throttle * 100)}%`;
     this.brakeBar.style.height = `${Math.round(this.lastInput.brake * 100)}%`;
     const gestureMode = this.effectiveInputMode() === 'hand';

@@ -399,3 +399,6 @@ html[data-motion="reduced"] .screen {animation:none!important;}
   #help{display:none;} #wheel-widget{width:100px;}
   #tutorial-hud{top:120px;} #drift-indicator{bottom:50px;}
 }
+
+#drift-pedal.active {background:var(--clay);color:#fffaf0;}
+#gear-controls[data-mode=auto] .gear-readout,#gear-controls[data-gear=reverse] .gear-readout {grid-column:1/-1;grid-row:auto;}

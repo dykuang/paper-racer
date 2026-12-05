@@ -98,11 +98,52 @@ async function run(url, version, scenario, quality) {
   } catch(e) { errors.push(id+': '+String(e)); console.error(id,e); }
   finally { await context.close(); }
 }
+async function checkInterface(url) {
+  // UI checks are independent of the performance samples and use actual DOM controls.
+  const context=await browser.newContext({viewport,deviceScaleFactor:1});
+  const page=await context.newPage(), failures=[];
+  page.on('pageerror',e=>failures.push(e.message));
+  try {
+    await page.goto(url+'/',{waitUntil:'load'});
+    await page.locator('.model-box-cover').waitFor({state:'visible'});
+    await page.screenshot({path:resolve(out,'ui-login-desktop.png')});
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({path:resolve(out,'ui-login-mobile.png')});
+    await page.setViewportSize(viewport);
+    await page.goto(url+'/benchmark-temp.html?scene=race&track=sysu-zhuhai&seed=42&weather=clear&time=day&car=paper-dart',{waitUntil:'load'});
+    await page.waitForFunction(()=>Boolean(window.paperBenchmark),undefined,{timeout:60000});
+    await page.evaluate(()=>window.paperBenchmark.uiPose(0,0));
+    assert.equal(await page.locator('#gear-display').textContent(),'1');
+    await page.locator('#direction-button').click();
+    assert.equal((await page.evaluate(()=>window.paperBenchmark.uiPose(0,0))).gear,-1);
+    assert.equal(await page.locator('#gear-display').textContent(),'R');
+    await page.evaluate(()=>window.paperBenchmark.uiPose(-5,0));
+    await page.locator('#direction-button').click();
+    assert.equal((await page.evaluate(()=>window.paperBenchmark.uiPose(-5,0))).gear,-1);
+    await page.evaluate(()=>window.paperBenchmark.uiPose(0,0));
+    await page.locator('#direction-button').click();
+    assert.equal((await page.evaluate(()=>window.paperBenchmark.uiPose(0,0))).gear,1);
+    assert(await page.locator('#map-legend').isVisible());
+    assert((await page.evaluate(()=>window.paperBenchmark.uiPose(20,6))).drift);
+    assert(await page.locator('#drift-indicator').isVisible());
+    await page.screenshot({path:resolve(out,'ui-drift-desktop.png')});
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({path:resolve(out,'ui-drift-mobile.png')});
+    for(const selector of ['#gear-controls','#minimap','#pedals','.stats','#race-progress']){
+      const box=await page.locator(selector).boundingBox();
+      assert(box && box.x>=-1 && box.y>=-1 && box.x+box.width<=391 && box.y+box.height<=845,selector+' outside mobile viewport');
+    }
+    assert(!failures.length,failures.join('; '));
+    report.ui={status:'passed',screenshots:['ui-login-desktop.png','ui-login-mobile.png','ui-drift-desktop.png','ui-drift-mobile.png'],checks:['login cover','R/D stopped and moving interlock','selected gear','campus legend','drift readout','mobile bounds']};
+  } catch(e) { errors.push('UI smoke: '+String(e));report.ui={status:'failed',error:String(e)}; }
+  finally {await context.close();}
+}
 try {
   const oldUrl = await serve(baseline,4174);
   const newUrl = await serve(root,4175);
   browser = await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   report.browserVersion = browser.version();
+  await checkInterface(newUrl);
   for (const scenario of scenarios) {
     await run(oldUrl,'before',scenario,'legacy');
     for (const quality of qualities) await run(newUrl,'after',scenario,quality);
@@ -140,7 +181,7 @@ finally {
     '| Version / scene / quality | CPU median / p95 ms | rAF median / p95 ms | GPU median / p95 ms | CPU p95 delta ms | Geometry / textures | Screenshot |',
     '|---|---:|---:|---:|---:|---:|---|'];
   for(const r of report.runs) lines.push('| '+r.id+' | '+round(r.cpu.median)+' / '+round(r.cpu.p95)+' | '+round(r.cadence.median)+' / '+round(r.cadence.p95)+' | '+round(r.gpu?.median)+' / '+round(r.gpu?.p95)+' | '+round(r.delta?.cpuP95Ms)+' | '+r.resources.geometries+' / '+r.resources.textures+' | ['+r.screenshot+']('+r.screenshot+') |');
-  lines.push('','## Regression warnings',...(warnings.length?warnings.map(x=>'- '+x):['None']),'','## Errors',...(errors.length?errors.map(x=>'- '+x):['None']),'','Raw per-frame samples, GPU availability, environment and restart counts are in report.json.');
+  lines.push('','## Interface smoke check',report.ui?.status??'not run',...(report.ui?.screenshots??[]).map(p=>'- ['+p+']('+p+')'),'','## Regression warnings',...(warnings.length?warnings.map(x=>'- '+x):['None']),'','## Errors',...(errors.length?errors.map(x=>'- '+x):['None']),'','Raw per-frame samples, GPU availability, environment and restart counts are in report.json.');
   await writeFile(resolve(out,'report.json'),JSON.stringify(report,null,2));
   await writeFile(resolve(out,'report.md'),lines.join('\n')+'\n');
   console.log(lines.join('\n'));

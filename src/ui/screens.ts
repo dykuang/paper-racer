@@ -636,7 +636,6 @@ export class Screens {
 
   private mount(node: HTMLElement): void {
     this.teardown();
-    node.dataset.motion = document.documentElement.dataset.motion ?? 'normal';
     this.root.replaceChildren(node);
     this.root.hidden = false;
     node.focus();
