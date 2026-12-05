@@ -412,3 +412,25 @@ html[data-motion="reduced"] .screen {animation:none!important;}
 #gear-controls{gap:4px;}
 #gear-controls .gear-caption{font-size:9px;}
 @media(max-height:420px) and (orientation:landscape){#gear-controls{grid-template-columns:auto auto;min-width:0;}#gear-controls .gear-readout{grid-column:1;grid-row:span 2;}#direction-button,#transmission-button{grid-column:2;}#gear-controls .gear-buttons{grid-column:1/-1;}}
+
+/* Independent campus-tour interface: no racing HUD or touch overlay. */
+.campus-tour-ui { position:absolute; inset:0; z-index:12; pointer-events:none; font-family:inherit; color:#343735; }
+.campus-tour-card { pointer-events:auto; background:#f8f2e5ed; border:1px solid #bcb39f; border-radius:8px; box-shadow:0 3px 0 #685a4220; padding:10px 14px; }
+.campus-tour-heading { position:absolute; top:12px; left:12px; display:grid; gap:3px; }
+.campus-tour-heading small,.campus-tour-heading span { font-size:12px; }
+.campus-tour-actions { position:absolute; top:12px; right:12px; display:flex; gap:6px; flex-wrap:wrap; max-width:55%; }
+.campus-tour-ui button { border:1px solid #a89d87; background:#fcf8ee; color:#343735; border-radius:5px; padding:8px 10px; cursor:pointer; font:inherit; touch-action:none; }
+.campus-tour-ui button:active { background:#d7cbb4; }
+.campus-tour-map { position:absolute; right:12px; top:82px; width:min(25vw,240px); }
+.campus-tour-map canvas { display:block; width:100%; height:auto; }
+.campus-tour-drive { position:absolute; left:50%; bottom:70px; transform:translateX(-50%); display:flex; gap:6px; white-space:nowrap; }
+.campus-tour-drive[hidden] { display:none; }
+.campus-tour-help { position:absolute; bottom:12px; left:12px; margin:0; max-width:calc(100% - 24px); font-size:12px; }
+@media(max-width:640px) {
+  .campus-tour-heading { top:8px; left:8px; padding:7px; }
+  .campus-tour-actions { top:78px; left:8px; right:8px; max-width:none; width:fit-content; padding:5px; }
+  .campus-tour-actions button { padding:5px 7px; font-size:12px; }
+  .campus-tour-map { top:135px; right:8px; width:30vw; padding:5px; }
+  .campus-tour-drive { bottom:85px; padding:5px; }
+  .campus-tour-help { bottom:8px; left:8px; font-size:11px; padding:6px; }
+}

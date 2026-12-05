@@ -36,6 +36,7 @@ import { GUEST_NAME, SettingsStore, TIMES_OF_DAY, WEATHER_TYPES, type Account, t
 import { parseSeed } from './seed';
 import { Screens } from '../ui/screens';
 import { MiniMap } from '../ui/MiniMap';
+import { CampusTour } from './CampusTour';
 
 const FIXED_DT = 1 / 120;
 const MAX_FRAME_DT = 0.1;
@@ -53,7 +54,8 @@ type GameState =
   | 'paused'
   | 'results'
   | 'tutorial'
-  | 'tutorial-done';
+  | 'tutorial-done'
+  | 'campus-tour';
 
 type CameraMode = 'third' | 'first';
 
@@ -69,6 +71,7 @@ export class Game {
   private readonly hand: HandSource;
   private readonly settings = new SettingsStore();
   private readonly screens: Screens;
+  private campusTour?: CampusTour;
   private readonly minimap: MiniMap;
   private readonly minimapRivals: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
@@ -322,6 +325,8 @@ export class Game {
   }
 
   dispose(): void {
+    this.campusTour?.dispose();
+    this.campusTour = undefined;
     this.keyboard.dispose();
     this.touch.dispose();
     this.hand.dispose();
@@ -344,6 +349,10 @@ export class Game {
     let account = this.settings.currentAccount() ?? this.settings.createGuest();
     this.account = account;
 
+    if (scene === 'campus-tour') {
+      this.startCampusTour(account, getCar(params.get('car') ?? account.carId));
+      return;
+    }
     if (scene === 'tutorial') {
       const step = clampNumber(Number(params.get('step') ?? '1'), 1, TUTORIAL_STATIONS.length);
       this.beginTutorial(account, getCar(params.get('car') ?? 'paper-dart'), step);
@@ -457,6 +466,7 @@ export class Game {
     this.screens.showTrackSelect({
       account,
       bestLaps,
+      onTour: () => { const current = this.account ?? account; this.startCampusTour(current, getCar(current.carId)); },
       onConditions: (weather, timeOfDay) => this.mutateAccount({ weather, timeOfDay }),
       onStart: (trackId, seedText) => {
         const current = this.account ?? account;
@@ -542,6 +552,37 @@ export class Game {
     if (this.account.name !== GUEST_NAME) {
       this.account = this.settings.update(this.account.name, patch) ?? this.account;
     }
+  }
+
+  private startCampusTour(account: Account, spec: CarSpec): void {
+    this.campusTour?.dispose();
+    this.account = account;
+    this.hand.disable();
+    this.touch.reset();
+    this.clearWorld();
+    this.trackDef = undefined;
+    this.state = 'campus-tour';
+    this.settingsOpen = false;
+    this.pausedFrom = null;
+    this.screens.hide();
+    this.setHudVisible(false);
+    this.overlay.hidden = true;
+    this.keyboard.clearAll();
+    const url = new URL(location.href);
+    for (const key of ['track', 'seed', 'step', 'weather', 'time']) url.searchParams.delete(key);
+    url.searchParams.set('scene', 'campus-tour');
+    url.searchParams.set('car', spec.id);
+    history.replaceState(history.state, '', url);
+    this.campusTour = new CampusTour(this.canvas, spec, this.keyboard, () => {
+      this.campusTour?.dispose();
+      this.campusTour = undefined;
+      this.keyboard.clearAll();
+      url.searchParams.delete('scene');
+      url.searchParams.delete('car');
+      history.replaceState(history.state, '', url);
+      this.showTrackSelect();
+    });
+    this.keysClearAndResetClock();
   }
 
   // ---------- starting a run ----------
@@ -780,6 +821,13 @@ export class Game {
     this.lastFrame = now;
     if (frameDt > 0) this.fps += (1 / frameDt - this.fps) * Math.min(1, frameDt * 6);
 
+    if (this.campusTour) {
+      const tour = this.campusTour;
+      tour.update(Math.max(0, frameDt));
+      if (this.campusTour === tour) tour.render(this.renderer);
+      requestAnimationFrame(this.frame);
+      return;
+    }
     this.handleKeys();
 
     if (this.effectiveInputMode() === 'hand') {
