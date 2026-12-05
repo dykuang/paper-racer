@@ -19,6 +19,14 @@ export const CAMPUS_EDGES: [number, number][] = [
 ];
 export const CAMPUS_ROADS: Point[][] = CAMPUS_EDGES.map(([a, b]) => [CAMPUS_JUNCTIONS[a]!, CAMPUS_JUNCTIONS[b]!]);
 
+export function campusRoadDistance(x: number, z: number, road: readonly Point[]): number {
+  const [a,b] = road;
+  if (!a || !b) return Infinity;
+  const dx=b[0]-a[0], dz=b[1]-a[1];
+  const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/Math.max(dx*dx+dz*dz,1e-9)));
+  return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);
+}
+
 function edgeLength(a: number, b: number): number {
   const p = CAMPUS_JUNCTIONS[a]!;
   const q = CAMPUS_JUNCTIONS[b]!;
@@ -102,7 +110,7 @@ export const CAMPUS_ROUTES: CampusRoute[] = candidates.flatMap((route, index) =>
     const nodes = reverse ? [...route.nodes].reverse() : [...route.nodes];
     const crossing = new Set(nodes).size < nodes.length;
     return { id: `${CAMPUS_TRACK_ID}:campus-v2:${index + 1}:${reverse ? 'reverse' : 'forward'}`,
-      name: `路线 ${index + 1} · ${crossing ? '交叉' : route.closed ? '环线' : '单程'} · ${reverse ? '反向' : '正向'}`,
+      name: `路线 ${index + 1} · ${route.closed ? '环线' : '单程'}${crossing ? '·交叉' : ''} · ${reverse ? '反向' : '正向'}`,
       nodes, closed: route.closed, points: racePoints(nodes, route.closed) };
   }),
 );

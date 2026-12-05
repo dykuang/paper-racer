@@ -10,7 +10,8 @@ export const MARK_LIFE = 12;
 export function speedFeedback(speed: number, topSpeed: number, acceleration: number, reduced: boolean): number {
   if (reduced || speed <= 0) return 0;
   const ratio = THREE.MathUtils.clamp(speed / Math.max(topSpeed,1),0,1);
-  return THREE.MathUtils.clamp((ratio - 0.18) / 0.82 * 0.85 + Math.max(0,acceleration) * 0.018,0,1);
+  if (ratio <= 0.18) return 0;
+  return THREE.MathUtils.clamp((ratio - 0.18) / 0.82 * (0.85 + Math.max(0,acceleration) * 0.018),0,1);
 }
 export function slipStrength(vehicle: VehicleState, input: ControlState, grounded: boolean): number {
   if (!grounded || Math.abs(vehicle.speed) < 4) return 0;
@@ -29,7 +30,7 @@ export class PaperMotion {
   private readonly marks: THREE.Mesh;
   private readonly transform = new THREE.Object3D();
   private readonly point = new THREE.Vector3();
-  private readonly puffs = Array.from({length:SMOKE_LIMIT},()=>({x:0,y:0,z:0,age:2,vx:0,vz:0,phase:0}));
+  private readonly puffs = Array.from({length:SMOKE_LIMIT},()=>({x:0,y:0,z:0,age:2,vx:0,vz:0,phase:0,strength:0}));
   private readonly ages = new Float32Array(MARK_LIMIT).fill(MARK_LIFE);
   private readonly vertices = new Float32Array(MARK_LIMIT*18);
   private readonly colors = new Float32Array(MARK_LIMIT*24);
@@ -69,6 +70,7 @@ export class PaperMotion {
     for(let i=this.smokeCap;i<SMOKE_LIMIT;i++) this.puffs[i]!.age=2;
     for(let i=this.markCap;i<MARK_LIMIT;i++) this.ages[i]=MARK_LIFE;
     this.cursor%=this.smokeCap; this.markCursor%=this.markCap;
+    this.marks.geometry.setDrawRange(0,this.markCap*6);
   }
   breakTrail():void { this.connected=false; this.emission=0; }
   private height(track:BuiltTrack,x:number,z:number,hint:number):number {
@@ -90,7 +92,7 @@ export class PaperMotion {
     if(dt<=0)return;
     const slip=active?slipStrength(vehicle,input,grounded):0;
     this.emission+=dt;
-    if(slip>0.06 && this.emission>=0.045) {
+    if(slip>0.06 && this.emission>=0.045+(1-slip)*0.045) {
       this.emission=0;
       for(let k=0;k<2;k++) {
         const side=k?1:-1;
@@ -101,7 +103,7 @@ export class PaperMotion {
         if(this.connected)this.mark(track,this.previous[k]!,next,hint);
         this.previous[k]!.copy(next);
         const puff=this.puffs[this.cursor]!;
-        Object.assign(puff,{x,y:y+0.12,z,age:0,vx:Math.sin(vehicle.yaw)*2+side*0.3,vz:Math.cos(vehicle.yaw)*2,phase:this.cursor*2.39});
+        Object.assign(puff,{x,y:y+0.12,z,age:0,vx:Math.sin(vehicle.yaw)*2+side*0.3,vz:Math.cos(vehicle.yaw)*2,phase:this.cursor*2.39,strength:slip});
         this.cursor=(this.cursor+1)%this.smokeCap;
       }
       this.connected=true;
@@ -112,7 +114,7 @@ export class PaperMotion {
       p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=dt*0.8;
       this.transform.position.set(p.x,p.y,p.z);
       this.transform.rotation.set(0,p.phase,p.age*0.5);
-      this.transform.scale.setScalar((0.3+p.age*1.8)*(1-p.age/0.75));
+      this.transform.scale.setScalar((0.3+p.age*1.8)*(1-p.age/0.75)*(0.5+p.strength*0.5));
       this.transform.updateMatrix();this.smoke.setMatrixAt(alive++,this.transform.matrix);
     }
     this.smoke.count=alive;this.smoke.instanceMatrix.needsUpdate=true;

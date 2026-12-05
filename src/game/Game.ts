@@ -15,6 +15,7 @@ import { generateObstacles, OBSTACLE_COLORS, ObstacleField, type ObstacleImpact 
 import { Confetti } from '../world/Confetti';
 import { PaperMotion, speedFeedback, shakeStrength } from '../world/PaperMotion';
 import { SpeedLines } from '../ui/SpeedLines';
+import { CAMPUS_TRACK_ID } from '../world/CampusRoutes';
 import { TUTORIAL_STATIONS } from '../world/TutorialData';
 import { getCar, type CarSpec } from '../vehicle/carData';
 import {
@@ -133,6 +134,7 @@ export class Game {
   private contactShadows: { car: CarModel; shadow: ContactShadow }[] = [];
   private confetti?: Confetti;
   private motion?: PaperMotion;
+  private campusGuide?: THREE.Mesh;
   private readonly speedLines = new SpeedLines();
   private reducedMotion = this.settings.reducedMotion();
   private speedEffect = 0;
@@ -633,6 +635,12 @@ export class Game {
     this.motion = new PaperMotion(weather === 'rain');
     this.motion.setQuality(this.settings.shadowQuality());
     group.add(this.motion.root);
+    if (def.id === CAMPUS_TRACK_ID) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1.6,0,1.1,0,0,-2.2,1.6,0,1.1],3));
+      this.campusGuide = new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:0xa43b48,side:THREE.DoubleSide,transparent:true,opacity:0.85,depthWrite:false}));
+      this.campusGuide.name = 'campus-route-guide'; group.add(this.campusGuide);
+    }
     this.speedEffect = this.previousSpeed = this.shakeAmount = this.shakePhase = 0;
     this.collisionCooldown = 0;
     this.handlingPenalty = 0;
@@ -696,6 +704,7 @@ export class Game {
     this.contactShadows = [];
     this.confetti = undefined;
     this.motion = undefined;
+    this.campusGuide = undefined;
     this.speedLines.update(0,0);
     this.environment = undefined;
     this.cockpit.root.visible = false;
@@ -765,6 +774,12 @@ export class Game {
         grounded: this.vertical.grounded,
       });
     if (this.track && this.car) {
+      if (this.campusGuide) {
+        const n=this.track.samples.length-1, ahead=this.lastTrackIndex+Math.max(4,Math.round(23/this.track.length*n));
+        const sample=this.track.samples[this.track.def.closed?ahead%n:Math.min(ahead,n)]!;
+        this.campusGuide.position.copy(sample.position); this.campusGuide.position.y+=0.11;
+        this.campusGuide.rotation.y=Math.atan2(-sample.tangent.x,-sample.tangent.z);
+      }
       this.lighting.follow(this.car.root.position);
       for (const entry of this.contactShadows) {
         const isPlayer = entry.car === this.car;

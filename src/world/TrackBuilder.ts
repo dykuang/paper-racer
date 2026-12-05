@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { TrackDef } from './TrackData';
-import { CAMPUS_TRACK_ID } from './CampusRoutes';
+import { CAMPUS_TRACK_ID, CAMPUS_ROADS, CAMPUS_JUNCTIONS } from './CampusRoutes';
 import { createPaperMaterial, paperGroundUV, PAPER_PRESETS } from './PaperMaterial';
 
 export type TrackSample = {
@@ -144,6 +144,7 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
   const bankPositions: number[] = [];
   const bankIndices: number[] = [];
   const halfWidth = def.width / 2;
+  if (def.id === CAMPUS_TRACK_ID) group.add(createCampusRoadNetwork(def.width));
 
   for (let i = 0; i < samples.length; i += 1) {
     const sample = samples[i]!;
@@ -280,4 +281,27 @@ export function createGround(color = 0xcdd8bd): THREE.Mesh {
   ground.position.y = -0.035;
   ground.receiveShadow = true;
   return ground;
+}
+
+/** The full campus network is visual context, not an alternate scoring route. */
+export function createCampusRoadNetwork(width: number): THREE.Group {
+  const group = new THREE.Group(); group.name='campus-road-network';
+  const positions: number[] = [];
+  const y = 0.012, r = width * 0.44;
+  const triangle=(a:number[],b:number[],c:number[])=>positions.push(...a,...b,...c);
+  for(const road of CAMPUS_ROADS){
+    const a=road[0]!,b=road[1]!,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+    const ox=-dz/len*r,oz=dx/len*r;
+    const p=[a[0]+ox,y,a[1]+oz],q=[a[0]-ox,y,a[1]-oz],s=[b[0]+ox,y,b[1]+oz],t=[b[0]-ox,y,b[1]-oz];
+    triangle(p,q,s); triangle(q,t,s);
+  }
+  for(const [x,z] of CAMPUS_JUNCTIONS) for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
+    triangle([x,y,z],[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r]);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.computeVertexNormals();paperGroundUV(geometry,'road');
+  const mesh=new THREE.Mesh(geometry,createPaperMaterial('road',0xb4b4a9,{side:THREE.DoubleSide}));
+  mesh.receiveShadow=true;group.add(mesh);return group;
 }

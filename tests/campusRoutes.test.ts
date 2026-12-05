@@ -52,6 +52,7 @@ describe('SYSU Zhuhai network routes', () => {
         const group=createTrackMeshes(track);
         expect(group.getObjectByName('start')).toBeTruthy();
         expect(group.getObjectByName('finish')).toBeTruthy();
+        expect(group.getObjectByName('campus-road-network')).toBeTruthy();
         disposeScene(group);
       }
     }
