@@ -134,7 +134,7 @@ export function trackSurface(projection: TrackProjection, halfWidth: number, vx:
   };
 }
 
-export function createTrackMeshes(track: BuiltTrack): THREE.Group {
+export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
   const group = new THREE.Group();
   const { samples, def } = track;
   const positions: number[] = [];
@@ -182,7 +182,7 @@ export function createTrackMeshes(track: BuiltTrack): THREE.Group {
   roadGeometry.computeVertexNormals();
   const road = new THREE.Mesh(
     roadGeometry,
-    createPaperMaterial('road', def.theme.road),
+    createPaperMaterial('road', new THREE.Color(def.theme.road).multiplyScalar(wet ? 0.78 : 1), { roughness: wet ? 0.68 : 0.96 }),
   );
   road.name = 'paper-road';
   road.receiveShadow = true;

@@ -6,6 +6,7 @@ import { getTrackDef, resolveRaceTrack, RACE_TRACKS, TUTORIAL_TRACK, type TrackD
 import { buildTrack, createGround, createTrackMeshes, trackSurface, type BuiltTrack } from '../world/TrackBuilder';
 import { createScenery } from '../world/Scenery';
 import { PaperLighting } from '../world/PaperLighting';
+import { PaperSky, skyPreset } from '../world/Sky';
 import { ContactShadow } from '../world/ContactShadow';
 import { disposeScene } from '../world/disposeScene';
 import { createRaceEnvironment, type RaceEnvironment } from '../world/RaceEnvironment';
@@ -59,6 +60,7 @@ export class Game {
   private readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1200);
   private readonly cockpit = createCockpit();
   private readonly lighting = new PaperLighting(this.scene);
+  private readonly sky = new PaperSky(this.scene);
   private readonly keyboard = new KeyboardSource();
   private readonly touch: TouchSource;
   private readonly hand: HandSource;
@@ -289,6 +291,7 @@ export class Game {
     this.clearWorld();
     disposeScene(this.cockpit.root);
     this.lighting.dispose();
+    this.sky.dispose();
     this.renderer.dispose();
   }
 
@@ -438,6 +441,7 @@ export class Game {
       onShadowQuality: (quality) => {
         this.settings.setShadowQuality(quality);
         this.lighting.setQuality(this.renderer, quality);
+        this.environment?.setQuality(quality);
       },
       onInputMode: (mode) => {
         this.settings.setDraftInputMode(mode);
@@ -453,6 +457,7 @@ export class Game {
       onClearData: () => {
         this.settings.clearAll();
         this.lighting.setQuality(this.renderer, this.settings.shadowQuality());
+        this.environment?.setQuality(this.settings.shadowQuality());
         this.settingsOpen = false;
         this.settingsReturn = null;
         this.account = null;
@@ -599,9 +604,11 @@ export class Game {
     this.minimap.setTrack(track);
     this.minimapRivals.hidden = def.kind !== 'race';
 
+    const weather = def.kind === 'race' ? this.account?.weather ?? 'clear' : 'clear';
+    const timeOfDay = def.kind === 'race' ? this.account?.timeOfDay ?? 'day' : 'day';
     const group = new THREE.Group();
     group.add(createGround(def.theme.grass));
-    group.add(createTrackMeshes(track));
+    group.add(createTrackMeshes(track, weather === 'rain'));
     group.add(createScenery(track));
     if (def.kind === 'tutorial') group.add(createTutorialProps(track, TUTORIAL_STATIONS));
     this.obstacleField = new ObstacleField(generateObstacles(track, this.seed));
@@ -621,20 +628,14 @@ export class Game {
       group.add(shadow.mesh);
       return { car: model, shadow };
     });
-    const weather = def.kind === 'race' ? this.account?.weather ?? 'clear' : 'clear';
-    const timeOfDay = def.kind === 'race' ? this.account?.timeOfDay ?? 'day' : 'day';
     this.environment = createRaceEnvironment(track, weather, timeOfDay);
+    this.environment.setQuality(this.settings.shadowQuality());
     group.add(this.environment.root);
     this.world = group;
     this.scene.add(group);
 
-    const night = timeOfDay === 'night';
-    const sky = night ? 0x283b53 : weather === 'clear' ? def.theme.sky[0] : 0x9caeb2;
-    this.scene.background = new THREE.Color(sky);
-    this.scene.fog = new THREE.Fog(night ? sky : weather === 'clear' ? def.theme.sky[1] : sky,
-      weather === 'fog' ? 18 : night ? 65 : weather === 'rain' ? 80 : 150,
-      weather === 'fog' ? 125 : night ? 240 : weather === 'rain' ? 300 : 560);
-    this.lighting.setEnvironment(weather, timeOfDay);
+    this.sky.setPreset(skyPreset(def.theme, weather, timeOfDay));
+    this.lighting.setEnvironment(weather, timeOfDay, false);
 
     let index = track.samples.findIndex((sample) => sample.distance >= startS);
     if (index < 0) index = 0;
@@ -650,8 +651,9 @@ export class Game {
     this.environment.update(car, 0, this.account?.headlights ?? false);
 
     const weatherLabel = { clear: '晴', rain: '雨', fog: '雾' }[weather];
+    const timeLabel = { dawn: '晨', day: '昼', dusk: '昏', night: '夜' }[timeOfDay];
     this.sceneLabel.textContent = def.kind === 'race'
-      ? `${def.name.toUpperCase()}${def.layoutName ? ` · ${def.layoutName}` : ''} · ${weatherLabel} · ${night ? '夜' : '昼'} · SEED ${this.seed}`
+      ? `${def.name.toUpperCase()}${def.layoutName ? ` · ${def.layoutName}` : ''} · ${weatherLabel} · ${timeLabel} · SEED ${this.seed}`
       : def.name.toUpperCase();
     this.cameraMode = 'third';
     this.cameraTarget = 'third';
@@ -665,6 +667,7 @@ export class Game {
       this.scene.remove(this.world);
       disposeScene(this.world);
     }
+    this.sky.hide();
     this.world = undefined;
     this.track = undefined;
     this.car = undefined;
@@ -723,7 +726,12 @@ export class Game {
     if (this.state === 'racing' || this.state === 'tutorial') this.tickDrive(frameDt);
     if (this.state === 'racing' || this.state === 'tutorial') this.confetti?.update(frameDt);
 
-    if (this.world) this.updateCamera(frameDt);
+    if (this.world) {
+      this.updateCamera(frameDt);
+      const visualDt = this.state === 'paused' ? 0 : frameDt;
+      this.sky.update(visualDt, this.camera, this.renderer);
+      this.lighting.updateEnvironment(visualDt);
+    }
     if (this.car) this.environment?.update(this.car, this.state === 'paused' ? 0 : frameDt,
       this.account?.headlights ?? false, {
         speed: this.state === 'racing' || this.state === 'tutorial' ? this.vehicle.speed : 0,

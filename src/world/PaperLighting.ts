@@ -33,6 +33,12 @@ export function snappedShadowTarget(position: THREE.Vector3, texelSize: number, 
 }
 
 export function paperLightPreset(weather: Weather, time: TimeOfDay) {
+  if (time === 'dawn' || time === 'dusk') {
+    const dawn = time === 'dawn';
+    const cloud = weather !== 'clear';
+    return { sky: dawn ? 0xcbdced : 0xa9b5d2, ground: dawn ? 0xd6c8b0 : 0xb5a8a2,
+      fill: cloud ? 1.05 : 1.0, sun: dawn ? 0xffd8a5 : 0xffb381, key: cloud ? 0.75 : 1.5, contact: 0.37 };
+  }
   if (time === 'night') return {
     sky: 0xc5d8f1, ground: 0x78879b, fill: 0.82, sun: 0xb7d0f3, key: 0.55, contact: 0.31,
   };
@@ -48,6 +54,10 @@ export class PaperLighting {
   contactOpacity = 0.42;
   private texelSize = 1;
   private readonly anchor = new THREE.Vector3();
+  private target?: ReturnType<typeof paperLightPreset>;
+  private readonly skyColor = new THREE.Color();
+  private readonly groundColor = new THREE.Color();
+  private readonly sunColor = new THREE.Color();
 
   constructor(scene: THREE.Scene) {
     this.sun.position.copy(SUN_OFFSET);
@@ -60,14 +70,20 @@ export class PaperLighting {
     this.setEnvironment('clear', 'day');
   }
 
-  setEnvironment(weather: Weather, time: TimeOfDay): void {
-    const p = paperLightPreset(weather, time);
-    this.hemisphere.color.setHex(p.sky);
-    this.hemisphere.groundColor.setHex(p.ground);
-    this.hemisphere.intensity = p.fill;
-    this.sun.color.setHex(p.sun);
-    this.sun.intensity = p.key;
-    this.contactOpacity = p.contact;
+  setEnvironment(weather: Weather, time: TimeOfDay, immediate = true): void {
+    this.target = paperLightPreset(weather, time);
+    if (immediate) this.updateEnvironment(0, true);
+  }
+  updateEnvironment(dt: number, immediate = false): void {
+    const p = this.target;
+    if (!p) return;
+    const t = immediate ? 1 : 1 - Math.exp(-5 * Math.max(0, dt));
+    this.hemisphere.color.lerp(this.skyColor.setHex(p.sky), t);
+    this.hemisphere.groundColor.lerp(this.groundColor.setHex(p.ground), t);
+    this.hemisphere.intensity = THREE.MathUtils.lerp(this.hemisphere.intensity,p.fill,t);
+    this.sun.color.lerp(this.sunColor.setHex(p.sun),t);
+    this.sun.intensity = THREE.MathUtils.lerp(this.sun.intensity,p.key,t);
+    this.contactOpacity = THREE.MathUtils.lerp(this.contactOpacity,p.contact,t);
   }
 
   setQuality(renderer: THREE.WebGLRenderer, quality: ShadowQuality): void {

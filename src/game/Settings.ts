@@ -8,7 +8,7 @@ export const INPUT_MODES = ['keyboard', 'hand', 'touch'] as const;
 export type InputMode = (typeof INPUT_MODES)[number];
 export const WEATHER_TYPES = ['clear', 'rain', 'fog'] as const;
 export type Weather = (typeof WEATHER_TYPES)[number];
-export const TIMES_OF_DAY = ['day', 'night'] as const;
+export const TIMES_OF_DAY = ['dawn', 'day', 'dusk', 'night'] as const;
 export type TimeOfDay = (typeof TIMES_OF_DAY)[number];
 
 export type Account = {

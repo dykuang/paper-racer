@@ -3,9 +3,11 @@ import type { TimeOfDay, Weather } from '../game/Settings';
 import type { BuiltTrack } from './TrackBuilder';
 import type { CarModel } from '../vehicle/CarModel';
 import { createAtmosphere, type DrivingEffects } from './Atmosphere';
+import type { ShadowQuality } from './PaperLighting';
 
 export type RaceEnvironment = {
   root: THREE.Group;
+  setQuality: (quality: ShadowQuality) => void;
   update: (car: CarModel, dt: number, headlights: boolean, driving?: DrivingEffects) => void;
 };
 
@@ -52,7 +54,8 @@ export function createRaceEnvironment(
     }
   }
 
-  let rain: THREE.LineSegments | undefined;
+  let rain: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
+  let rainCount = 350;
   let rainTime = 0;
   let rainWind = 0;
   const baseRain: number[] = [];
@@ -66,16 +69,22 @@ export function createRaceEnvironment(
       baseRain.push((random() - 0.5) * 55, random() * 22, (random() - 0.5) * 65);
     }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(baseRain.length * 2), 3));
-    rain = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
-      color: 0xc5dbe3, transparent: true, opacity: 0.55, depthWrite: false,
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(350 * 6 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    rain = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+      color: 0xd3e6ed, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
     }));
+    rain.name = 'paper-rain';
     rain.frustumCulled = false;
     root.add(rain);
   }
 
   return {
     root,
+    setQuality: (quality) => {
+      rainCount = { low: 100, medium: 220, high: 350 }[quality];
+      rain?.geometry.setDrawRange(0, rainCount * 6);
+      atmosphere.setQuality(quality);
+    },
     update: (car, dt, headlights, driving) => {
       atmosphere.update(car, dt, driving);
       headlightRig.position.copy(car.root.position);
@@ -92,12 +101,17 @@ export function createRaceEnvironment(
         rainTime = (rainTime + dt * 18) % 22;
         rainWind = (rainWind + dt * 1.6) % 55;
         const positions = rain.geometry.getAttribute('position') as THREE.BufferAttribute;
-        for (let i = 0; i < baseRain.length / 3; i += 1) {
+        for (let i = 0; i < rainCount; i += 1) {
           const x = ((baseRain[i * 3]! + rainWind + 27.5) % 55) - 27.5;
           const y = (baseRain[i * 3 + 1]! - rainTime + 22) % 22;
           const z = baseRain[i * 3 + 2]!;
-          positions.setXYZ(i * 2, x, y, z);
-          positions.setXYZ(i * 2 + 1, x + 0.18, y + 1.3, z + 0.1);
+          const k = i * 6, w = 0.035 + (i % 3) * 0.012;
+          positions.setXYZ(k, x, y, z);
+          positions.setXYZ(k+1, x+w, y, z+w);
+          positions.setXYZ(k+2, x+0.18+w, y+1.15, z+0.1+w);
+          positions.setXYZ(k+3, x, y, z);
+          positions.setXYZ(k+4, x+0.18+w, y+1.15, z+0.1+w);
+          positions.setXYZ(k+5, x+0.18, y+1.15, z+0.1);
         }
         positions.needsUpdate = true;
       }

@@ -15,7 +15,7 @@ describe('race environment', () => {
     car.root.visible = false;
     environment.update(car, 0.1, true);
     const rig = environment.root.children.find((child) => child.children.some((item) => item instanceof THREE.SpotLight));
-    const rain = environment.root.children.find((child) => child instanceof THREE.LineSegments);
+    const rain = environment.root.getObjectByName('paper-rain');
     expect(rig?.visible).toBe(true);
     expect(rig?.position.toArray()).toEqual([12, 4, -30]);
     expect(car.headlightMaterial.emissiveIntensity).toBeGreaterThan(0);
@@ -98,6 +98,21 @@ describe('race environment', () => {
       leaves.getMatrixAt(0, paused);
       expect(paused.equals(moved)).toBe(true);
     });
+  });
+
+  it('scales paper rain and optional fog particles by quality', () => {
+    const track = buildTrack(PAPER_LOOP);
+    const env = createRaceEnvironment(track, 'rain', 'dawn');
+    const rain = env.root.getObjectByName('paper-rain') as THREE.Mesh;
+    env.setQuality('low');
+    expect(rain.geometry.drawRange.count).toBe(600);
+    env.setQuality('high');
+    expect(rain.geometry.drawRange.count).toBe(2100);
+    const fog = createAtmosphere(track, 'fog', 'dusk');
+    fog.setQuality('low');
+    expect(fog.root.getObjectByName('layered-fog')?.visible).toBe(false);
+    fog.setQuality('high');
+    expect(fog.root.getObjectByName('layered-fog')?.visible).toBe(true);
   });
 
   it('uses a bounded number of nearby lights for canyon lamps at night', () => {
