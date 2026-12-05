@@ -15,6 +15,13 @@ describe('paper motion',()=>{
     expect(speedFeedback(40,50,0,false)).toBeGreaterThan(speedFeedback(10,50,0,false));
     expect(shakeStrength(1)).toBe(0);expect(shakeStrength(50)).toBe(1);
   });
+  it('emits exhaust from a rival independently of grounded wheel slip',()=>{
+    const track=buildTrack(PAPER_LOOP), motion=new PaperMotion();
+    motion.emitExhaust(0,0,0,0,1);
+    motion.update(track,createVehicleState(),input,true,0,0.05,false);
+    expect((motion.root.children[0] as THREE.InstancedMesh).count).toBe(1);
+    disposeScene(motion.root);
+  });
   it('produces real nondegenerate geometry for braking and long frame intervals',()=>{
     const track=buildTrack(PAPER_LOOP),motion=new PaperMotion();
     const s=track.samples[30]!;

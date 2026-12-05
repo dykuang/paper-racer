@@ -94,6 +94,14 @@ describe('arcade vehicle physics', () => {
     expect(selectDirection(3,5,true)).toBe(3);expect(selectDirection(1,0,false)).toBe(1);
     expect(selectDirection(1,0,true)).toBe(REVERSE_GEAR);expect(selectDirection(REVERSE_GEAR,0,true)).toBe(1);
   });
+  it('turns the rear of the car toward the steering input in reverse without swapping pedal roles',()=>{
+    const ctx={lateralOffset:0,halfWidth:8,gear:REVERSE_GEAR};
+    let state={...createVehicleState(),speed:-3};
+    for(let i=0;i<60;i++)state=stepVehicle(state,{...controls,steer:1,throttle:1},PAPER_DART,1/120,ctx);
+    expect(state.yaw).toBeGreaterThan(0);
+    expect(state.z).toBeGreaterThan(0);
+    expect(state.x).toBeGreaterThan(0);
+  });
   it('selects actual automatic forward gears with hysteresis',()=>{
     expect(automaticGear(1,0,50)).toBe(1);
     expect(automaticGear(1,13,50)).toBe(2);

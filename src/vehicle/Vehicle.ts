@@ -119,17 +119,18 @@ export function stepVehicle(
   speed = clamp(speed, -MAX_REVERSE, effectiveTopSpeed);
 
   const speedRatio = clamp(Math.abs(speed) / (spec.topSpeed / 3.6), 0, 1);
-  const steering = state.steering + (input.steer - state.steering) * (1 - Math.exp(-3.5 * dt));
-  const steerAngle = spec.maxSteerDeg * Math.PI / 180 * steering * (1 - 0.75 * speedRatio) * 0.7;
+  const lowSpeed = clamp(1 - Math.abs(speed) / 12, 0, 1);
+  const steering = state.steering + (input.steer - state.steering) * (1 - Math.exp(-(3.5 + 4 * lowSpeed) * dt));
+  const steerAngle = spec.maxSteerDeg * Math.PI / 180 * steering * (1 - 0.75 * speedRatio) * (0.7 + 0.28 * lowSpeed);
   let targetYawRate = speed / spec.wheelbase * Math.tan(steerAngle);
   const maxYawRate = MAX_LATERAL_ACCEL * grip / Math.max(Math.abs(speed), 3);
   targetYawRate = clamp(targetYawRate, -maxYawRate, maxYawRate);
   if (input.handbrake) {
     const braking = input.throttle > 0.01 ? 0.4 : 1;
     speed -= Math.sign(speed) * Math.min(Math.abs(speed), HANDBRAKE_DECEL * braking * grip * dt);
-    targetYawRate *= HANDBRAKE_YAW_GAIN;
+    if (!reverse && speed > 4) targetYawRate *= HANDBRAKE_YAW_GAIN;
   }
-  const yawRate = state.yawRate + (targetYawRate - state.yawRate) * (1 - Math.exp(-4 * dt));
+  const yawRate = state.yawRate + (targetYawRate - state.yawRate) * (1 - Math.exp(-(4 + 3 * lowSpeed) * dt));
 
   const wetSlip = -speed * yawRate * (1 - grip) * 1.6;
   const drifting = input.handbrake && speed > 4 && Math.abs(steering) > 0.12 && !context.airborne;

@@ -48,6 +48,7 @@ export class PaperMotion {
   private activeMarks=0;
   get visibleMarkCount():number { return this.activeMarks; }
   private smokeCap=SMOKE_LIMIT;
+  private exhaustEmission=0;
   private markCap=MARK_LIMIT;
 
   constructor(private readonly wet=false) {
@@ -125,10 +126,23 @@ export class PaperMotion {
     }
     this.trailConnected=true;
   }
+  /** Shared bounded puff pool: exhaust is driven by throttle, not wheel slip. */
+  emitExhaust(x:number,y:number,z:number,yaw:number,throttle:number):void {
+    if(throttle<0.12)return;
+    const puff=this.puffs[this.cursor]!;
+    Object.assign(puff,{x:x+Math.sin(yaw)*1.75,y:y+0.38,z:z+Math.cos(yaw)*1.75,age:0,
+      vx:Math.sin(yaw)*1.2,vz:Math.cos(yaw)*1.2,phase:this.cursor*2.39,strength:0.15+throttle*0.25});
+    this.cursor=(this.cursor+1)%this.smokeCap;
+  }
   update(track:BuiltTrack,vehicle:VehicleState,input:ControlState,grounded:boolean,hint:number,dt:number,active:boolean,record=true):void {
     if(dt<=0)return;
     if(record){if(active)this.recordTrail(track,vehicle,input,grounded,hint);else this.trailConnected=false;}
     const slip=active?slipStrength(vehicle,input,grounded):0;
+    this.exhaustEmission+=dt;
+    if(active && grounded && input.throttle>0.12 && input.brake<0.1 && this.exhaustEmission>=0.13){
+      this.exhaustEmission=0;
+      this.emitExhaust(vehicle.x,this.height(track,vehicle.x,vehicle.z,hint)-0.085,vehicle.z,vehicle.yaw,input.throttle);
+    }
     this.emission+=dt;
     if(slip>0.06 && this.emission>=0.028+(1-slip)*0.045) {
       this.emission=0;

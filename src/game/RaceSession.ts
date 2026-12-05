@@ -7,11 +7,15 @@ export type LapUpdate = {
   bestLap: number;
   totalTime: number;
   splitTimes: number[];
+  penaltyTime: number;
+  offRouteTime: number;
   finished: boolean;
   record: boolean;
 };
 
 const CHECKPOINTS = 8;
+export const OFF_ROUTE_GRACE = 1;
+export const OFF_ROUTE_PENALTY_RATE = 1;
 
 export class RaceSession {
   readonly previousBest: number;
@@ -20,6 +24,8 @@ export class RaceSession {
   private lastAlongT = 0;
   private lapTime = 0;
   private totalTime = 0;
+  private penaltyTime = 0;
+  private offRouteTime = 0;
   private splitTimes: number[] = [];
   private readonly bestKey: string;
   private bestLap: number;
@@ -40,10 +46,16 @@ export class RaceSession {
   }
 
   update(alongT: number, dt: number, onRoute = true): LapUpdate {
-    this.totalTime += dt;
-    this.lapTime += dt;
+    if (this.finished) return this.snapshot();
+    const previousOffRoute = this.offRouteTime;
+    this.offRouteTime = onRoute ? 0 : previousOffRoute + dt;
+    const penalty = onRoute ? 0 : OFF_ROUTE_PENALTY_RATE * Math.max(0,
+      Math.max(0, this.offRouteTime - OFF_ROUTE_GRACE) - Math.max(0, previousOffRoute - OFF_ROUTE_GRACE));
+    this.penaltyTime += penalty;
+    this.totalTime += dt + penalty;
+    this.lapTime += dt + penalty;
 
-    if (this.finished || !onRoute) return this.snapshot();
+    if (!onRoute) return this.snapshot();
     if (!this.closed) {
       // Single-stage point-to-point: no seam wrap and no finish without ordered gates.
       if (alongT >= this.lastAlongT && alongT <= this.lastAlongT + 0.5) {
@@ -87,6 +99,8 @@ export class RaceSession {
       lapTime: this.lapTime,
       bestLap: this.bestLap,
       totalTime: this.totalTime,
+      penaltyTime: this.penaltyTime,
+      offRouteTime: this.offRouteTime,
       splitTimes: [...this.splitTimes],
       finished: this.finished,
       record: Number.isFinite(this.previousBest) && this.bestLap < this.previousBest,
@@ -99,6 +113,8 @@ export class RaceSession {
     this.lastAlongT = 0;
     this.lapTime = 0;
     this.totalTime = 0;
+    this.penaltyTime = 0;
+    this.offRouteTime = 0;
     this.splitTimes = [];
   }
 
