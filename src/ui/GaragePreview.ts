@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createCarModel, type CarModel } from '../vehicle/CarModel';
 import type { CarSpec } from '../vehicle/carData';
+import { disposeScene } from '../world/disposeScene';
 
 export class GaragePreview {
   private readonly scene = new THREE.Scene();
@@ -48,7 +49,7 @@ export class GaragePreview {
 
   setCar(spec: CarSpec): void {
     this.scene.remove(this.car.root);
-    this.disposeObject(this.car.root);
+    disposeScene(this.car.root);
     const next = createCarModel(spec);
     this.scene.add(next.root);
     this.car = next;
@@ -63,7 +64,7 @@ export class GaragePreview {
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('resize', this.resize);
     this.resizeObserver?.disconnect();
-    this.disposeObject(this.scene);
+    disposeScene(this.scene);
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
@@ -105,13 +106,4 @@ export class GaragePreview {
     this.camera.updateProjectionMatrix();
   };
 
-  private disposeObject(root: THREE.Object3D): void {
-    root.traverse((object) => {
-      const mesh = object as THREE.Mesh;
-      mesh.geometry?.dispose();
-      const material = mesh.material;
-      if (Array.isArray(material)) material.forEach((entry) => entry.dispose());
-      else material?.dispose();
-    });
-  }
 }

@@ -7,6 +7,7 @@ import { buildTrack, createGround, createTrackMeshes, trackSurface, type BuiltTr
 import { createScenery } from '../world/Scenery';
 import { PaperLighting } from '../world/PaperLighting';
 import { ContactShadow } from '../world/ContactShadow';
+import { disposeScene } from '../world/disposeScene';
 import { createRaceEnvironment, type RaceEnvironment } from '../world/RaceEnvironment';
 import { createTutorialProps } from '../world/TutorialProps';
 import { generateObstacles, OBSTACLE_COLORS, ObstacleField, type ObstacleImpact } from '../world/Obstacles';
@@ -286,7 +287,7 @@ export class Game {
     window.removeEventListener('resize', this.resize);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.clearWorld();
-    disposeObject(this.cockpit.root);
+    disposeScene(this.cockpit.root);
     this.lighting.dispose();
     this.renderer.dispose();
   }
@@ -662,7 +663,7 @@ export class Game {
   private clearWorld(): void {
     if (this.world) {
       this.scene.remove(this.world);
-      disposeObject(this.world);
+      disposeScene(this.world);
     }
     this.world = undefined;
     this.track = undefined;
@@ -1352,23 +1353,3 @@ function easeInOutCubic(value: number): number {
   return value < 0.5 ? 4 * value * value * value : 1 - Math.pow(-2 * value + 2, 3) / 2;
 }
 
-function disposeObject(root: THREE.Object3D): void {
-  root.traverse((object) => {
-    const mesh = object as THREE.Mesh;
-    mesh.geometry?.dispose();
-    const material = mesh.material;
-    if (Array.isArray(material)) {
-      for (const entry of material) {
-        disposeMaterial(entry);
-      }
-    } else if (material) {
-      disposeMaterial(material);
-    }
-  });
-}
-
-function disposeMaterial(material: THREE.Material): void {
-  const mapped = material as THREE.Material & { map?: THREE.Texture | null };
-  mapped.map?.dispose();
-  material.dispose();
-}

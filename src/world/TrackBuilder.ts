@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { TrackDef } from './TrackData';
+import { createPaperMaterial, paperGroundUV, PAPER_PRESETS } from './PaperMaterial';
 
 export type TrackSample = {
   position: THREE.Vector3;
@@ -137,7 +138,6 @@ export function createTrackMeshes(track: BuiltTrack): THREE.Group {
   const group = new THREE.Group();
   const { samples, def } = track;
   const positions: number[] = [];
-  const uvs: number[] = [];
   const indices: number[] = [];
   const edgePositions: number[] = [];
   const bankPositions: number[] = [];
@@ -152,7 +152,6 @@ export function createTrackMeshes(track: BuiltTrack): THREE.Group {
     const rightZ = sample.position.z + sample.right.z * halfWidth;
     const y = sample.position.y;
     positions.push(leftX, y + 0.025, leftZ, rightX, y + 0.025, rightZ);
-    uvs.push(0, i / 30, 1, i / 30);
     edgePositions.push(
       leftX - sample.right.x * 0.4, y + 0.03, leftZ - sample.right.z * 0.4,
       leftX, y + 0.03, leftZ,
@@ -178,22 +177,22 @@ export function createTrackMeshes(track: BuiltTrack): THREE.Group {
 
   const roadGeometry = new THREE.BufferGeometry();
   roadGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  roadGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  paperGroundUV(roadGeometry, 'road');
   roadGeometry.setIndex(indices);
   roadGeometry.computeVertexNormals();
   const road = new THREE.Mesh(
     roadGeometry,
-    new THREE.MeshStandardMaterial({ color: def.theme.road, roughness: 1, flatShading: true }),
+    createPaperMaterial('road', def.theme.road),
   );
+  road.name = 'paper-road';
   road.receiveShadow = true;
   group.add(road);
   const bankGeometry = new THREE.BufferGeometry();
   bankGeometry.setAttribute('position', new THREE.Float32BufferAttribute(bankPositions, 3));
   bankGeometry.setIndex(bankIndices);
   bankGeometry.computeVertexNormals();
-  const bank = new THREE.Mesh(bankGeometry, new THREE.MeshStandardMaterial({
-    color: def.theme.grass, side: THREE.DoubleSide, roughness: 1,
-  }));
+  paperGroundUV(bankGeometry, 'landscape');
+  const bank = new THREE.Mesh(bankGeometry, createPaperMaterial('landscape', def.theme.grass, { side: THREE.DoubleSide }));
   bank.receiveShadow = true;
   group.add(bank);
 
@@ -217,9 +216,10 @@ export function createTrackMeshes(track: BuiltTrack): THREE.Group {
   shoulderGeometry.setAttribute('position', new THREE.Float32BufferAttribute(shoulderPositions, 3));
   shoulderGeometry.setIndex(shoulderIndices);
   shoulderGeometry.computeVertexNormals();
+  paperGroundUV(shoulderGeometry, 'cutEdge');
   const shoulder = new THREE.Mesh(
     shoulderGeometry,
-    new THREE.MeshStandardMaterial({ color: 0xe7d9bb, side: THREE.DoubleSide, roughness: 1 }),
+    createPaperMaterial('cutEdge', 0xe7d9bb, { side: THREE.DoubleSide }),
   );
   shoulder.receiveShadow = true;
   group.add(shoulder);
@@ -266,10 +266,11 @@ export function createTrackMeshes(track: BuiltTrack): THREE.Group {
 }
 
 export function createGround(color = 0xcdd8bd): THREE.Mesh {
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(1600, 1600),
-    new THREE.MeshStandardMaterial({ color, roughness: 1 }),
-  );
+  const geometry = new THREE.PlaneGeometry(1600, 1600);
+  const uv = geometry.getAttribute('uv');
+  const repeat = 1600 / PAPER_PRESETS.landscape.tileMeters;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * repeat, uv.getY(i) * repeat);
+  const ground = new THREE.Mesh(geometry, createPaperMaterial('landscape', color));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.035;
   ground.receiveShadow = true;
