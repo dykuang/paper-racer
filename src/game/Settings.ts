@@ -1,5 +1,6 @@
 import { getCar } from '../vehicle/carData';
 import { RACE_TRACKS } from '../world/TrackData';
+import { CAMPUS_ROUTES, CAMPUS_TRACK_ID } from '../world/CampusRoutes';
 import type { HandCalibration } from '../input/steeringMath';
 
 export const INPUT_MODES = ['keyboard', 'hand', 'touch'] as const;
@@ -194,7 +195,8 @@ export class SettingsStore {
   }
 
   bestLapAcross(accountName: string, trackIds: readonly string[]): number {
-    return trackIds.reduce(
+    const recordIds = trackIds.flatMap((id) => id === CAMPUS_TRACK_ID ? CAMPUS_ROUTES.map((route) => route.id) : [id]);
+    return recordIds.reduce(
       (best, trackId) => {
         const raw = this.read(`${BEST_PREFIX}:${accountName}:${trackId}`);
         const legacy = raw === null ? Number.NaN : Number(raw);

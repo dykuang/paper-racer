@@ -1,5 +1,6 @@
 import { CARS, getCar, isCarUnlocked, type CarSpec, type DriverProgress } from '../vehicle/carData';
 import { RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
+import { CAMPUS_TRACK_ID } from '../world/CampusRoutes';
 import { formatTime } from '../game/RaceSession';
 import { INPUT_MODES, validateNickname, type Account, type InputMode, type TimeOfDay, type Weather } from '../game/Settings';
 import { GaragePreview } from './GaragePreview';
@@ -349,7 +350,7 @@ export class Screens {
     node.append(header);
 
     const seedRow = element('div', 'seed-row');
-    const seedLabel = element('label', 'field-label', '障碍随机种子');
+    const seedLabel = element('label', 'field-label', '赛道 / 障碍随机种子');
     const seedInput = element('input', 'text-input seed-input');
     seedInput.placeholder = '留空 = 随机';
     seedInput.inputMode = 'numeric';
@@ -411,12 +412,13 @@ export class Screens {
       title.append(element('span', 'difficulty', stars(track.difficulty)));
       body.append(title);
       body.append(element('p', 'track-en', track.nameEn));
-      body.append(element('p', 'track-meta', `${track.laps} 圈 · 路宽 ${track.width} m`));
+      body.append(element('p', 'track-meta', `${track.laps} 圈 · 路宽 ${track.width} m${track.id === CAMPUS_TRACK_ID ? ' · 随机闭环' : ''}`));
       const best = payload.bestLaps[track.id];
       body.append(element(
         'p',
         'track-best',
-        `${best !== undefined && Number.isFinite(best) ? `最佳圈 ${formatTime(best)}` : '尚无成绩'}`,
+        track.id === CAMPUS_TRACK_ID ? '开赛抽取路线 · 圈速按路线分别记录' :
+          `${best !== undefined && Number.isFinite(best) ? `最佳圈 ${formatTime(best)}` : '尚无成绩'}`, 
       ));
       card.append(thumb, body);
       const start = (): void => payload.onStart(track.id, seedInput.value);
@@ -457,6 +459,7 @@ export class Screens {
     rows.append(resultRow('名次', `${summary.position} / ${summary.entrants}`));
     rows.append(resultRow('圈数', `${summary.splits.length} / ${summary.laps}`));
     rows.append(resultRow('最佳圈', formatTime(summary.bestLap)));
+    if (summary.track.layoutName) rows.append(resultRow('路线', summary.track.layoutName));
     rows.append(resultRow('种子', String(summary.seed)));
     if (summary.record) {
       rows.append(element('p', 'record-badge', `破纪录！旧纪录 ${formatTime(summary.previousBest)}`));

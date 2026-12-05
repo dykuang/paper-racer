@@ -1,4 +1,5 @@
 import type { TrackDef } from '../world/TrackData';
+import { CAMPUS_ROADS, CAMPUS_TRACK_ID } from '../world/CampusRoutes';
 
 export function createTrackThumbnail(def: TrackDef, width = 260, height = 140): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -29,7 +30,8 @@ export function createTrackThumbnail(def: TrackDef, width = 260, height = 140): 
     context.stroke();
   }
 
-  const points = def.points;
+  const campus = def.id === CAMPUS_TRACK_ID && !def.layoutId;
+  const points = campus ? CAMPUS_ROADS.flat() : def.points;
   let minX = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let minZ = Number.POSITIVE_INFINITY;
@@ -55,6 +57,15 @@ export function createTrackThumbnail(def: TrackDef, width = 260, height = 140): 
   const color = `#${def.theme.accent.toString(16).padStart(6, '0')}`;
   context.lineJoin = 'round';
   context.lineCap = 'round';
+  if (campus) {
+    for (const road of CAMPUS_ROADS) {
+      context.strokeStyle = color;
+      context.lineWidth = 3;
+      drawPath(context, road, project, false);
+      context.stroke();
+    }
+    return canvas; // no fixed starting line before the route is selected
+  }
   context.strokeStyle = 'rgba(43, 43, 43, 0.18)';
   context.lineWidth = 9;
   drawPath(context, points, project, def.closed);
