@@ -8,7 +8,7 @@ import { createCampusWorld } from '../world/campus/CampusWorld';
 import { TOUR_BOUNDS, TOUR_ROADS, tourSpawn, overviewDistance, ROUNDABOUT, TOUR_ROAD_LABELS, TEACH_CROSS_X, TEACH_CROSS_Z, crossRoadName, tourRoadDistance } from '../world/campus/CampusTourData';
 import { disposeScene } from '../world/disposeScene';
 import { LANDMARKS, type Landmark } from '../world/campus/CampusLandmarkData';
-import { ENVIRONMENT_POINTS, HILLS, LAKES, CAMPUS_BLOCKS, SHORE_X } from '../world/campus/CampusEnvironmentData';
+import { ENVIRONMENT_POINTS, HILLS, LAKES, CAMPUS_BLOCKS, HAIQIN_LAWN, HANLIN_TREES, SHORE_X } from '../world/campus/CampusEnvironmentData';
 import { advanceTour, interpolateTour, TOUR_FIXED } from '../world/campus/CampusDrive';
 import { CampusReveal, CampusVisibility, createTourShadows } from '../world/campus/CampusVisuals';
 import { CampusLens } from '../world/campus/CampusLens';
@@ -490,6 +490,9 @@ export class CampusTour {
       if(p.outline){p.outline.forEach(([a,c],i)=>i?ctx.lineTo(x(a),z(c)):ctx.moveTo(x(a),z(c)));ctx.closePath();}
       else ctx.ellipse(x(p.x),z(p.z),p.rx*s,p.rz*s,0,0,Math.PI*2);ctx.fill();
     }
+    ctx.fillStyle='#90ad70';ctx.beginPath();
+    HAIQIN_LAWN.outline!.forEach(([a,c],i)=>i?ctx.lineTo(x(a),z(c)):ctx.moveTo(x(a),z(c)));
+    ctx.closePath();ctx.fill();
     ctx.fillStyle='#b65543';
     for(const p of CAMPUS_BLOCKS){
       ctx.save();ctx.fillStyle=p.kind==='sports'||p.kind==='court'||p.kind==='tennis'?'#5e8a76':p.kind==='pool'?'#78b4c5':p.kind==='music'?'#f0ece2':'#b65543';ctx.translate(x(p.x),z(p.z));ctx.rotate(-p.yaw);
@@ -509,6 +512,8 @@ export class CampusTour {
       road.forEach(([a, c], i) => i ? ctx.lineTo(x(a), z(c)) : ctx.moveTo(x(a), z(c)));
       ctx.stroke();
     }
+    ctx.fillStyle='#63865a';
+    for(const t of HANLIN_TREES){ctx.beginPath();ctx.arc(x(t.x),z(t.z),.65,0,Math.PI*2);ctx.fill();}
     ctx.fillStyle='#78955e';ctx.beginPath();ctx.arc(x(ROUNDABOUT.x),z(ROUNDABOUT.z),Math.max(1.5,ROUNDABOUT.island*s),0,Math.PI*2);ctx.fill();
     ctx.fillStyle = '#496c66';
     for (const l of LANDMARKS) {

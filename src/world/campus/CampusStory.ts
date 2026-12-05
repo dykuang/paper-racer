@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { LANDMARKS } from './CampusLandmarkData';
-import { ENVIRONMENT_POINTS, LAKES } from './CampusEnvironmentData';
+import { ENVIRONMENT_POINTS, LAKES, HAIQIN_LAWN, insidePatch } from './CampusEnvironmentData';
 import { nearestTourPoint } from './CampusAutoRoute';
 import { canTourDrive, onTourRoad } from './CampusDrive';
 
@@ -17,6 +17,7 @@ const info:Record<string,StoryInfo>={
   'north-gate':{text:'北门是校园导览的一处入口，继续沿支路探索。',kind:'flags'},
   roundabout:{text:'教学楼前的转盘连接校园道路，自动导览会经过两侧弧线。',kind:'garden'},
   coast:{text:'蓝色层叠纸带表现临海景观，剪纸海鸟掠过水面。',kind:'birds'},
+  'haiqin-lawn':{text:'逸仙大道南侧与海琴3号楼之间保留开敞草坪，海琴2号紧邻大道北缘。',kind:'garden'},
   ruohai:{text:'海琴楼群一侧的湖区，留意层叠岸线与水纹。',kind:'water'},
   yinhu:{text:'隐湖与附近建筑共同组成安静的校园一角。',kind:'water'},
   suiyue:{text:'岁月湖以层叠纸片与细小水纹表现。',kind:'water'},
@@ -68,7 +69,7 @@ function polygon(points:number[][]){const s=new THREE.Shape();points.forEach(([x
 function verge(anchor:[number,number],i:number,used:THREE.Vector2[]){
   for(let r=9;r<=24;r+=3)for(let a=0;a<16;a++){
     const angle=(a+i*5)*Math.PI/8,x=anchor[0]+r*Math.cos(angle),z=anchor[1]+r*Math.sin(angle);
-    if(!onTourRoad(x,z)&&canTourDrive(x,z)&&!used.some(p=>Math.hypot(x-p.x,z-p.y)<4))return new THREE.Vector2(x,z);
+    if(!onTourRoad(x,z)&&canTourDrive(x,z)&&!insidePatch(HAIQIN_LAWN,x,z,3)&&!used.some(p=>Math.hypot(x-p.x,z-p.y)<4))return new THREE.Vector2(x,z);
   }
   return null;
 }
