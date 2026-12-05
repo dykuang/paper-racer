@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAMPUS_EDGES, CAMPUS_ROADS, CAMPUS_ROUTES, selectCampusRoute, campusRouteEdges } from '../src/world/CampusRoutes';
+import { CAMPUS_EDGES, CAMPUS_ROADS, CAMPUS_ROUTES, selectCampusRoute, campusRouteEdges, CAMPUS_JUNCTIONS, campusRoadDistance } from '../src/world/CampusRoutes';
 import { SYSU_ZHUHAI, PAPER_LOOP, getTrackDef, resolveRaceTrack } from '../src/world/TrackData';
 import { buildTrack, createTrackMeshes } from '../src/world/TrackBuilder';
 import { bestLapKey } from '../src/game/Settings';
@@ -12,6 +12,11 @@ describe('SYSU Zhuhai network routes', () => {
     expect(CAMPUS_ROUTES.some(r=>r.closed && new Set(r.nodes).size<r.nodes.length)).toBe(true);
     expect(CAMPUS_ROUTES.some(r=>!r.closed && new Set(r.nodes).size<r.nodes.length)).toBe(true);
     expect(CAMPUS_ROADS.length).toBe(CAMPUS_EDGES.length);
+    expect(CAMPUS_JUNCTIONS).toHaveLength(44);
+    expect(CAMPUS_EDGES).toHaveLength(62);
+    expect(CAMPUS_ROUTES).toHaveLength(76);
+    expect(CAMPUS_ROADS.some(road=>road.length>10)).toBe(true);
+    for(const road of CAMPUS_ROADS) for(const [x,z] of road) expect(campusRoadDistance(x,z,road)).toBeLessThan(1e-6);
     expect(new Set(CAMPUS_ROUTES.map(r=>r.id)).size).toBe(CAMPUS_ROUTES.length);
     for(const route of CAMPUS_ROUTES){
       const edges=campusRouteEdges(route);
@@ -22,7 +27,7 @@ describe('SYSU Zhuhai network routes', () => {
   });
   it('reproduces route, versioned record, direction and obstacle layout for the seed',()=>{
     const seen=new Set<string>();
-    for(let seed=0;seed<1024;seed++){
+    for(let seed=0;seed<4096;seed++){
       const a=resolveRaceTrack(getTrackDef(SYSU_ZHUHAI.id),seed);
       expect(resolveRaceTrack(a,seed)).toEqual(a);
       expect(a.layoutId).toBe(selectCampusRoute(seed).id);

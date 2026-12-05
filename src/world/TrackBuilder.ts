@@ -34,6 +34,7 @@ export function buildTrack(def: TrackDef, segments = 1000): BuiltTrack {
     'catmullrom',
     0.5,
   );
+  if (def.id === CAMPUS_TRACK_ID) { curve.arcLengthDivisions = Math.max(2000, def.points.length * 24); curve.updateArcLengths(); }
   const samples: TrackSample[] = [];
   let distance = 0;
   let previous: THREE.Vector3 | undefined;
@@ -272,9 +273,9 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
 }
 
 export function createGround(color = 0xcdd8bd): THREE.Mesh {
-  const geometry = new THREE.PlaneGeometry(1600, 1600);
+  const geometry = new THREE.PlaneGeometry(2000, 2000);
   const uv = geometry.getAttribute('uv');
-  const repeat = 1600 / PAPER_PRESETS.landscape.tileMeters;
+  const repeat = 2000 / PAPER_PRESETS.landscape.tileMeters;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * repeat, uv.getY(i) * repeat);
   const ground = new THREE.Mesh(geometry, createPaperMaterial('landscape', color));
   ground.rotation.x = -Math.PI / 2;
@@ -289,13 +290,13 @@ export function createCampusRoadNetwork(width: number): THREE.Group {
   const positions: number[] = [];
   const y = 0.012, r = width * 0.44;
   const triangle=(a:number[],b:number[],c:number[])=>positions.push(...a,...b,...c);
-  for(const road of CAMPUS_ROADS){
-    const a=road[0]!,b=road[1]!,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+  for(const road of CAMPUS_ROADS) for(let i=1;i<road.length;i++){
+    const a=road[i-1]!,b=road[i]!,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
     const ox=-dz/len*r,oz=dx/len*r;
     const p=[a[0]+ox,y,a[1]+oz],q=[a[0]-ox,y,a[1]-oz],s=[b[0]+ox,y,b[1]+oz],t=[b[0]-ox,y,b[1]-oz];
     triangle(p,q,s); triangle(q,t,s);
   }
-  for(const [x,z] of CAMPUS_JUNCTIONS) for(let i=0;i<12;i++){
+  for(const [x,z] of [...CAMPUS_JUNCTIONS,...CAMPUS_ROADS.flatMap(road=>road.slice(1,-1))]) for(let i=0;i<12;i++){
     const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
     triangle([x,y,z],[x+Math.cos(a)*r,y,z+Math.sin(a)*r],[x+Math.cos(b)*r,y,z+Math.sin(b)*r]);
   }
