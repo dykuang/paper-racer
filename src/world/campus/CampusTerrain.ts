@@ -32,13 +32,13 @@ function lake(g:THREE.Group,p:Patch,mat:THREE.Material[],edge:THREE.Material,wav
     const f=1-i*(p.outline?.028:.105);
     const shape=p.outline?new THREE.Shape(p.outline.map(([x,z])=>new THREE.Vector2((x-p.x)*f,-(z-p.z)*f))):outline(p.rx*f,p.rz*f,index*.9);
     const m=sheet(g,shape,p.x,p.z,.035+i*.10,.09,mat[i]!,edge);
-    if(p.outline)m.name='main-lake-layer-'+i;
+    if(p.outline)m.name=(p.id==='ruohai'?'main-lake':p.id==='wushui'?'qin-lake':p.id)+'-layer-'+i;
   }
   if(p.outline){
     const points=p.outline.map(([x,z])=>new THREE.Vector3(x,.045,z));
     const geo=new THREE.BufferGeometry().setFromPoints(points);
     const bank=new THREE.LineLoop(geo,new THREE.LineBasicMaterial({color:0xf1e1bc}));
-    bank.name='main-lake-shoreline';g.add(bank);
+    bank.name=(p.id==='ruohai'?'main-lake':p.id==='wushui'?'qin-lake':p.id)+'-shoreline';g.add(bank);
   }
   // Printed, short ripples on the inner water sheet.
   const points:number[]=[];

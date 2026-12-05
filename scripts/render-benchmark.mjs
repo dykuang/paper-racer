@@ -185,6 +185,8 @@ async function checkCampusTour(url){
     await page.waitForFunction(()=>/D · [1-9]/.test(document.querySelector('.campus-tour-heading')?.innerText??''),undefined,{timeout:60000});
     await page.keyboard.up('w');
     await page.screenshot({path:resolve(out,'campus-m4-drive.png'),timeout:60000});
+    await page.getByRole('button',{name:'校园生活 开',exact:true}).click({timeout:60000});
+    await page.getByRole('button',{name:'校园生活 关',exact:true}).click({timeout:60000});
     await page.getByRole('button',{name:'重置车辆',exact:true}).click({timeout:60000});
     await page.getByRole('button',{name:'自动导览',exact:true}).click({timeout:60000});
     await page.waitForFunction(()=>/自动导览 · 故事视角/.test(document.querySelector('.campus-tour-heading')?.innerText??''),undefined,{timeout:60000});

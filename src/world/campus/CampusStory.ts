@@ -21,7 +21,8 @@ const info:Record<string,StoryInfo>={
   yinhu:{text:'隐湖与附近建筑共同组成安静的校园一角。',kind:'water'},
   suiyue:{text:'岁月湖以层叠纸片与细小水纹表现。',kind:'water'},
   huichi:{text:'蕙池周围是校园水岸景观。',kind:'water'},
-  wushui:{text:'沕水湖附近有独立的院士公寓模型。',kind:'water'},
+  wushui:{text:'琴湖沿南北方向展开，西南侧是三翼天琴中心，北侧是桐园宿舍。',kind:'water'},
+  'district-桐园宿舍':{text:'琴湖北侧的桐园由四栋错列的宿舍代表模型组成，湖边可见校园步行和骑行场景。',kind:'garden'},
 };
 export function guideText(p:Point):string{
   if(info[p.id])return info[p.id]!.text;
@@ -29,7 +30,8 @@ export function guideText(p:Point):string{
   if(p.name.includes('瀚林')||p.name.includes('翰林'))return '沿翰林路观察楼群的庭院、连廊与折纸屋面。';
   if(p.name.includes('孙中山'))return '交叉剪纸轮廓与层叠石台表现校园雕像。';
   if(p.name.includes('体育')||p.name.includes('操场'))return '沿校园运动区观察场馆、场地和坡屋面。';
-  if(p.name.includes('天琴'))return '观察天琴中心模型的中央屋面和两侧建筑。';
+  if(p.name.includes('天琴'))return '天琴中心位于琴湖西南侧，三翼建筑从中央连接体向北及东南、西南展开。';
+  if(p.name.includes('桐园'))return '琴湖北侧的错列宿舍与山林相邻。';
   if(p.name.includes('音乐厅'))return '音乐厅以圆形建筑轮廓和层叠屋面呈现。';
   if(p.name.includes('山'))return '山林采用等高线般的多层卡纸浮雕。';
   return '观察这一校园地标的剪纸轮廓、屋面、立面与周围景观。';

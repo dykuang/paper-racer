@@ -62,19 +62,42 @@ function gym(g:THREE.Group,p:Palette,b:CampusBlock) {
 }
 function tianqin(g:THREE.Group,p:Palette,b:CampusBlock) {
   const w=b.width,d=b.depth,h=b.height;
-  for(const side of [-1,1])wing(g,p,side*w*.31,0,w*.36,d*.80,h*.55,true);
-  wing(g,p,0,-d*.08,w*.35,d*.78,h*.77,true);
-  // Central raised green roof with four folded faces and an upturned eave silhouette.
-  const top=h*.78, rw=w*.37, rd=d*.80, rise=h*.15;
-  const shape=new THREE.Shape();shape.moveTo(-rw/2,0);shape.lineTo(-rw*.37,-.32);shape.lineTo(0,rise);shape.lineTo(rw*.37,-.32);shape.lineTo(rw/2,0);shape.lineTo(0,rise*.69);shape.closePath();
-  for(const side of [-1,1]){
-    const m=foldedPlate(g,shape,p.roof,p.edge,0,top,side*rd*.23-d*.08,.38);m.rotation.x=side*.24;
+  // The aerial shows a Y-like three-wing footprint: north stem, southwest
+  // and southeast arms. Each wing is a separate rigid folded cardstock box.
+  const hub=new THREE.Group();g.add(hub);
+  box(hub,p.red,0,h*.42,0,w*.23,h*.84,d*.25);
+  box(hub,p.edge,0,h*.86,0,w*.25,.55,d*.27);
+  box(hub,p.roof,0,h*.89,0,w*.23,.65,d*.25);
+  for(let i=0;i<3;i++){
+    const arm=new THREE.Group();arm.name='tianqin-wing-'+(i+1);
+    arm.rotation.y=i*Math.PI*2/3;g.add(arm);
+    const length=d*.39,center=-d*.245;
+    wing(arm,p,0,center,w*.20,length,h*(i===0?.90:.73),true);
+    // wing() takes local x,z; facade edges and roof are authored upright.
+    box(arm,p.white,0,h*(i===0?.90:.73)+.8,center,w*.13,.25,length*.53);
   }
-  foldedRoof(g,p,0,top,-d*.08,rw,rd,rise);
-  box(g,p.ivory,0,h*.38,d*.34,w*.34,h*.11,d*.18);
-  box(g,p.shadow,0,h*.19,d*.34,w*.23,h*.36,d*.12);
-  for(const side of [-1,1])for(let i=0;i<2;i++)box(g,p.white,side*(w*.09+i*w*.043),h*.19,d*.43,.65,h*.38,.85);
-  box(g,p.stone,0,.35,d*.42,w*.34,.7,d*.12);
+  box(g,p.stone,0,.15,d*.10,w*.20,.30,d*.19);
+  box(g,p.ivory,0,2.2,d*.13,w*.18,4.4,.50);
+  g.userData.planShape='three-radial-wings';
+}
+function tongyuan(g:THREE.Group,p:Palette,b:CampusBlock){
+  const w=b.width,d=b.depth,h=b.height;
+  box(g,p.edge,0,.3,0,w+.5,.6,d+.5);
+  box(g,p.ivory,0,h/2,0,w,h,d);
+  const panels:Box[]=[],rails:Box[]=[],bands:Box[]=[];
+  const rows=Math.max(4,Math.floor(h/3.3)),cols=7;
+  for(const side of [-1,1])for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    const x=(col-(cols-1)/2)*w*.86/cols,y=(row+.5)*h/rows;
+    panels.push([x,y,side*(d/2+.04),w*.09,1.65,.25]);
+    rails.push([x,y-.75,side*(d/2+.34),w*.11,.36,.2]);
+    bands.push([x,y-1,side*(d/2+.16),w*.12,.18,.55]);
+  }
+  boxes(g,p.glass,panels);boxes(g,p.white,rails);boxes(g,p.edge,bands);
+  for(const side of [-1,1])box(g,p.stone,side*w*.46,h/2,0,w*.08,h,d+.2);
+  box(g,p.edge,0,h+.16,0,w+.5,.32,d+.5);
+  box(g,p.white,0,h+.43,0,w+.65,.22,d+.65);
+  box(g,p.stone,0,h+.75,0,w*.42,.42,d*.52);
+  g.userData.planShape='tongyuan-flat-roof-bar';
 }
 function academician(g:THREE.Group,p:Palette,b:CampusBlock) {
   // Low three-storey residence, not an academic Haiqin block. No verified
@@ -135,6 +158,7 @@ export function createCampusDistricts(p:Palette) {
     else if(b.kind==='gym')angledGym(root,p,b);
     else if(b.kind==='academician')academician(root,p,b);
     else if(b.kind==='tianqin')tianqin(root,p,b);
+    else if(b.kind==='tongyuan')tongyuan(root,p,b);
     else if(b.kind==='hanlin'||b.kind==='hanlin-annex')hanlinPlan(root,p,b,wing);
     else dorm(root,p,b);
     batchStaticBoxes(root);
