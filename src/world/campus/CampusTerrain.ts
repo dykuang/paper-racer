@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { TOUR_BOUNDS } from './CampusTourData';
-import { HILLS, LAKES, OPEN_SPACES, YIN_PARK, SHORE_X, shoreLine, insidePatch, MAIN_LAKE_WATER_Y, type Patch } from './CampusEnvironmentData';
+import { HILLS, NORTH_TEACH_RIDGE, LAKES, OPEN_SPACES, YIN_PARK, SHORE_X, shoreLine, insidePatch, MAIN_LAKE_WATER_Y, type Patch } from './CampusEnvironmentData';
 
 // Die-cut nested paper contours: a relief assembled from sheets, never a smooth mesh.
 function outline(rx:number,rz:number,phase:number) {
@@ -75,7 +75,8 @@ export function createCampusTerrain() {
   const m=(color:number)=>createPaperMaterial('cardstock',color,{roughness:1});
   const edge=createPaperMaterial('cutEdge',0x7d9167);
   const greens=[0x9bb47d,0x86a36f,0x739564,0x64885e,0x527653].map(m);
-  HILLS.forEach((p,i)=>hill(g,p,greens,edge,i));
+  HILLS.forEach((p,i)=>{if(!NORTH_TEACH_RIDGE.includes(p))hill(g,p,greens,edge,i);});
+  g.add(createTeachingRidge());
   const grass=createPaperMaterial('landscape',0x8fae6c,{roughness:1});
   for(const lawn of OPEN_SPACES){
     const shape=new THREE.Shape(lawn.outline!.map(([x,z])=>new THREE.Vector2(x-lawn.x,-(z-lawn.z))));
@@ -93,4 +94,28 @@ export function createCampusTerrain() {
   LAKES.forEach((p,i)=>lake(g,p,waters,waterEdge,wave,i));
   coast(g,[0xd8c5a1,0xadd2cc,0x78b4c5,0x559bad].map(m),waterEdge,wave);
   return g;
+}
+
+// Merge the overlapping foothills into one continuous surface rather than
+// stacking intersecting coplanar paper slabs. Subtle contour bands retain
+// the paper-atlas look. The footprint never extends beyond the hill patches.
+export function teachingRidgeHeight(x:number,z:number){
+  return Math.max(0,...NORTH_TEACH_RIDGE.map(p=>{
+    const q=((x-p.x)/p.rx)**2+((z-p.z)/p.rz)**2;
+    return p.height*Math.max(0,1-q)**1.5;
+  }));
+}
+export function createTeachingRidge(){
+  const minX=Math.min(...NORTH_TEACH_RIDGE.map(p=>p.x-p.rx)),maxX=Math.max(...NORTH_TEACH_RIDGE.map(p=>p.x+p.rx));
+  const minZ=Math.min(...NORTH_TEACH_RIDGE.map(p=>p.z-p.rz)),maxZ=Math.max(...NORTH_TEACH_RIDGE.map(p=>p.z+p.rz));
+  const nx=Math.ceil((maxX-minX)/3),nz=Math.ceil((maxZ-minZ)/3),pos:number[]=[],col:number[]=[];
+  const greens=[0xa2b581,0x94ac74,0x86a069,0x77925e,0x6a8655,0x5d784d].map(c=>new THREE.Color(c));
+  const point=(x:number,z:number)=>{const y=teachingRidgeHeight(x,z),c=greens[Math.min(greens.length-1,Math.floor(y/6))]!;pos.push(x,y+.006,z);col.push(c.r,c.g,c.b);};
+  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+    const a=minX+(maxX-minX)*i/nx,b=minX+(maxX-minX)*(i+1)/nx,c=minZ+(maxZ-minZ)*j/nz,d=minZ+(maxZ-minZ)*(j+1)/nz;
+    if(![teachingRidgeHeight(a,c),teachingRidgeHeight(a,d),teachingRidgeHeight(b,c),teachingRidgeHeight(b,d)].some(y=>y>.01))continue;
+    point(a,c);point(a,d);point(b,c);point(b,c);point(a,d);point(b,d);
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();
+  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));m.name='teaching-north-connected-ridge';m.receiveShadow=true;return m;
 }
