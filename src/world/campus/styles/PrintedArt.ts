@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {TOUR_BOUNDS,TOUR_ROADS,TOUR_ROAD_WIDTH,ROUNDABOUT} from '../CampusTourData';
 import {CAMPUS_BLOCKS,CAMPUS_TREES,HILLS,LAKES,HAIQIN_LAWN,shoreLine} from '../CampusEnvironmentData';
+import {STREET_PROPS} from '../CampusStreetScenery';
 import {LANDMARKS,BOOK_WING_WIDTH,BOOK_WING_DEPTH,TEACH_LENGTH,TEACH_DEPTH,GATE_SPAN} from '../CampusLandmarkData';
 export const INK='#594329';
 export const ART_KINDS=['wall','red','blue','roof','tree','hill','arch','pier','sport'] as const;
@@ -66,10 +67,27 @@ export function printedMap(res:number,colored:boolean){
   for(const p of LAKES){patch(p,colored?'#6b9da0':'#d9ddcd');g.save();g.beginPath();if(p.outline?.length){p.outline.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.closePath();}else g.ellipse(p.x,p.z,p.rx,p.rz,0,0,Math.PI*2);g.clip();g.strokeStyle=colored?'#b8d0bd':'#b9b9a1';g.lineWidth=.7;for(let z=p.z-p.rz;z<p.z+p.rz;z+=6)for(let x=p.x-p.rx;x<p.x+p.rx;x+=12){g.beginPath();g.moveTo(x,z);g.quadraticCurveTo(x+4,z-1,x+8,z);g.stroke();}g.restore();}
   patch(HAIQIN_LAWN,colored?'#ccd795':'#e2e3c6');
   for(const p of HILLS)for(let k=1;k>=.18;k-=.18)patch({...p,outline:undefined,rx:p.rx*k,rz:p.rz*k},colored?'#9fae73':'#e0d8b8');
-  const footprint=(f:Foot)=>{g.save();g.translate(f.x,f.z);g.rotate(-f.yaw);if(colored){g.fillStyle='rgba(90,64,40,.18)';g.fillRect(-f.width/2+2,-f.depth/2+2,f.width,f.depth);}g.fillStyle=colored?'#c79f73':'#e4d7bd';g.fillRect(-f.width/2,-f.depth/2,f.width,f.depth);g.strokeStyle=INK;g.lineWidth=.8;g.strokeRect(-f.width/2,-f.depth/2,f.width,f.depth);g.lineWidth=.4;for(let x=-f.width/2+4;x<f.width/2;x+=8)line(g,x,-f.depth/2,x,f.depth/2);g.restore();};
-  for(const f of CAMPUS_BLOCKS)footprint(f);
+  const footprint=(f:Foot)=>{g.save();g.translate(f.x,f.z);g.rotate(-f.yaw);g.fillStyle=colored?'#c79f73':'#e4d7bd';g.fillRect(-f.width/2,-f.depth/2,f.width,f.depth);g.strokeStyle=INK;g.lineWidth=.8;g.strokeRect(-f.width/2,-f.depth/2,f.width,f.depth);g.lineWidth=.4;for(let x=-f.width/2+4;x<f.width/2;x+=8)line(g,x,-f.depth/2,x,f.depth/2);g.restore();};
+  for(const f of CAMPUS_BLOCKS){
+    footprint(f);
+    if(['sports','tennis','court','pool'].includes(f.kind)){
+      g.save();g.translate(f.x,f.z);g.rotate(-f.yaw);const w=f.width,d=f.depth;
+      g.fillStyle=colored?(f.kind==='pool'?'#6b9da0':'#93a86d'):'#d8d8bd';g.fillRect(-w*.46,-d*.46,w*.92,d*.92);
+      g.strokeStyle=colored?'#f5e5bb':'#96886c';g.lineWidth=.8;
+      if(f.kind==='sports'){
+        for(let k=0;k<5;k++){g.beginPath();g.ellipse(0,0,w*(.30+k*.028),d*(.35+k*.023),0,0,Math.PI*2);g.stroke();}
+        g.strokeRect(-w*.24,-d*.30,w*.48,d*.60);line(g,-w*.24,0,w*.24,0);
+      }else if(f.kind==='pool'){
+        for(let k=-3;k<=3;k++)line(g,w*k*.11,-d*.40,w*k*.11,d*.40);
+      }else if(f.kind==='tennis'){
+        for(const x of [-w*.235,w*.235])for(const z of [-d*.235,d*.235]){g.strokeRect(x-w*.20,z-d*.20,w*.40,d*.40);line(g,x-w*.20,z,x+w*.20,z);}
+      }else{g.strokeRect(-w*.40,-d*.40,w*.80,d*.80);line(g,0,-d*.40,0,d*.40);}
+      g.beginPath();g.arc(0,0,Math.min(w,d)*.1,0,Math.PI*2);g.stroke();g.restore();
+    }
+  }
   for(const l of LANDMARKS)footprint({...l,width:l.id==='teaching'?TEACH_LENGTH:l.id==='rainbow'?GATE_SPAN:BOOK_WING_WIDTH,depth:l.id==='teaching'?TEACH_DEPTH:l.id==='rainbow'?5:BOOK_WING_DEPTH});
   for(const t of CAMPUS_TREES){g.beginPath();g.arc(t.x,t.z,t.size*.3,0,Math.PI*2);g.fillStyle=colored?'#6d914f':'#d8d6b6';g.fill();g.strokeStyle='#79754d';g.lineWidth=.55;g.stroke();line(g,t.x-t.size*.18,t.z,t.x+t.size*.18,t.z);}
+  for(const p of STREET_PROPS){g.save();g.translate(p.x,p.z);g.rotate(-p.yaw);g.strokeStyle='#97815b';g.lineWidth=.55;g.strokeRect(-1.1,-.5,2.2,1);g.restore();}
   function roads(color:string,width:number){g.strokeStyle=color;g.lineWidth=width;for(const road of TOUR_ROADS){g.beginPath();road.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.stroke();}}
   roads('#a68d65',TOUR_ROAD_WIDTH+1.5);roads(colored?'#f0dfad':'#f6edda',TOUR_ROAD_WIDTH);
   g.setLineDash([4,5]);roads('#b3a183',.5);g.setLineDash([]);

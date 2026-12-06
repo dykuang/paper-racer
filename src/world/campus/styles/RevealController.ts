@@ -16,7 +16,8 @@ export class RevealController{
   private active=new Set<RevealCell>();
   constructor(readonly cells:readonly RevealCell[],private readonly reducedMotion=false){}
   update(x:number,z:number,yaw:number,dt:number,speed=0){
-    const forward=Math.sign(speed||1)*28,px=x+Math.sin(yaw)*forward,pz=z-Math.cos(yaw)*forward;
+    if(dt<=0)return;
+    const forward=Math.sign(speed||1)*28,px=x-Math.sin(yaw)*forward,pz=z-Math.cos(yaw)*forward;
     for(const c of this.cells){
       if(c.state!=='flat')continue;
       if(Math.min(cellDistance(c,x,z),cellDistance(c,px,pz))<=80){

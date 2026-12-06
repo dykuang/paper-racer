@@ -1,0 +1,146 @@
+import * as THREE from 'three';
+import {TOUR_BOUNDS} from '../CampusTourData';
+import type {ShadowQuality} from '../../PaperLighting';
+import {ART_KINDS,cardAtlas,printedMap,type ArtKind} from './PrintedArt';
+import {CELL_SIZE,cellDistance,hingeProgress,RevealController,type RevealCell} from './RevealController';
+import {storybookPlan,type PiecePlan,type ShapeKind} from './StorybookPlan';
+import {paperPanels,type Panel} from './PaperMechanisms';
+type Cell=RevealCell&{pieces:PiecePlan[];panels:Panel[];lastAge:number;lastOpen:boolean;shown:boolean};
+const outlines:Record<ShapeKind,readonly (readonly [number,number])[]>={
+  rect:[[-.5,0],[.5,0],[.5,1],[-.5,1]],
+  tree:[[-.11,0],[.11,0],[.13,.23],[.35,.25],[.46,.38],[.43,.48],[.5,.59],[.39,.72],[.41,.80],[.24,.91],[.07,1],[-.13,.97],[-.31,.88],[-.46,.77],[-.42,.66],[-.5,.54],[-.41,.39],[-.27,.28],[-.12,.23]],
+  pine:[[-.09,0],[.09,0],[.10,.19],[.49,.19],[.27,.42],[.41,.42],[.19,.65],[.29,.65],[0,1],[-.29,.65],[-.19,.65],[-.41,.42],[-.27,.42],[-.49,.19],[-.10,.19]],
+  hill:[[-.5,0],[.5,0],[.44,.19],[.31,.48],[.20,.57],[.09,.84],[-.07,1],[-.20,.81],[-.31,.49],[-.39,.35]],
+  arch:Array.from({length:25},(_,i)=>{const x=-.5+i/24;return [x,.045+.955*(1-4*x*x)] as const;}).concat(Array.from({length:25},(_,i)=>{const x=.5-i/24;return [x,Math.max(0,.955*(1-4*x*x)-.07)] as const;})),
+  statue:[[-.13,0],[.15,0],[.12,.37],[.27,.52],[.5,.62],[.44,.69],[.16,.67],[.13,.77],[.19,.87],[.13,.97],[-.05,1],[-.17,.91],[-.13,.77],[-.30,.63],[-.25,.41]],
+  lamp:[[-.08,0],[.08,0],[.08,.88],[.35,.88],[.35,.79],[.49,.79],[.49,.96],[.08,.96],[.08,1],[-.08,1]],
+  hedge:[[-.5,0],[.5,0],[.48,.55],[.35,.86],[.19,.79],[.04,1],[-.15,.83],[-.32,.89],[-.48,.59]],
+  triangle:[[-.5,0],[.5,0],[0,1]]
+};
+export function createCardGeometry(shape:ShapeKind,art:ArtKind){
+  const pts=outlines[shape],s=new THREE.Shape(pts.map(([x,y])=>new THREE.Vector2(x,y)));
+  const g=new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false,curveSegments:1});
+  g.translate(0,0,-.5);
+  const pos=g.getAttribute('position'),uv=g.getAttribute('uv'),i=ART_KINDS.indexOf(art);
+  // Atlas padding prevents adjacent print cells bleeding at close range.
+  for(let j=0;j<uv.count;j++)uv.setXY(j,(i%3+.018+.964*(pos.getX(j)+.5))/3,(2-Math.floor(i/3)+.018+.964*pos.getY(j))/3);
+  uv.needsUpdate=true;return g;
+}
+export function makeRevealCells(plans:readonly PiecePlan[]){
+  const b=TOUR_BOUNDS,nx=Math.ceil(b.width/CELL_SIZE),nz=Math.ceil(b.depth/CELL_SIZE);
+  const cells:Cell[]=[];
+  for(let z=0;z<nz;z++)for(let x=0;x<nx;x++)cells.push({id:x+':'+z,minX:b.minX+x*CELL_SIZE,maxX:Math.min(b.maxX,b.minX+(x+1)*CELL_SIZE),minZ:b.minZ+z*CELL_SIZE,maxZ:Math.min(b.maxZ,b.minZ+(z+1)*CELL_SIZE),age:0,state:'flat',pieces:[],panels:[],lastAge:-1,lastOpen:false,shown:false});
+  const at=(x:number,z:number)=>cells[Math.max(0,Math.min(nz-1,Math.floor((z-b.minZ)/CELL_SIZE)))*nx+Math.max(0,Math.min(nx-1,Math.floor((x-b.minX)/CELL_SIZE)))]!;
+  for(const p of plans)at(p.x,p.z).pieces.push(p);
+  return {cells,at};
+}
+export function visibleProgress(cell:RevealCell,overview:boolean,index:number,big=false){
+  return overview||cell.state==='open'?1:cell.state==='flat'?0:hingeProgress(cell.age,(index%6)*.055,big?.44:.26);
+}
+const key=(p:Panel)=>p.shape+':'+p.art;
+type Batch={mesh:THREE.InstancedMesh;count:number};
+export class StorybookStyle{
+  readonly world=new THREE.Group();
+  readonly local=true;
+  private readonly cells:Cell[];
+  private readonly at:(x:number,z:number)=>Cell;
+  private readonly controller:RevealController;
+  private readonly batches=new Map<string,Batch>();
+  private readonly shadow?:THREE.InstancedMesh;
+  private readonly page:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
+  private readonly pagePositions:Float32Array;
+  private readonly pageUV:Float32Array;
+  private overview=true;
+  private dirty=true;
+  private groundDirty=true;
+  private lastCamera=new THREE.Vector3(Infinity,Infinity,Infinity);
+  private readonly radius:number;
+  constructor(reducedMotion:boolean,quality:ShadowQuality){
+    this.world.name='campus-storybook-world';
+    this.radius=quality==='low'?180:quality==='high'?280:230;
+    const b=TOUR_BOUNDS,plans=storybookPlan(),grid=makeRevealCells(plans);
+    this.cells=grid.cells;this.at=grid.at;this.controller=new RevealController(this.cells,reducedMotion);
+    const atlas=cardAtlas(quality==='low'?128:256);
+    const face=new THREE.MeshStandardMaterial({map:atlas,roughness:1,metalness:0,side:THREE.DoubleSide});
+    const edge=new THREE.MeshStandardMaterial({color:0xe7cda0,roughness:1});
+    const capacities=new Map<string,{n:number;p:Panel}>();
+    for(const p of plans)for(const panel of paperPanels(p,1)){
+      const k=key(panel),entry=capacities.get(k);
+      if(entry)entry.n++;else capacities.set(k,{n:1,p:panel});
+    }
+    for(const [k,{n,p}] of capacities){
+      const mesh=new THREE.InstancedMesh(createCardGeometry(p.shape,p.art),[face,edge],n);
+      mesh.name='storybook-'+k;mesh.count=0;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.batches.set(k,{mesh,count:0});this.world.add(mesh);
+    }
+    // The world page is a real horizontal mesh, not a screen overlay.
+    const resolution=quality==='low'?2048:4096;
+    const sketch=new THREE.Mesh(new THREE.PlaneGeometry(b.width,b.depth),new THREE.MeshBasicMaterial({map:printedMap(resolution,false)}));
+    sketch.rotation.x=-Math.PI/2;sketch.position.set(b.x,-.025,b.z);sketch.name='storybook-sketch-page';this.world.add(sketch);
+    for(const [extra,y,h,color] of [[36,-16.5,9,0xa68a69],[18,-8,8,0xe9dfc8],[0,-2.04,4,0xd6c6a1]] as const){
+      const slab=new THREE.Mesh(new THREE.BoxGeometry(b.width+extra,h,b.depth+extra),new THREE.MeshStandardMaterial({color,roughness:1}));slab.position.set(b.x,y,b.z);this.world.add(slab);
+    }
+    // One dynamic mesh for revealed page tiles; global UVs share the same print.
+    this.pagePositions=new Float32Array(this.cells.length*18);this.pageUV=new Float32Array(this.cells.length*12);
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(this.pagePositions,3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('uv',new THREE.BufferAttribute(this.pageUV,2).setUsage(THREE.DynamicDrawUsage));
+    geo.setDrawRange(0,0);
+    this.page=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:printedMap(resolution,true),side:THREE.DoubleSide}));
+    this.page.name='storybook-explored-page';this.page.frustumCulled=false;this.world.add(this.page);
+    if(quality!=='low'){
+      const shadowGeo=new THREE.CircleGeometry(.5,20);shadowGeo.rotateX(-Math.PI/2);
+      const mat=new THREE.MeshBasicMaterial({color:0x66512e,transparent:true,opacity:.18,depthWrite:false});
+      this.shadow=new THREE.InstancedMesh(shadowGeo,mat,plans.length);this.shadow.name='storybook-contact-shadows';this.shadow.count=0;this.shadow.frustumCulled=false;this.world.add(this.shadow);
+    }
+  }
+  replay(){this.controller.reset();this.dirty=this.groundDirty=true;}
+  finish(){}
+  introUpdate(_dt:number){}
+  setOverview(value:boolean){if(this.overview!==value){this.overview=value;this.dirty=this.groundDirty=true;}}
+  isRevealed(x:number,z:number){return this.overview||this.at(x,z).state==='open';}
+  update(x:number,z:number,yaw:number,speed:number,dt:number){
+    if(this.overview||dt<=0)return;
+    this.controller.update(x,z,yaw,dt,speed);
+    for(const c of this.cells)if(c.state==='unfolding'||(c.state==='open'&&c.lastAge!==c.age)){this.dirty=true;if(c.lastAge<0)this.groundDirty=true;}
+  }
+  private updateGround(){
+    const b=TOUR_BOUNDS;let i=0;
+    for(const c of this.cells){
+      if(!this.overview&&c.state==='flat')continue;
+      const a=c.minX,d=c.maxX,z=c.minZ,w=c.maxZ;
+      for(const [x,y] of [[a,z],[a,w],[d,z],[d,z],[a,w],[d,w]]){
+        this.pagePositions.set([x,-.019,y],i*3);this.pageUV.set([(x-b.minX)/b.width,1-(y-b.minZ)/b.depth],i*2);i++;
+      }
+    }
+    this.page.geometry.attributes.position.needsUpdate=true;this.page.geometry.attributes.uv.needsUpdate=true;this.page.geometry.setDrawRange(0,i);this.groundDirty=false;
+  }
+  render(camera:THREE.Vector3){
+    if(this.groundDirty)this.updateGround();
+    const moved=camera.distanceToSquared(this.lastCamera)>36;
+    if(!this.dirty&&!moved)return;
+    this.lastCamera.copy(camera);this.dirty=false;
+    for(const b of this.batches.values())b.count=0;
+    let shadowCount=0;
+    const shadowDummy=new THREE.Object3D();
+    for(const c of this.cells){
+      const open=this.overview||c.state==='open';
+      const shown=(this.overview||c.state!=='flat')&&(this.overview||cellDistance(c,camera.x,camera.z)<this.radius);
+      if(!shown){c.shown=false;continue;}
+      if(c.lastAge!==c.age||c.lastOpen!==open||!c.shown){
+        c.panels=c.pieces.flatMap((p,i)=>{
+          const v=visibleProgress(c,this.overview,i,p.h>12);
+          return v<=0?[]:paperPanels(p,v);
+        });
+        c.lastAge=c.age;c.lastOpen=open;c.shown=true;
+      }
+      for(const p of c.panels){const b=this.batches.get(key(p))!;b.mesh.setMatrixAt(b.count++,p.matrix);}
+      if(this.shadow&&open&&(this.overview?camera.y<380:cellDistance(c,camera.x,camera.z)<this.radius*.75)){
+        for(const p of c.pieces){
+          shadowDummy.position.set(p.x+p.h*.09,.006,p.z-p.h*.07);shadowDummy.rotation.y=p.yaw;shadowDummy.scale.set(Math.max(.6,p.w*.95),1,Math.max(1,p.d,p.h*.25));shadowDummy.updateMatrix();this.shadow.setMatrixAt(shadowCount++,shadowDummy.matrix);
+        }
+      }
+    }
+    for(const b of this.batches.values()){b.mesh.count=b.count;b.mesh.instanceMatrix.needsUpdate=true;}
+    if(this.shadow){this.shadow.count=shadowCount;this.shadow.instanceMatrix.needsUpdate=true;}
+  }
+}

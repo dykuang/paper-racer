@@ -119,7 +119,7 @@ export class CampusStory{
     resources.visible=false;this.group.add(resources);
   }
   reset(){this.current=undefined;this.elapsed=0;for(const e of this.effects){e.active=false;e.age=0;e.group.visible=false;}}
-  update(dt:number,x:number,z:number,enabled:boolean):Chapter|undefined{
+  update(dt:number,x:number,z:number,enabled:boolean,revealed?:(x:number,z:number)=>boolean):Chapter|undefined{
     if(!enabled){for(const e of this.effects)e.group.visible=false;return;}
     this.elapsed+=Math.max(0,dt);
     let nearest:Effect|undefined,best=Infinity;
@@ -127,7 +127,7 @@ export class CampusStory{
       const d=Math.hypot(x-e.chapter.anchor[0],z-e.chapter.anchor[1]);
       if(d<e.chapter.radius&&d<best){best=d;nearest=e;}
       if(d<e.chapter.radius&&!e.active){e.active=true;e.age=0;}
-      e.group.visible=e.active&&d<110&&!this.reducedMotion;
+      e.group.visible=e.active&&d<110&&!this.reducedMotion&&(!revealed||revealed(e.chapter.anchor[0],e.chapter.anchor[1]));
       if(!e.active)continue;
       e.age+=Math.max(0,dt);
       if(!e.group.visible)continue;
