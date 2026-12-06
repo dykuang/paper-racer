@@ -175,7 +175,7 @@ export class CampusTour {
     this.viewButton.addEventListener('click', () => this.switchView());
     this.lensButton.type='button';
     this.lensButton.addEventListener('click',()=>{this.lensEnabled=!this.lensEnabled;this.syncUI();});
-    const replay=this.button(this.style.local?'重播纸艺展开':'纸艺展开',()=>{if(this.style.local){this.style.replay();this.setView('drive');if(this.auto&&!this.auto.completed)this.auto.paused=false;}else{this.setView('overview');if(!this.reducedMotion)this.startIntro();}});
+    const replay=this.button(this.style.local?'重播纸艺展开':'纸艺展开',()=>{if(this.style.local){this.style.replay();this.life.invalidate();if(this.view!=='drive')this.setView('drive');}else{this.setView('overview');if(!this.reducedMotion)this.startIntro();}});
     replay.disabled=this.reducedMotion&&!this.style.local;
     for(const b of [this.autoButton,this.pauseButton,this.cameraButton,this.rateButton,this.audioButton,this.collectionButton])b.type='button';
     this.autoButton.addEventListener('click',()=>this.toggleAuto());

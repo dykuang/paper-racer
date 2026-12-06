@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {TOUR_BOUNDS} from '../CampusTourData';
 import type {ShadowQuality} from '../../PaperLighting';
-import {ART_KINDS,cardAtlas,printedMap,type ArtKind} from './PrintedArt';
+import {ATLAS_GRID,ART_KINDS,cardAtlas,printedMap,type ArtKind} from './PrintedArt';
 import {CELL_SIZE,cellDistance,hingeProgress,RevealController,type RevealCell} from './RevealController';
 import {storybookPlan,type PiecePlan,type ShapeKind} from './StorybookPlan';
 import {paperPanels,type Panel} from './PaperMechanisms';
@@ -34,15 +34,43 @@ export function createCardGeometry(shape:ShapeKind,art:ArtKind){
   g.translate(0,0,-.5);
   const pos=g.getAttribute('position'),uv=g.getAttribute('uv'),i=ART_KINDS.indexOf(art);
   // Atlas padding prevents adjacent print cells bleeding at close range.
-  for(let j=0;j<uv.count;j++)uv.setXY(j,(i%3+.018+.964*(pos.getX(j)+.5))/3,(2-Math.floor(i/3)+.018+.964*pos.getY(j))/3);
-  uv.needsUpdate=true;return g;
+  const u=(x:number)=>(i%ATLAS_GRID+.018+.964*(x+.5))/ATLAS_GRID;
+  const v=(y:number)=>(ATLAS_GRID-1-Math.floor(i/ATLAS_GRID)+.018+.964*y)/ATLAS_GRID;
+  for(let j=0;j<uv.count;j++)uv.setXY(j,u(pos.getX(j)),v(pos.getY(j)));
+  // Printed rim runs inside the actual die-cut silhouette, not around the atlas
+  // rectangle. The hinge foot and vertical slot are folds, not cut edges.
+  const positions=Array.from(pos.array),normals=Array.from(g.getAttribute('normal').array),uvs=Array.from(uv.array);
+  const colors=Array.from({length:pos.count*3},()=>1);
+  const start=pos.count,area=pts.reduce((n,a,j)=>{const b=pts[(j+1)%pts.length]!;return n+a[0]*b[1]-a[1]*b[0];},0);
+  const ink=new THREE.Color(0x594329),lip=new THREE.Color(0xf5e5bb),muted=new THREE.Color(0x987452);
+  const vertex=(x:number,y:number,z:number,c:THREE.Color)=>{
+    positions.push(x,y,z);normals.push(0,0,Math.sign(z));uvs.push(u(Math.max(-.5,Math.min(.5,x))),v(Math.max(0,Math.min(1,y))));colors.push(c.r,c.g,c.b);
+  };
+  pts.forEach((a,j)=>{
+    const b=pts[(j+1)%pts.length]!,dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);
+    if(l<.002||(a[1]===0&&b[1]===0)||(shape.includes('-')&&a[0]===0&&b[0]===0))return;
+    const nx=-dy/l*Math.sign(area),ny=dx/l*Math.sign(area),w=Math.min(.012,l*.17),inner=nx-ny>0?lip:muted;
+    for(const z of [-.5,.5]){
+      const ax=a[0]+nx*w,ay=a[1]+ny*w,bx=b[0]+nx*w,by=b[1]+ny*w;
+      vertex(a[0],a[1],z,ink);vertex(b[0],b[1],z,ink);vertex(bx,by,z,inner);
+      vertex(a[0],a[1],z,ink);vertex(bx,by,z,inner);vertex(ax,ay,z,inner);
+    }
+  });
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  g.addGroup(start,positions.length/3-start,2);return g;
 }
 export function makeRevealCells(plans:readonly PiecePlan[]){
   const b=TOUR_BOUNDS,nx=Math.ceil(b.width/CELL_SIZE),nz=Math.ceil(b.depth/CELL_SIZE);
   const cells:Cell[]=[];
   for(let z=0;z<nz;z++)for(let x=0;x<nx;x++)cells.push({id:x+':'+z,minX:b.minX+x*CELL_SIZE,maxX:Math.min(b.maxX,b.minX+(x+1)*CELL_SIZE),minZ:b.minZ+z*CELL_SIZE,maxZ:Math.min(b.maxZ,b.minZ+(z+1)*CELL_SIZE),age:0,state:'flat',pieces:[],panels:[],lastAge:-1,lastOpen:false,shown:false});
   const at=(x:number,z:number)=>cells[Math.max(0,Math.min(nz-1,Math.floor((z-b.minZ)/CELL_SIZE)))*nx+Math.max(0,Math.min(nx-1,Math.floor((x-b.minX)/CELL_SIZE)))]!;
-  for(const p of plans)at(p.x,p.z).pieces.push(p);
+  for(const p of plans){
+    const c=at(p.x,p.z);c.pieces.push(p);
+    const cs=Math.abs(Math.cos(p.yaw)),sn=Math.abs(Math.sin(p.yaw)),rx=(cs*p.w+sn*p.d)/2,rz=(sn*p.w+cs*p.d)/2;
+    const e=c.extent??{minX:c.minX,maxX:c.maxX,minZ:c.minZ,maxZ:c.maxZ};
+    c.extent={minX:Math.min(e.minX,p.x-rx),maxX:Math.max(e.maxX,p.x+rx),minZ:Math.min(e.minZ,p.z-rz),maxZ:Math.max(e.maxZ,p.z+rz)};
+  }
   return {cells,at};
 }
 export function visibleProgress(cell:RevealCell,overview:boolean,index:number,big=false){
@@ -58,7 +86,8 @@ export class StorybookStyle{
   private readonly controller:RevealController;
   private readonly batches=new Map<string,Batch>();
   private readonly shadow?:THREE.InstancedMesh;
-  private readonly page:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
+  private readonly page:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial[]>;
+  private coloredTiles=0;
   private readonly pagePositions:Float32Array;
   private readonly pageUV:Float32Array;
   private overview=true;
@@ -74,40 +103,46 @@ export class StorybookStyle{
     const atlas=cardAtlas(quality==='low'?128:256);
     const face=new THREE.MeshStandardMaterial({map:atlas,roughness:1,metalness:0,side:THREE.DoubleSide});
     const edge=new THREE.MeshStandardMaterial({color:0xe7cda0,roughness:1});
+    const rim=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
     const capacities=new Map<string,{n:number;p:Panel}>();
     for(const p of plans)for(const panel of paperPanels(p,1)){
       const k=key(panel),entry=capacities.get(k);
       if(entry)entry.n++;else capacities.set(k,{n:1,p:panel});
     }
     for(const [k,{n,p}] of capacities){
-      const mesh=new THREE.InstancedMesh(createCardGeometry(p.shape,p.art),[face,edge],n);
+      const mesh=new THREE.InstancedMesh(createCardGeometry(p.shape,p.art),[face,edge,rim],n);
       mesh.name='storybook-'+k;mesh.count=0;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.batches.set(k,{mesh,count:0});this.world.add(mesh);
     }
     // The world page is a real horizontal mesh, not a screen overlay.
     const resolution=quality==='low'?2048:4096;
-    const sketch=new THREE.Mesh(new THREE.PlaneGeometry(b.width,b.depth),new THREE.MeshBasicMaterial({map:printedMap(resolution,false,plans)}));
-    sketch.rotation.x=-Math.PI/2;sketch.position.set(b.x,-.025,b.z);sketch.name='storybook-sketch-page';this.world.add(sketch);
     for(const [extra,y,h,color] of [[36,-16.5,9,0xa68a69],[18,-8,8,0xe9dfc8],[0,-2.04,4,0xd6c6a1]] as const){
       const slab=new THREE.Mesh(new THREE.BoxGeometry(b.width+extra,h,b.depth+extra),new THREE.MeshStandardMaterial({color,roughness:1}));slab.position.set(b.x,y,b.z);this.world.add(slab);
     }
-    // One dynamic mesh for revealed page tiles; global UVs share the same print.
+    // A single coplanar, non-overlapping tile mesh with two material groups.
+    // The atlas UVs remain world-aligned; no overlaid planes can z-fight.
     this.pagePositions=new Float32Array(this.cells.length*18);this.pageUV=new Float32Array(this.cells.length*12);
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.BufferAttribute(this.pagePositions,3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('uv',new THREE.BufferAttribute(this.pageUV,2).setUsage(THREE.DynamicDrawUsage));
     geo.setDrawRange(0,0);
-    this.page=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:printedMap(resolution,true,plans),side:THREE.DoubleSide}));
-    this.page.name='storybook-explored-page';this.page.frustumCulled=false;this.world.add(this.page);
+    this.page=new THREE.Mesh(geo,[false,true].map(colored=>new THREE.MeshBasicMaterial({map:printedMap(resolution,colored,plans),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
+    this.page.name='storybook-printed-page';this.page.frustumCulled=false;this.world.add(this.page);
     if(quality!=='low'){
-      const shadowGeo=new THREE.CircleGeometry(.5,20);shadowGeo.rotateX(-Math.PI/2);
-      const mat=new THREE.MeshBasicMaterial({color:0x66512e,transparent:true,opacity:.18,depthWrite:false});
+      const shadowGeo=new THREE.PlaneGeometry(1,1);shadowGeo.rotateX(-Math.PI/2);
+      const size=32,data=new Uint8Array(size*size*4);
+      for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        const i=(y*size+x)*4,r=Math.hypot((x+.5)/size*2-1,(y+.5)/size*2-1);
+        data[i]=data[i+1]=data[i+2]=255;data[i+3]=Math.round(255*Math.max(0,1-r)**1.5);
+      }
+      const map=new THREE.DataTexture(data,size,size);map.needsUpdate=true;map.magFilter=map.minFilter=THREE.LinearFilter;
+      const mat=new THREE.MeshBasicMaterial({map,color:0x66512e,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3});
       this.shadow=new THREE.InstancedMesh(shadowGeo,mat,plans.length);this.shadow.name='storybook-contact-shadows';this.shadow.count=0;this.shadow.frustumCulled=false;this.world.add(this.shadow);
     }
   }
   inspect(){
     const counts={flat:0,unfolding:0,open:0};
     for(const c of this.cells)counts[c.state]++;
-    return {...counts,overview:this.overview,tiles:this.page.geometry.drawRange.count/6,cards:[...this.batches.values()].reduce((n,b)=>n+b.mesh.count,0),shadows:this.shadow?.count??0};
+    return {...counts,overview:this.overview,tiles:this.coloredTiles,cards:[...this.batches.values()].reduce((n,b)=>n+b.mesh.count,0),shadows:this.shadow?.count??0};
   }
   replay(){this.controller.reset();this.dirty=this.groundDirty=true;}
   finish(){}
@@ -120,15 +155,20 @@ export class StorybookStyle{
     this.dirty ||= changes.changed;this.groundDirty ||= changes.groundChanged;
   }
   private updateGround(){
-    const b=TOUR_BOUNDS;let i=0;
-    for(const c of this.cells){
-      if(!this.overview&&c.state==='flat')continue;
-      const a=c.minX,d=c.maxX,z=c.minZ,w=c.maxZ;
-      for(const [x,y] of [[a,z],[a,w],[d,z],[d,z],[a,w],[d,w]]){
-        this.pagePositions.set([x,-.019,y],i*3);this.pageUV.set([(x-b.minX)/b.width,1-(y-b.minZ)/b.depth],i*2);i++;
+    const b=TOUR_BOUNDS,geo=this.page.geometry;let i=0;geo.clearGroups();
+    for(const colored of [false,true]){
+      const start=i;
+      for(const c of this.cells){
+        if((this.overview||c.state!=='flat')!==colored)continue;
+        const a=c.minX,d=c.maxX,z=c.minZ,w=c.maxZ;
+        for(const [x,y] of [[a,z],[a,w],[d,z],[d,z],[a,w],[d,w]]){
+          this.pagePositions.set([x,0,y],i*3);this.pageUV.set([(x-b.minX)/b.width,1-(y-b.minZ)/b.depth],i*2);i++;
+        }
       }
+      if(i>start)geo.addGroup(start,i-start,colored?1:0);
+      if(colored)this.coloredTiles=(i-start)/6;
     }
-    this.page.geometry.attributes.position.needsUpdate=true;this.page.geometry.attributes.uv.needsUpdate=true;this.page.geometry.setDrawRange(0,i);this.groundDirty=false;
+    geo.attributes.position.needsUpdate=true;geo.attributes.uv.needsUpdate=true;geo.setDrawRange(0,i);this.groundDirty=false;
   }
   render(camera:THREE.Vector3){
     if(this.groundDirty)this.updateGround();

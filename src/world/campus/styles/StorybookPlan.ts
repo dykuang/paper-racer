@@ -50,9 +50,9 @@ export function blockPlan(b:CampusBlock):PiecePlan[]{
     }
     case 'music':add(0,0,b.width*.90,b.depth*.92,b.height*.64,'wall',0,'polygon',undefined,ellipse(12));bar(0,0,.44,.49,.83,'wall');break;
     case 'canteen':add(0,-b.depth*.08,b.width*.94,b.depth*.80,b.height*.82,'red',0,'polygon',undefined,ellipse(10));bar(0,.27,.78,.28,.60);break;
-    case 'statue':add(0,0,b.width*.70,b.depth*.42,4.5,'wall');add(0,0,b.width*.62,.28,b.height-4.5,'pier',0,'flap','statue');result[result.length-1]!.base=4.5;break;
+    case 'statue':add(0,0,b.width*.70,b.depth*.42,4.5,'wall');add(0,0,b.width*.62,.28,b.height-4.5,'statue',0,'flap','statue');result[result.length-1]!.base=4.5;break;
     case 'academician':for(const s of [-1,1])bar(s*.24,-.06,.43,.68,.77,'wall');break;
-    case 'jinyuan':bar(0,0,.97,.97,1,'red');break;
+    case 'jinyuan':bar(0,0,.97,.97,1,'tower');break;
     case 'jinfood':bar(0,0,.97,.97,1,'red');bar(0,.48,.34,.03,.38,'blue');break;
     case 'tongyuan':bar(0,0,1,1,1,'wall');break;
     case 'dorm':bar(0,0,1,1,1,'wall');break;
@@ -66,16 +66,16 @@ export function storybookPlan(){
   for(const l of LANDMARKS){
     if(l.id==='teaching'){
       const n=Math.ceil(TEACH_LENGTH/30),w=TEACH_LENGTH/n;
-      for(let i=0;i<n;i++)put({id:'teaching-section-'+i,...localPoint(l,-TEACH_LENGTH/2+(i+.5)*w,0),yaw:l.yaw,w,d:TEACH_DEPTH,h:l.height-TEACH_CLEAR_HEIGHT,art:'blue',kind:'box'},TEACH_CLEAR_HEIGHT);
+      for(let i=0;i<n;i++)put({id:'teaching-section-'+i,...localPoint(l,-TEACH_LENGTH/2+(i+.5)*w,0),yaw:l.yaw,w,d:TEACH_DEPTH,h:l.height-TEACH_CLEAR_HEIGHT,art:'teaching',kind:'box'},TEACH_CLEAR_HEIGHT);
       TEACH_PIERS.forEach((p,i)=>put({id:'teaching-pier-'+i,...localPoint(l,p.x,p.z),yaw:l.yaw,w:2.1,d:2.1,h:TEACH_CLEAR_HEIGHT,art:'pier',kind:'box'}));
     }else if(l.id==='rainbow'){
       put({id:'rainbow-arch',x:l.x,z:l.z,yaw:l.yaw,w:GATE_SPAN,d:2.8,h:GATE_RISE,art:'arch',kind:'flap',shape:'arch'});
-    }else put({id:l.id,x:l.x,z:l.z,yaw:l.yaw,w:BOOK_WING_WIDTH,d:BOOK_WING_DEPTH,h:l.height,art:'blue',kind:'box'});
+    }else put({id:l.id,x:l.x,z:l.z,yaw:l.yaw,w:BOOK_WING_WIDTH,d:BOOK_WING_DEPTH,h:l.height,art:'book',kind:'box'});
   }
   put({id:'book-connector',...BOOK_CONNECTOR,w:BOOK_CONNECTOR.width,d:BOOK_CONNECTOR.depth,h:4.1,art:'wall',kind:'box'});
   put({id:'north-gate-header',...NORTH_GATE,yaw:0,w:29,d:1.25,h:1.4,art:'wall',kind:'flap'},6.3);
   CAMPUS_TREES.forEach((t,i)=>put({id:'tree-'+i,x:t.x,z:t.z,yaw:t.yaw,w:t.size*.78,d:.14,h:t.size,art:'tree',kind:'cross',shape:t.variant%3===0?'pine':'tree'}));
   HILLS.forEach(p=>{for(let i=-2;i<=2;i++){const f=1-Math.abs(i)*.19;put({id:p.id+'-sail-'+i,x:p.x,z:p.z+i*p.rz*.25,yaw:0,w:p.rx*1.8*f,d:.5,h:p.height*f,art:'hill',kind:'flap',shape:'hill'});}});
-  STREET_PROPS.forEach((p,i)=>put({id:'street-'+i,x:p.x,z:p.z,yaw:p.yaw,w:p.kind==='lamp'?1.8:2.3,d:.15,h:p.kind==='lamp'?4.2:p.kind==='bench'?1.1:1.05,art:p.kind==='planter'?'tree':'pier',kind:p.kind==='planter'?'cross':'flap',shape:p.kind==='lamp'?'lamp':p.kind==='planter'?'hedge':'rect'}));
+  STREET_PROPS.forEach((p,i)=>put({id:'street-'+i,x:p.x,z:p.z,yaw:p.yaw,w:p.kind==='lamp'?1.8:2.3,d:.15,h:p.kind==='lamp'?4.2:p.kind==='bench'?1.1:1.05,art:p.kind==='planter'?'hedge':p.kind==='lamp'?'lamp':'bench',kind:p.kind==='planter'?'cross':'flap',shape:p.kind==='lamp'?'lamp':p.kind==='planter'?'hedge':'rect'}));
   return out;
 }

@@ -1,5 +1,6 @@
 export type RevealState='flat'|'unfolding'|'open';
-export type RevealCell={id:string;minX:number;maxX:number;minZ:number;maxZ:number;age:number;state:RevealState};
+export type RevealBounds={minX:number;maxX:number;minZ:number;maxZ:number};
+export type RevealCell=RevealBounds&{id:string;age:number;state:RevealState;extent?:RevealBounds};
 export const CELL_SIZE=72;
 export function hingeProgress(age:number,delay=0,duration=.26):number{
   const t=age-delay;
@@ -10,7 +11,7 @@ export function hingeProgress(age:number,delay=0,duration=.26):number{
   return 1+.12*Math.exp(-7*q)*Math.sin(q*2*Math.PI*5);
 }
 export function cellDistance(c:RevealCell,x:number,z:number){
-  return Math.hypot(Math.max(c.minX-x,0,x-c.maxX),Math.max(c.minZ-z,0,z-c.maxZ));
+  const e=c.extent??c;return Math.hypot(Math.max(e.minX-x,0,x-e.maxX),Math.max(e.minZ-z,0,z-e.maxZ));
 }
 export class RevealController{
   private active=new Set<RevealCell>();

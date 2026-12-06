@@ -1,6 +1,7 @@
+import {ART_KINDS,ATLAS_GRID} from '../src/world/campus/styles/PrintedArt';
 import {describe,it,expect,vi} from 'vitest';
 import * as THREE from 'three';
-import {RevealController,hingeProgress,type RevealCell} from '../src/world/campus/styles/RevealController';
+import {RevealController,hingeProgress,cellDistance,type RevealCell} from '../src/world/campus/styles/RevealController';
 import {paperPanels,foldAngle} from '../src/world/campus/styles/PaperMechanisms';
 import {storybookPlan,blockPlan,type PiecePlan} from '../src/world/campus/styles/StorybookPlan';
 import {createCardGeometry,makeRevealCells,visibleProgress} from '../src/world/campus/styles/StorybookStyle';
@@ -66,9 +67,15 @@ describe('M6 storybook exploration',()=>{
     for(let i=0;i<f.length;i++)expect(new THREE.Vector3().setFromMatrixScale(f[i]!.matrix).distanceTo(new THREE.Vector3().setFromMatrixScale(o[i]!.matrix))).toBeLessThan(1e-7);
     for(const r of o.slice(4)){const apex=new THREE.Vector3(0,1,0).applyMatrix4(r.matrix);expect(apex.x).toBeCloseTo(0);expect(apex.z).toBeCloseTo(0);expect(apex.y).toBeCloseTo(4.035);}
   });
+  it('uses extended piece bounds for large card triggers without changing the page tile',()=>{
+    const p={...piece,x:0,z:0,w:250,d:10};const grid=makeRevealCells([p]),c=grid.at(0,0);
+    expect(c.maxX-c.minX).toBeLessThanOrEqual(72);expect(cellDistance(c,120,0)).toBe(0);
+    new RevealController(grid.cells).update(120,0,0,.01);expect(c.state).toBe('unfolding');
+  });
   it('extrudes real stock and confines face UVs to one shared atlas cell',()=>{
     const g=createCardGeometry('tree-left','tree');g.computeBoundingBox();expect(g.boundingBox!.min.z).toBeCloseTo(-.5);expect(g.boundingBox!.max.z).toBeCloseTo(.5);
-    const uv=g.getAttribute('uv');for(let i=0;i<uv.count;i++){expect(uv.getX(i)).toBeGreaterThanOrEqual(1/3);expect(uv.getX(i)).toBeLessThanOrEqual(2/3);}
+    const uv=g.getAttribute('uv'),col=ART_KINDS.indexOf('tree')%ATLAS_GRID;for(let i=0;i<uv.count;i++){expect(uv.getX(i)).toBeGreaterThanOrEqual(col/ATLAS_GRID);expect(uv.getX(i)).toBeLessThanOrEqual((col+1)/ATLAS_GRID);}
+    expect(g.groups.some(x=>x.materialIndex===2&&x.count>0)).toBe(true);expect(g.getAttribute('color').count).toBe(g.getAttribute('position').count);
     g.dispose();
   });
   it('shared geometry, material and atlas are disposed once by the existing scene owner',()=>{
