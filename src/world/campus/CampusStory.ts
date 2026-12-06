@@ -28,10 +28,14 @@ const info:Record<string,StoryInfo>={
 };
 export function guideText(p:Point):string{
   if(info[p.id])return info[p.id]!.text;
-  if(p.id.includes('haiqin')||p.name.includes('海琴'))return '红墙绿瓦、纸片屋顶和层叠窗格组成海琴建筑群。';
+  if(p.id.startsWith('haiqin-')){
+    const detail:Record<string,string>={'1':'南北两翼与连接部分形成不同的纸片层次。','2':'紧邻逸仙大道北缘，留意庭院和内侧连接。','3':'与北侧开敞大草坪相邻，观察庭院与楼翼。','4':'较深的内院及折线连接形成复杂的剪纸轮廓。','5':'位于导览南侧回转附近，观察楼体与两侧道路。','6':'多边形主体和两侧楼翼构成独特轮廓。'};
+    return '海琴楼群 · '+(detail[p.id.split('-').pop()!]??'观察纸片屋面、窗格和庭院。');
+  }
+  if(p.name.includes('海琴'))return '红墙绿瓦、纸片屋顶和层叠窗格组成海琴建筑群。';
   if(p.name.includes('瀚林')||p.name.includes('翰林'))return '沿翰林路观察楼群的庭院、连廊与折纸屋面。';
-  if(p.name.includes('孙中山'))return '交叉剪纸轮廓与层叠石台表现校园雕像。';
-  if(p.name.includes('体育')||p.name.includes('操场'))return '沿校园运动区观察场馆、场地和坡屋面。';
+  if(p.name.includes('孙中山'))return '观察孙中山雕像的衣襟、手势、立体轮廓与层叠石台。';
+  if(p.name.includes('体育')||p.name.includes('操场'))return '沿校园运动区观察抬升的操场台地、场馆、跑道与坡屋面。';
   if(p.name.includes('天琴'))return '天琴中心位于琴湖西南侧，三翼建筑从中央连接体向北及东南、西南展开。';
   if(p.name.includes('桐园'))return '琴湖北侧的错列宿舍与山林相邻。';
   if(p.name.includes('音乐厅'))return '音乐厅以圆形建筑轮廓和层叠屋面呈现。';
@@ -40,7 +44,7 @@ export function guideText(p:Point):string{
 }
 export type Chapter={point:Point;anchor:[number,number];kind:StoryKind;radius:number};
 export const STORY_CHAPTERS:Chapter[]=GUIDE_POINTS.filter(p=>
-  p.id in info||p.id.startsWith('district-')||/孙中山|体育馆|院士楼|天琴中心|音乐厅|若海食堂/.test(p.name)
+  p.id in info||p.id.startsWith('haiqin-')||p.id.startsWith('district-')||/孙中山|体育馆|院士楼|天琴中心|音乐厅|若海食堂/.test(p.name)
 ).map(point=>({point,anchor:nearestTourPoint(point.x,point.z).point,kind:info[point.id]?.kind??(point.name.includes('体育')?'flags':'garden'),radius:48}));
 export const STAMP_KEY='paper-racer:campus-stamps:v1';
 export function loadStamps(storage:Pick<Storage,'getItem'>):Set<string>{
@@ -126,7 +130,8 @@ export class CampusStory{
     let nearest:Effect|undefined,best=Infinity;
     for(const e of this.effects){
       const d=Math.hypot(x-e.chapter.anchor[0],z-e.chapter.anchor[1]);
-      if(d<e.chapter.radius&&d<best){best=d;nearest=e;}
+      const score=d+(e.chapter.point.id.startsWith('district-')?18:0)+Math.min(18,Math.hypot(x-e.chapter.point.x,z-e.chapter.point.z)*.08);
+      if(d<e.chapter.radius&&score<best){best=score;nearest=e;}
       if(d<e.chapter.radius&&!e.active){e.active=true;e.age=0;}
       e.group.visible=e.active&&d<110&&!this.reducedMotion&&(!revealed||revealed(e.chapter.anchor[0],e.chapter.anchor[1]));
       if(!e.active)continue;

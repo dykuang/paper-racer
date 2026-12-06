@@ -492,3 +492,41 @@ html[data-motion="reduced"] .screen {animation:none!important;}
 .campus-style-art.storybook i{background:repeating-linear-gradient(0deg,#b54b36 0 7px,#f5e5bb 8px 15px);border:2px solid #594329;box-shadow:3px 2px 0 #f5e5bb;transform:skewY(-9deg) rotate(-8deg)}
 .campus-style-art.storybook i:nth-child(3){background:repeating-linear-gradient(45deg,#376a3f 0 8px,#d8ae50 9px 11px);clip-path:polygon(50% 0,100% 80%,60% 80%,60% 100%,40% 100%,40% 80%,0 80%)}
 @media(max-width:540px){.campus-style-choices{grid-template-columns:1fr}.campus-style-art{height:76px}.campus-style-sheet{padding:10px}}
+
+/* Campus map: readable transparent ink, not an opaque dashboard. Drag/orbit
+   events pass through the map itself; only the compact controls intercept. */
+.campus-tour-map{width:min(32vw,330px,calc((100vh - 220px)*1.3));min-width:170px;padding:5px 7px;background:rgba(248,242,229,.25);border-color:#bcb39f55;box-shadow:none;pointer-events:none}
+.campus-tour-map canvas{pointer-events:none;filter:drop-shadow(0 1px 1px #fff8)}
+.campus-map-header{display:flex;align-items:center;justify-content:space-between;gap:5px;text-shadow:0 1px 2px #fff}
+.campus-map-header button{width:auto;margin:0;padding:3px 5px;font-size:10px;background:#f8f2e5b8;pointer-events:auto}
+.campus-map-navigation{pointer-events:auto}
+.campus-map-navigation select,.campus-map-navigation button{background:#f8f2e5bf}
+@media(max-width:640px){.campus-tour-map{width:35vw;min-width:0;max-width:180px;padding:3px;top:228px}.campus-map-header{flex-wrap:wrap;gap:2px}.campus-map-header small{font-size:10px}.campus-map-header button{font-size:9px}}
+@media(max-height:480px) and (orientation:landscape){.campus-tour-map{top:115px;width:min(23vw,calc((100vh - 180px)*1.1));min-width:100px}.campus-map-navigation select,.campus-map-navigation button{padding:3px;font-size:10px}}
+
+.campus-condition-selects{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 14px}
+.campus-condition-selects select{width:100%;min-width:0}
+.campus-condition-label{color:#684e37;font-weight:700}
+.campus-condition-panel{pointer-events:auto;position:absolute;z-index:16;right:12px;top:142px;display:grid;gap:8px;background:#f8f2e5f5;border:1px solid #bcb39f;border-radius:6px;padding:10px;min-width:175px}
+.campus-condition-panel label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.campus-condition-panel select{flex:1;max-width:120px;padding:5px;background:#fff9eb;color:#343735;border:1px solid #bcb39f;border-radius:4px}
+.campus-photo-mode .campus-condition-panel{display:none!important}
+@media(max-width:640px){.campus-condition-panel{top:228px;right:8px}.campus-condition-selects{gap:4px}.campus-condition-selects select{padding:5px;font-size:12px}}
+@media(max-height:480px) and (orientation:landscape){.campus-condition-panel{top:100px;max-height:calc(100vh - 115px);overflow:auto}}
+
+/* M6.3/6.4 compact mobile controls and chapter hierarchy */
+.campus-chapter-label{font:700 10px var(--mono);color:#9a6842;letter-spacing:.06em}
+.campus-tour-actions{align-items:center}
+@media(max-width:640px){
+ .campus-tour-heading{max-width:calc(100% - 16px);gap:2px}
+ .campus-tour-actions{max-height:128px;overflow:auto;overscroll-behavior:contain;gap:4px}
+ .campus-tour-actions button{font-size:11px;padding:5px 6px}
+ .campus-story-card{max-height:min(35vh,calc(100vh - 390px));min-height:0}
+ .campus-tour-map{max-height:calc(100vh - 350px);overflow:auto}
+ .campus-condition-panel{max-width:calc(100vw - 16px)}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .campus-tour-actions{max-height:105px;overflow:auto;max-width:65%}
+ .campus-story-card{top:110px;max-height:40vh}
+ .campus-tour-map{top:115px;max-height:calc(100vh - 130px);overflow:auto}
+}
