@@ -1,6 +1,7 @@
+import {campusGroundHeight} from './CampusGround';
 import * as THREE from 'three';
 import {createPaperMaterial} from '../PaperMaterial';
-import {CAMPUS_TREES,HAIQIN_LAWN,insideOpenSpace,insidePatch,insideEnvironment,roadsideStations,SPORTS_FIELD,SPORTS_ELEVATION,BASKETBALL_TERRACE,BASKETBALL_ELEVATION,type CampusBlock} from './CampusEnvironmentData';
+import {CAMPUS_TREES,HAIQIN_LAWN,insideOpenSpace,insidePatch,insideEnvironment,roadsideStations,SPORTS_FIELD,SPORTS_ELEVATION,BASKETBALL_TERRACE,BASKETBALL_ELEVATION,SPORTS_APRON,BASKETBALL_APRON,type CampusBlock} from './CampusEnvironmentData';
 import {insideLandmark} from './CampusLandmarkData';
 import {TOUR_BOUNDS,tourRoadDistance} from './CampusTourData';
 import {STREET_PROPS} from './CampusStreetScenery';
@@ -47,7 +48,7 @@ export function createGardenDetails(){
   const batch=(name:string,geo:THREE.BufferGeometry,mat:THREE.Material|THREE.Material[],items:{x:number;y:number;z:number;w:number;h:number;d:number;yaw:number}[])=>{
     if(!items.length){geo.dispose();return;}
     const mesh=new THREE.InstancedMesh(geo,mat,items.length);mesh.name=name;
-    items.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.set(p.w,p.h,p.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+    items.forEach((p,i)=>{dummy.position.set(p.x,p.y+campusGroundHeight(p.x,p.z),p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.set(p.w,p.h,p.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
     mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.receiveShadow=true;root.add(mesh);
   };
   const grass=GARDEN_DETAILS.filter(p=>p.kind==='grass'),flowers=GARDEN_DETAILS.filter(p=>p.kind==='flower');
@@ -62,57 +63,44 @@ export function createGardenDetails(){
   }
   return root;
 }
-/** Raised field terrace stays inside the original sports collision footprint.
- * Top is the existing track/football pitch. No change to road or vehicle grade. */
-export function createSportsTerrace(topMaterial?:THREE.Material){
-  const b=SPORTS_FIELD,g=new THREE.Group();g.name='campus-sports-terrace';g.position.set(b.x,0,b.z);g.rotation.y=b.yaw;
-  const layers=5,step=SPORTS_ELEVATION/layers;
-  const mats=[0x9d8b68,0xa79d76,0xaaa67c,0x94a572,0x8fa36b].map(c=>createPaperMaterial('cardstock',c));
-  for(let i=0;i<layers;i++){
-    const f=1-i*.009;
-    const width=b.width*f,depth=b.depth*f,notch=b.width*.065,notchDepth=b.depth*.105;
-    const m=new THREE.Mesh(new THREE.BoxGeometry(width-notch,step,depth),mats[i]!);
-    m.position.set(notch/2,(i+.5)*step,0);m.name='sports-retaining-layer-'+i;m.receiveShadow=true;g.add(m);
-    const side=new THREE.Mesh(new THREE.BoxGeometry(notch,step,depth-notchDepth),mats[i]!);
-    side.position.set(-width/2+notch/2,(i+.5)*step,notchDepth/2);g.add(side);
-  }
-  // A narrow stepped access strip within the reserved footprint.
-  const stairs=new THREE.Group();stairs.name='sports-terrace-stairs';
-  const count=12,stepMat=mats[0]!;
-  for(let i=0;i<count;i++){
-    const h=SPORTS_ELEVATION*(i+1)/count;
-    const m=new THREE.Mesh(new THREE.BoxGeometry(b.width*.065,h,b.depth*.008),stepMat);
-    m.position.set(-b.width*.4675,h/2,-b.depth*.48+(i+.5)*b.depth*.008);stairs.add(m);
-  }g.add(stairs);
-  if(topMaterial){
-    const w=b.width*.964,d=b.depth*.964,geo=new THREE.PlaneGeometry(w,d);geo.rotateX(-Math.PI/2);
-    const pos=geo.getAttribute('position'),uv=geo.getAttribute('uv'),bounds=TOUR_BOUNDS;
-    for(let i=0;i<uv.count;i++){const x=pos.getX(i),z=pos.getZ(i),wx=b.x+x*Math.cos(b.yaw)+z*Math.sin(b.yaw),wz=b.z-x*Math.sin(b.yaw)+z*Math.cos(b.yaw);
-      uv.setXY(i,(wx-bounds.minX)/bounds.width,1-(wz-bounds.minZ)/bounds.depth);}
-    uv.needsUpdate=true;const top=new THREE.Mesh(geo,topMaterial);top.position.y=SPORTS_ELEVATION+.02;top.name='sports-terrace-printed-pitch';g.add(top);
-  }
-  return g;
+// Flat playing surface, continuous grassy embankment. The perimeter drops
+// linearly from the crest to the surrounding ground, with no vertical cliff.
+export function slopeElevation(dx:number,dz:number,w:number,d:number,height:number,apron:{x:number;z:number}){
+  const t=Math.max(0,(Math.abs(dx)-w/2)/apron.x,(Math.abs(dz)-d/2)/apron.z);
+  return height*Math.max(0,1-t);
 }
-
-export function createBasketballTerrace(topMaterial?:THREE.Material){
-  const p=BASKETBALL_TERRACE,g=new THREE.Group();g.name='campus-basketball-terrace';g.position.set(p.x,0,p.z);
-  const mats=[0x9e8d76,0xb2a387,0xbab29b,0x8fa36b].map(c=>createPaperMaterial('cardstock',c));
-  const height=BASKETBALL_ELEVATION,w=p.rx*2,d=p.rz*2;
-  for(let i=0;i<4;i++){
-    const m=new THREE.Mesh(new THREE.BoxGeometry(w-3,height/4,d),mats[i]!);
-    m.position.set(1.5,(i+.5)*height/4,0);m.name='basketball-retaining-layer-'+i;m.receiveShadow=true;g.add(m);
-    const edge=new THREE.Mesh(new THREE.BoxGeometry(3,height/4,d-20),mats[i]!);
-    edge.position.set(-w/2+1.5,(i+.5)*height/4,10);g.add(edge);
+function createFieldSlope(name:string,x:number,z:number,w:number,d:number,height:number,apron:{x:number;z:number},topMaterial?:THREE.Material){
+  const g=new THREE.Group();g.name=name;g.position.set(x,0,z);
+  const pos:number[]=[],colors:number[]=[],uv:number[]=[];
+  const b=TOUR_BOUNDS,green=new THREE.Color(0x8fa46d),toe=new THREE.Color(0xa9b98b);
+  const point=(u:number,v:number)=>{const y=slopeElevation(u,v,w,d,height,apron),c=toe.clone().lerp(green,y/height);pos.push(u,y,v);colors.push(c.r,c.g,c.b);uv.push((x+u-b.minX)/b.width,1-(z+v-b.minZ)/b.depth);};
+  const xs=[-w/2-apron.x,-w/2-apron.x*.75,-w/2-apron.x*.5,-w/2-apron.x*.25,-w/2,w/2,w/2+apron.x*.25,w/2+apron.x*.5,w/2+apron.x*.75,w/2+apron.x];
+  const zs=[-d/2-apron.z,-d/2-apron.z*.75,-d/2-apron.z*.5,-d/2-apron.z*.25,-d/2,d/2,d/2+apron.z*.25,d/2+apron.z*.5,d/2+apron.z*.75,d/2+apron.z];
+  for(let i=1;i<xs.length;i++)for(let j=1;j<zs.length;j++){
+    const a=xs[i-1]!,c=xs[i]!,q=zs[j-1]!,v=zs[j]!;
+    point(a,q);point(a,v);point(c,q);point(c,q);point(a,v);point(c,v);
   }
-  const stairs=new THREE.Group();stairs.name='basketball-access-stairs';
-  for(let i=0;i<16;i++){
-    const h=height*(i+1)/16,m=new THREE.Mesh(new THREE.BoxGeometry(3,h,1.25),mats[0]!);
-    m.position.set(-w/2+1.5,h/2,-d/2+(i+.5)*1.25);stairs.add(m);
-  }g.add(stairs);
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));mesh.name=name+'-continuous-grass-slope';mesh.receiveShadow=true;g.add(mesh);
   if(topMaterial){
-    const geo=new THREE.PlaneGeometry(w-3,d);geo.rotateX(-Math.PI/2);geo.translate(1.5,0,0);
-    const pos=geo.getAttribute('position'),uv=geo.getAttribute('uv'),bounds=TOUR_BOUNDS;
-    for(let i=0;i<uv.count;i++)uv.setXY(i,(p.x+pos.getX(i)-bounds.minX)/bounds.width,1-(p.z+pos.getZ(i)-bounds.minZ)/bounds.depth);
-    uv.needsUpdate=true;const top=new THREE.Mesh(geo,topMaterial);top.position.y=height+.02;top.name='basketball-terrace-printed-courts';g.add(top);
-  }return g;
+    const topGeo=new THREE.PlaneGeometry(w,d);topGeo.rotateX(-Math.PI/2);
+    const p=topGeo.getAttribute('position'),t=topGeo.getAttribute('uv');
+    for(let i=0;i<t.count;i++)t.setXY(i,(x+p.getX(i)-b.minX)/b.width,1-(z+p.getZ(i)-b.minZ)/b.depth);
+    t.needsUpdate=true;const top=new THREE.Mesh(topGeo,topMaterial);top.position.y=height+.02;top.name=name+'-printed-pitch';g.add(top);
+  }
+  // Pedestrian access follows the long southern slope, rather than a tall
+  // retaining wall. Shallow treads are visual only; playing areas remain flat.
+  const steps=new THREE.Group();steps.name=name+'-stairs';const stepMat=createPaperMaterial('cardstock',0xc9bda1);
+  const n=24;
+  for(let i=0;i<n;i++){
+    const h=height*(i+1)/n,len=apron.z/n;
+    const step=new THREE.Mesh(new THREE.BoxGeometry(2.4,.12,len),stepMat);
+    step.position.set(-w*.46,h-.06,d/2+apron.z-(i+.5)*len);steps.add(step);
+  }g.add(steps);return g;
+}
+export function createSportsTerrace(topMaterial?:THREE.Material){
+  const b=SPORTS_FIELD;return createFieldSlope('campus-sports-terrace',b.x,b.z,b.width,b.depth,SPORTS_ELEVATION,SPORTS_APRON,topMaterial);
+}
+export function createBasketballTerrace(topMaterial?:THREE.Material){
+  const p=BASKETBALL_TERRACE;return createFieldSlope('campus-basketball-terrace',p.x,p.z,p.rx*2,p.rz*2,BASKETBALL_ELEVATION,BASKETBALL_APRON,topMaterial);
 }

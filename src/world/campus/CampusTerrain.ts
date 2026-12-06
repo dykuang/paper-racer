@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { TOUR_BOUNDS } from './CampusTourData';
-import { HILLS, LAKES, OPEN_SPACES, YIN_PARK, SHORE_X, shoreLine, insidePatch, type Patch } from './CampusEnvironmentData';
+import { HILLS, LAKES, OPEN_SPACES, YIN_PARK, SHORE_X, shoreLine, insidePatch, MAIN_LAKE_WATER_Y, type Patch } from './CampusEnvironmentData';
 
 // Die-cut nested paper contours: a relief assembled from sheets, never a smooth mesh.
 function outline(rx:number,rz:number,phase:number) {
@@ -28,14 +28,15 @@ function hill(g:THREE.Group,p:Patch,mats:THREE.Material[],edge:THREE.Material,in
   }
 }
 function lake(g:THREE.Group,p:Patch,mat:THREE.Material[],edge:THREE.Material,wave:THREE.Material,index:number) {
+  const level=p.id==='ruohai'?MAIN_LAKE_WATER_Y-.325:0;
   for(let i=0;i<3;i++){
-    const f=1-i*(p.outline?.028:.105);
+    const f=p.id==='ruohai'?1:1-i*(p.outline?.028:.105);
     const shape=p.outline?new THREE.Shape(p.outline.map(([x,z])=>new THREE.Vector2((x-p.x)*f,-(z-p.z)*f))):outline(p.rx*f,p.rz*f,index*.9);
-    const m=sheet(g,shape,p.x,p.z,.035+i*.10,.09,mat[i]!,edge);
+    const m=sheet(g,shape,p.x,p.z,level+.035+i*.10,.09,mat[i]!,edge);
     if(p.outline)m.name=(p.id==='ruohai'?'main-lake':p.id==='wushui'?'qin-lake':p.id)+'-layer-'+i;
   }
   if(p.outline){
-    const points=p.outline.map(([x,z])=>new THREE.Vector3(x,.045,z));
+    const points=p.outline.map(([x,z])=>new THREE.Vector3(x,p.id==='ruohai'?0.015:.045,z));
     const geo=new THREE.BufferGeometry().setFromPoints(points);
     const bank=new THREE.LineLoop(geo,new THREE.LineBasicMaterial({color:0xf1e1bc}));
     bank.name=(p.id==='ruohai'?'main-lake':p.id==='wushui'?'qin-lake':p.id)+'-shoreline';g.add(bank);
@@ -46,7 +47,7 @@ function lake(g:THREE.Group,p:Patch,mat:THREE.Material[],edge:THREE.Material,wav
     const x=col*p.rx*.21+(row%2)*p.rx*.06,z=row*p.rz*.21;
     if(p.outline){if(!insidePatch(p,p.x+x-p.rx*.075,p.z+z)||!insidePatch(p,p.x+x+p.rx*.075,p.z+z+1))continue;}
     else if((x/p.rx)**2+(z/p.rz)**2>.42)continue;
-    points.push(p.x+x-p.rx*.065,.35,p.z+z,p.x+x+p.rx*.065,.35,p.z+z+1);
+    points.push(p.x+x-p.rx*.065,level+.35,p.z+z,p.x+x+p.rx*.065,level+.35,p.z+z+1);
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
   g.add(new THREE.LineSegments(geo,wave));

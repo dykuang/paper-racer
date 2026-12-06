@@ -1,3 +1,4 @@
+import {campusGroundHeight} from './CampusGround';
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { CAMPUS_TREES,insideOpenSpace,insideEnvironment,roadsideStations } from './CampusEnvironmentData';
@@ -48,7 +49,7 @@ export function createStreetScenery(){
   for(const [key,parts] of Object.entries(lists)){
     if(!parts.length)continue;
     const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),createPaperMaterial('cardstock',palette[key]!),parts.length);
-    parts.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.set(p.w,p.h,p.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+    parts.forEach((p,i)=>{dummy.position.set(p.x,p.y+campusGroundHeight(p.x,p.z),p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.set(p.w,p.h,p.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
     mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.receiveShadow=true;mesh.name='street-'+key;g.add(mesh);
   }return g;
 }

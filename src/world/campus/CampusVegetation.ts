@@ -1,3 +1,4 @@
+import {campusGroundHeight} from './CampusGround';
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { CAMPUS_TREES } from './CampusEnvironmentData';
@@ -32,11 +33,11 @@ export function createCampusVegetation() {
       for(let arm=0;arm<2;arm++){
         const yaw=t.yaw+arm*Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw),n=i*2+arm;
         q.setFromAxisAngle(yAxis,yaw);
-        cards.setMatrixAt(n,matrix.compose(pos.set(t.x,0,t.z),q,scale.set(t.size*.65,t.size,t.size)));
-        stems.setMatrixAt(n,matrix.compose(pos.set(t.x,t.size*.17,t.z),q,scale.set(t.size*.071,t.size*.34,t.size*.024)));
+        cards.setMatrixAt(n,matrix.compose(pos.set(t.x,campusGroundHeight(t.x,t.z),t.z),q,scale.set(t.size*.65,t.size,t.size)));
+        stems.setMatrixAt(n,matrix.compose(pos.set(t.x,t.size*.17+campusGroundHeight(t.x,t.z),t.z),q,scale.set(t.size*.071,t.size*.34,t.size*.024)));
         for(let j=0;j<5;j++){
           const lx=(j%3-1)*t.size*.12,lz=t.size*.014,ly=t.size*(.53+Math.floor(j/3)*.18);
-          marks.setMatrixAt(n*5+j,matrix.compose(pos.set(t.x+lx*c+lz*s,ly,t.z-lx*s+lz*c),q,scale.set(t.size*.09,t.size*.07,t.size*.008)));
+          marks.setMatrixAt(n*5+j,matrix.compose(pos.set(t.x+lx*c+lz*s,ly+campusGroundHeight(t.x,t.z),t.z-lx*s+lz*c),q,scale.set(t.size*.09,t.size*.07,t.size*.008)));
         }
       }
     });

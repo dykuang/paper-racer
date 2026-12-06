@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {CAMPUS_BLOCKS,BASKETBALL_TERRACE,BASKETBALL_ELEVATION,fieldElevation,HANLIN_LAWN,YIN_LAKE,YIN_PARK,insidePatch,CAMPUS_TREES,insideOpenSpace} from '../src/world/campus/CampusEnvironmentData';
-import {NORTH_GATE,NORTH_GATE_ROAD,ROUNDABOUT,ROUNDABOUT_PORTS,TOUR_ROADS,hanlinZAt,tourRoadDistance,tourSpawn} from '../src/world/campus/CampusTourData';
+import {NORTH_GATE,NORTH_GATE_ROAD,ROUNDABOUT,ROUNDABOUT_PORTS,TOUR_ROADS,HANLIN_AXIS,hanlinZAt,tourRoadDistance,tourSpawn} from '../src/world/campus/CampusTourData';
 import {TEACH_CLEAR_HEIGHT,TEACH_HEIGHT} from '../src/world/campus/CampusLandmarkData';
 import {AUTO_GRAPH,planCampusTour} from '../src/world/campus/CampusAutoRoute';
 import {canTourDrive,onTourRoad} from '../src/world/campus/CampusDrive';
@@ -21,7 +21,7 @@ describe('corrected northeast / Hanlin / Rongyuan layout',()=>{
   });
   it('keeps the lawn, N-S pitch, enlarged Yin lake and park in their correct relation',()=>{
     const han=CAMPUS_BLOCKS.filter(b=>b.kind==='hanlin'),first=han[0]!,pitch=kind('football');
-    expect(han).toHaveLength(4);expect(pitch.x).toBeLessThan(first.x);expect(pitch.x).toBeGreaterThan(han[1]!.x);expect(pitch.depth).toBeGreaterThan(pitch.width);expect(pitch.yaw).toBe(0);
+    expect(han).toHaveLength(4);expect(pitch.x).toBeLessThan(first.x);expect(pitch.x).toBeGreaterThan(han[1]!.x);expect(pitch.depth).toBeGreaterThan(pitch.width);
     expect(YIN_LAKE.rx).toBeGreaterThan(30);expect(YIN_LAKE.rz).toBeGreaterThan(55);
     expect(first.x).toBeLessThan(YIN_PARK.x);expect(YIN_PARK.x).toBeLessThan(YIN_LAKE.x);
     expect(YIN_LAKE.z-YIN_LAKE.rz).toBeLessThan(hanlinZAt(YIN_LAKE.x)+25);
@@ -29,6 +29,30 @@ describe('corrected northeast / Hanlin / Rongyuan layout',()=>{
     expect(CAMPUS_TREES.some(t=>insideOpenSpace(t.x,t.z,3))).toBe(false);
     expect(canTourDrive(YIN_LAKE.x,YIN_LAKE.z)).toBe(false);
     expect(canTourDrive(YIN_PARK.x,YIN_PARK.z)).toBe(true);
+  });
+  it('orients football pitch normal to the nearest Hanlin segment, preserving the lawn and local goal axis',()=>{
+    const p=kind('football');
+    // Independently rank segments by the actual projected point distance.
+    const segments=HANLIN_AXIS.slice(1).map((b,i)=>{
+      const a=HANLIN_AXIS[i]!,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+      const u=Math.max(0,Math.min(len,((p.x-a[0])*dx+(p.z-a[1])*dz)/len));
+      return {dx:dx/len,dz:dz/len,d:Math.hypot(p.x-a[0]-u*dx/len,p.z-a[1]-u*dz/len)};
+    }).sort((a,b)=>a.d-b.d);
+    const road=segments[0]!;
+    expect(Math.sin(p.yaw)*road.dx+Math.cos(p.yaw)*road.dz).toBeCloseTo(0,8);
+    expect(p.yaw).not.toBe(0);
+    for(const u of [-1,-.5,0,.5,1])for(const v of [-1,-.5,0,.5,1]){
+      const lx=u*p.width/2,lz=v*p.depth/2,x=p.x+lx*Math.cos(p.yaw)+lz*Math.sin(p.yaw),z=p.z-lx*Math.sin(p.yaw)+lz*Math.cos(p.yaw);
+      expect(insidePatch(HANLIN_LAWN,x,z)).toBe(false);
+      expect(tourRoadDistance(x,z)).toBeGreaterThan(8);
+    }
+    const goals=blockPlan(p);
+    expect(goals).toHaveLength(2);
+    for(const goal of goals)expect(goal.yaw).toBeCloseTo(p.yaw,8);
+    expect((goals[1]!.x-goals[0]!.x)*road.dx+(goals[1]!.z-goals[0]!.z)*road.dz).toBeCloseTo(0,8);
+    const world=createCampusWorld();
+    expect(world.getObjectByName(p.id)?.rotation.y).toBeCloseTo(p.yaw,8);
+    disposeScene(world);
   });
   it('creates eight elevated basketball courts and the plaza with curved and fan wings in both styles',()=>{
     const courts=CAMPUS_BLOCKS.filter(b=>b.kind==='court');

@@ -1,3 +1,4 @@
+import {campusGroundHeight,campusPitch} from './CampusGround';
 import {CAMPUS_DETAIL} from './CampusQuality';
 import type {ShadowQuality} from '../PaperLighting';
 import {actorPrint} from './styles/PrintedArt';
@@ -17,11 +18,11 @@ const dist=(a:P,b:P)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clearance=(x:number,z:number)=>tourRoadDistance(x,z)>=8.5&&canTourDrive(x,z);
 function roadsidePose(a:LifeActor,t:number):LifePose{
   const q=t*a.rate+a.phase,c=Math.cos(q),s=Math.sin(q);
-  if(a.kind==='talk'||a.kind==='phone'||a.kind==='sit')return {x:a.origin.x,y:0,z:a.origin.z,yaw:a.phase,stride:0,arm:.12*Math.sin(t*2+a.phase)};
+  if(a.kind==='talk'||a.kind==='phone'||a.kind==='sit')return {x:a.origin.x,y:campusGroundHeight(a.origin.x,a.origin.z),z:a.origin.z,yaw:a.phase,stride:0,arm:.12*Math.sin(t*2+a.phase)};
   const side=.85;
   const x=a.origin.x+a.ux*a.radius*c-a.uz*side*s,z=a.origin.z+a.uz*a.radius*c+a.ux*side*s;
   const dx=-a.ux*a.radius*s-a.uz*side*c,dz=-a.uz*a.radius*s+a.ux*side*c;
-  return {x,y:0,z,yaw:Math.atan2(-dx,-dz),stride:Math.sin(t*(a.kind==='cycle'?8:6.6)+a.phase),arm:Math.sin(t*6.6+a.phase)};
+  return {x,y:campusGroundHeight(x,z),z,yaw:Math.atan2(-dx,-dz),stride:Math.sin(t*(a.kind==='cycle'?8:6.6)+a.phase),arm:Math.sin(t*6.6+a.phase)};
 }
 function fieldPoint(b:CampusBlock,x:number,z:number):P{
   return {x:b.x+x*Math.cos(b.yaw)+z*Math.sin(b.yaw),z:b.z-x*Math.sin(b.yaw)+z*Math.cos(b.yaw)};
@@ -161,7 +162,7 @@ export class CampusLife{
     d.matrix.premultiply(this.root);b.mesh.setMatrixAt(b.count++,d.matrix);
   }
   private person(a:LifeActor,p:LifePose){
-    const d=this.dummy;d.position.set(p.x,p.y,p.z);d.rotation.set(0,p.yaw,0);d.scale.setScalar(1);d.updateMatrix();this.root.copy(d.matrix);
+    const d=this.dummy;d.position.set(p.x,p.y,p.z);d.rotation.set(a.traffic?campusPitch(p.x,p.z,p.yaw):0,p.yaw,0,'YXZ');d.scale.setScalar(1);d.updateMatrix();this.root.copy(d.matrix);
     const bike=a.kind==='cycle',sit=a.kind==='sit',base=bike?.24:sit?-.34:0;
     const stride=this.reducedMotion?0:p.stride;
     this.part('shirt'+a.color,0,.82+base,0,1,1,1,bike?.24:0);
@@ -183,7 +184,7 @@ export class CampusLife{
     if(a.kind==='phone')this.part('bike',.28,1.44,-.26,.09,.16,.035);
   }
   private car(a:LifeActor,p:LifePose){
-    const d=this.dummy;d.position.set(p.x,p.y,p.z);d.rotation.set(0,p.yaw,0);d.scale.setScalar(1);d.updateMatrix();this.root.copy(d.matrix);
+    const d=this.dummy;d.position.set(p.x,p.y,p.z);d.rotation.set(a.traffic?campusPitch(p.x,p.z,p.yaw):0,p.yaw,0,'YXZ');d.scale.setScalar(1);d.updateMatrix();this.root.copy(d.matrix);
     this.part('car-body'+a.color,0,.49,0,1.66,.55,3.28);
     this.part('car-body'+a.color,0,.86,.13,1.46,.39,1.70);
     this.part('car-glass',0,1.07,.12,1.34,.30,1.48);

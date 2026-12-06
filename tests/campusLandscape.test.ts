@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
 import {GARDEN_DETAILS,createGardenDetails,createSportsTerrace} from '../src/world/campus/CampusLandscape';
-import {SPORTS_ELEVATION,SPORTS_FIELD,BASKETBALL_ELEVATION,fieldElevation,CAMPUS_BLOCKS,HAIQIN_LAWN,insidePatch,insideEnvironment} from '../src/world/campus/CampusEnvironmentData';
+import {SPORTS_ELEVATION,SPORTS_FIELD,SPORTS_APRON,BASKETBALL_ELEVATION,fieldElevation,CAMPUS_BLOCKS,HAIQIN_LAWN,insidePatch,insideEnvironment} from '../src/world/campus/CampusEnvironmentData';
 import {TEACH_CLEAR_HEIGHT,insideLandmark} from '../src/world/campus/CampusLandmarkData';
 import {TOUR_ROADS,tourRoadDistance} from '../src/world/campus/CampusTourData';
 import {canTourDrive,onTourRoad} from '../src/world/campus/CampusDrive';
@@ -24,7 +24,7 @@ describe('campus landscape refinements',()=>{
     expect(SPORTS_ELEVATION).toBe(TEACH_CLEAR_HEIGHT);
     const terrace=createSportsTerrace();const bb=new THREE.Box3().setFromObject(terrace);
     expect(bb.min.y).toBeCloseTo(0);expect(bb.max.y).toBeCloseTo(SPORTS_ELEVATION);
-    expect(bb.max.x-bb.min.x).toBeLessThanOrEqual(SPORTS_FIELD.width+.01);expect(bb.max.z-bb.min.z).toBeLessThanOrEqual(SPORTS_FIELD.depth+.01);
+    expect(bb.max.x-bb.min.x).toBeCloseTo(SPORTS_FIELD.width+SPORTS_APRON.x*2);expect(bb.max.z-bb.min.z).toBeCloseTo(SPORTS_FIELD.depth+SPORTS_APRON.z*2);
     disposeScene(terrace);
     const world=createCampusWorld(),field=world.getObjectByName(SPORTS_FIELD.id)!;
     expect(field.position.y).toBe(SPORTS_ELEVATION);expect(field.getObjectByName('court-painted-lines')).toBeDefined();disposeScene(world);

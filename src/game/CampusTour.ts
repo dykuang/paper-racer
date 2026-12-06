@@ -1,9 +1,12 @@
+import {LAKE_BRIDGE,DRAGON_BOATS} from '../world/campus/CampusLakeFeatures';
 import {chapterForPose,directorPose,shotKind} from '../world/campus/CampusDirector';
 import {CAMPUS_DETAIL,CampusQualityGovernor} from '../world/campus/CampusQuality';
 import {CampusAtmosphere,campusLight} from '../world/campus/CampusAtmosphere';
 import {DEFAULT_CAMPUS_CONDITIONS,WEATHER_LABELS,SEASON_LABELS,TIME_LABELS,campusConditionLabel,type CampusConditions} from '../world/campus/CampusConditions';
 import type { CampusStyleId } from '../world/campus/styles/CampusStyle';
 import * as THREE from 'three';
+import {campusGroundHeight,campusPitch,avenueRise} from '../world/campus/CampusGround';
+import {MAIN_LAKE,MAIN_LAKE_WATER_Y} from '../world/campus/CampusEnvironmentData';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { KeyboardSource } from '../input/KeyboardSource';
 import { createCarModel } from '../vehicle/CarModel';
@@ -607,12 +610,13 @@ export class CampusTour {
 
   private updateCar(dt=0) {
     const v=this.visual;
-    this.car.root.position.set(v.x,.03,v.z);
-    this.car.root.rotation.y=v.yaw;
+    const y=campusGroundHeight(v.x,v.z);
+    this.car.root.position.set(v.x,y+.03,v.z);
+    this.car.root.rotation.set(campusPitch(v.x,v.z,v.yaw),v.yaw,0,'YXZ');
     for(const wheel of this.car.wheels)wheel.rotation.x+=v.speed*dt/.34;
     for(const wheel of this.car.frontWheels)wheel.rotation.y=-v.steering*.35;
-    this.marker.position.set(v.x,.12,v.z);
-    this.carShadow.position.set(v.x,.023,v.z);
+    this.marker.position.set(v.x,y+.12,v.z);
+    this.carShadow.position.set(v.x,y+.023,v.z);
     this.carShadow.rotation.set(-Math.PI/2,0,v.yaw);
   }
   private follow(dt: number, snap = false) {
@@ -632,6 +636,14 @@ export class CampusTour {
     }else{
       this.desiredCamera.set(v.x+s*7.6,3.1,v.z+c*7.6);
       this.desiredLook.set(v.x-s*6,1.3,v.z-c*6);this.focusPoint.copy(this.desiredLook);this.panel.dataset.shot='chase';
+    }
+    const y=campusGroundHeight(v.x,v.z);
+    this.desiredCamera.y+=y;this.desiredLook.y+=y;this.focusPoint.y+=this.storyCamera&&this.director&&!this.reducedMotion?0:y;
+    // A small leftward look on the westbound crest, not a camera teleport.
+    if(this.storyCamera&&this.auto&&s>.55&&avenueRise(v.x,v.z)>.3){
+      const weight=Math.min(.22,avenueRise(v.x,v.z)*.065);
+      this.desiredLook.lerp(new THREE.Vector3(MAIN_LAKE.x,MAIN_LAKE_WATER_Y,MAIN_LAKE.z),weight);
+      this.focusPoint.copy(this.desiredLook);
     }
     const alpha=snap?1:1-Math.exp(-(this.storyCamera?4:10)*dt);
     this.camera.position.lerp(this.desiredCamera,alpha);
@@ -682,6 +694,8 @@ export class CampusTour {
       road.forEach(([a, c], i) => i ? ctx.lineTo(x(a), z(c)) : ctx.moveTo(x(a), z(c)));
       ctx.stroke();
     }
+    ctx.strokeStyle='#ad916b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x(LAKE_BRIDGE.westX),z(LAKE_BRIDGE.z));ctx.lineTo(x(LAKE_BRIDGE.eastX),z(LAKE_BRIDGE.z));ctx.stroke();
+    ctx.fillStyle='#b05a43';for(const p of DRAGON_BOATS){ctx.save();ctx.translate(x(p.x),z(p.z));ctx.rotate(-p.yaw);ctx.fillRect(-3,-.9,6,1.8);ctx.restore();}
     ctx.fillStyle='#63865a';
     for(const t of HANLIN_TREES){ctx.beginPath();ctx.arc(x(t.x),z(t.z),1,0,Math.PI*2);ctx.fill();}
     ctx.fillStyle='#78955e';ctx.beginPath();ctx.arc(x(ROUNDABOUT.x),z(ROUNDABOUT.z),Math.max(1.5,ROUNDABOUT.island*s),0,Math.PI*2);ctx.fill();

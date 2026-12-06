@@ -1,3 +1,4 @@
+import {LAKE_BRIDGE,DRAGON_BOATS} from '../CampusLakeFeatures';
 import {SEASON_PALETTES,type Season} from '../CampusConditions';
 import {GARDEN_DETAILS} from '../CampusLandscape';
 import * as THREE from 'three';
@@ -170,6 +171,9 @@ export function printedMap(res:number,colored:boolean,plans:readonly PiecePlan[]
   function roads(color:string,width:number){g.strokeStyle=color;g.lineWidth=width;for(const road of TOUR_ROADS){g.beginPath();road.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.stroke();}}
   roads('#a68d65',TOUR_ROAD_WIDTH+1.5);roads(colored?'#f0dfad':'#f6edda',TOUR_ROAD_WIDTH);
   g.setLineDash([4,5]);roads('#b3a183',.5);g.setLineDash([]);
+  g.strokeStyle=colored?'#b59b76':'#b3a183';g.lineWidth=LAKE_BRIDGE.width;line(g,LAKE_BRIDGE.westX,LAKE_BRIDGE.z,LAKE_BRIDGE.eastX,LAKE_BRIDGE.z);
+  g.strokeStyle=colored?'#f5e7c4':'#e9dfc7';g.lineWidth=.5;for(const side of [-1,1])line(g,LAKE_BRIDGE.westX,LAKE_BRIDGE.z+side*2.2,LAKE_BRIDGE.eastX,LAKE_BRIDGE.z+side*2.2);
+  for(const p of DRAGON_BOATS){g.save();g.translate(p.x,p.z);g.rotate(-p.yaw);g.fillStyle=colored?'#a56c4c':'#b3a183';g.beginPath();g.moveTo(-8,0);g.quadraticCurveTo(0,-2,8,0);g.quadraticCurveTo(0,2,-8,0);g.fill();g.restore();}
   g.beginPath();g.arc(ROUNDABOUT.x,ROUNDABOUT.z,ROUNDABOUT.island,0,Math.PI*2);g.fillStyle=colored?'#a9bc72':'#dedfc3';g.fill();g.strokeStyle='#9b865d';g.lineWidth=.8;g.stroke();
   return texture(c);
 }

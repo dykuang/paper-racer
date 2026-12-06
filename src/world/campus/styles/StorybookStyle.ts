@@ -1,8 +1,10 @@
+import {createLakeFeatures,DRAGON_BOATS,LAKE_BRIDGE} from '../CampusLakeFeatures';
 import {CAMPUS_DETAIL,cellDetail} from '../CampusQuality';
 import type {Season} from '../CampusConditions';
 import {createSportsTerrace,createBasketballTerrace,GRASS_OUTLINE,FLOWER_OUTLINE} from '../CampusLandscape';
-import {SPORTS_FIELD,BASKETBALL_TERRACE} from '../CampusEnvironmentData';
+import {MAIN_LAKE,MAIN_LAKE_WATER_Y,SPORTS_FIELD,BASKETBALL_TERRACE} from '../CampusEnvironmentData';
 import * as THREE from 'three';
+import {groundTileVertices,campusGroundHeight} from '../CampusGround';
 import {TOUR_BOUNDS} from '../CampusTourData';
 import type {ShadowQuality} from '../../PaperLighting';
 import {ATLAS_GRID,ART_KINDS,cardAtlas,printedMap,type ArtKind} from './PrintedArt';
@@ -103,6 +105,9 @@ export class StorybookStyle{
   private readonly terrace:THREE.Group;
   private readonly basketballTerrace:THREE.Group;
   private readonly pagePositions:Float32Array;
+  private readonly pageTiles:readonly number[][];
+  private readonly lakeWater:THREE.Mesh;
+  private readonly lakeFeatures:THREE.Group;
   private readonly pageUV:Float32Array;
   private overview=true;
   private dirty=true;
@@ -140,18 +145,23 @@ export class StorybookStyle{
     }
     // The world page is a real horizontal mesh, not a screen overlay.
     const resolution=this.resolution=quality==='low'?2048:4096;
-    for(const [extra,y,h,color] of [[36,-16.5,9,0xa68a69],[18,-8,8,0xe9dfc8],[0,-2.04,4,0xd6c6a1]] as const){
+    for(const [extra,y,h,color] of [[36,-16.5,9,0xa68a69],[18,-8,8,0xe9dfc8],[0,-3.525,1,0xd6c6a1]] as const){
       const slab=new THREE.Mesh(new THREE.BoxGeometry(b.width+extra,h,b.depth+extra),new THREE.MeshStandardMaterial({color,roughness:1}));slab.position.set(b.x,y,b.z);this.world.add(slab);
     }
     // A single coplanar, non-overlapping tile mesh with two material groups.
     // The atlas UVs remain world-aligned; no overlaid planes can z-fight.
-    this.pagePositions=new Float32Array(this.cells.length*18);this.pageUV=new Float32Array(this.cells.length*12);
+    this.pageTiles=this.cells.map(c=>groundTileVertices(c.minX,c.minZ,c.maxX,c.maxZ));
+    const vertexCount=this.pageTiles.reduce((n,p)=>n+p.length/3,0);this.pagePositions=new Float32Array(vertexCount*3);this.pageUV=new Float32Array(vertexCount*2);
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.BufferAttribute(this.pagePositions,3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('uv',new THREE.BufferAttribute(this.pageUV,2).setUsage(THREE.DynamicDrawUsage));
     geo.setDrawRange(0,0);
     this.page=new THREE.Mesh(geo,[false,true].map(colored=>new THREE.MeshBasicMaterial({map:printedMap(resolution,colored,plans,season),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
     this.page.name='storybook-printed-page';this.page.frustumCulled=false;this.world.add(this.page);
+    const lakeGeo=new THREE.ShapeGeometry(new THREE.Shape(MAIN_LAKE.outline!.map(([x,z])=>new THREE.Vector2(x,-z))));lakeGeo.rotateX(-Math.PI/2);
+    const lp=lakeGeo.getAttribute('position'),lu=lakeGeo.getAttribute('uv');for(let i=0;i<lp.count;i++)lu.setXY(i,(lp.getX(i)-b.minX)/b.width,1-(lp.getZ(i)-b.minZ)/b.depth);lu.needsUpdate=true;
+    this.lakeWater=new THREE.Mesh(lakeGeo,this.page.material[1]);this.lakeWater.position.y=MAIN_LAKE_WATER_Y;this.lakeWater.name='storybook-recessed-lake-water';this.world.add(this.lakeWater);
+    this.lakeFeatures=createLakeFeatures();this.world.add(this.lakeFeatures);
     this.terrace=createSportsTerrace(this.page.material[1]);this.basketballTerrace=createBasketballTerrace(this.page.material[1]);this.world.add(this.terrace,this.basketballTerrace);
     if(quality!=='low'){
       const shadowGeo=new THREE.PlaneGeometry(1,1);shadowGeo.rotateX(-Math.PI/2);
@@ -192,20 +202,23 @@ export class StorybookStyle{
     const b=TOUR_BOUNDS,geo=this.page.geometry;let i=0;geo.clearGroups();
     for(const colored of [false,true]){
       const start=i;
-      for(const c of this.cells){
-        if((this.overview||c.state!=='flat')!==colored)continue;
-        const a=c.minX,d=c.maxX,z=c.minZ,w=c.maxZ;
-        for(const [x,y] of [[a,z],[a,w],[d,z],[d,z],[a,w],[d,w]]){
-          this.pagePositions.set([x,0,y],i*3);this.pageUV.set([(x-b.minX)/b.width,1-(y-b.minZ)/b.depth],i*2);i++;
-        }
+      let tiles=0;
+      for(let j=0;j<this.cells.length;j++){
+        const c=this.cells[j]!;if((this.overview||c.state!=='flat')!==colored)continue;
+        const p=this.pageTiles[j]!;this.pagePositions.set(p,i*3);tiles++;
+        for(let k=0;k<p.length;k+=3){this.pageUV.set([(p[k]!-b.minX)/b.width,1-(p[k+2]!-b.minZ)/b.depth],i*2);i++;}
       }
       if(i>start)geo.addGroup(start,i-start,colored?1:0);
-      if(colored)this.coloredTiles=(i-start)/6;
+      if(colored)this.coloredTiles=tiles;
     }
     geo.attributes.position.needsUpdate=true;geo.attributes.uv.needsUpdate=true;geo.setDrawRange(0,i);this.groundDirty=false;
   }
   render(camera:THREE.Vector3,viewCamera?:THREE.Camera){
     if(this.groundDirty)this.updateGround();
+    this.lakeWater.visible=this.overview||this.cells.some(c=>c.state!=='flat'&&c.minX<=MAIN_LAKE.x+MAIN_LAKE.rx&&c.maxX>=MAIN_LAKE.x-MAIN_LAKE.rx&&c.minZ<=MAIN_LAKE.z+MAIN_LAKE.rz&&c.maxZ>=MAIN_LAKE.z-MAIN_LAKE.rz);
+    const bridge=this.lakeFeatures.children[0]!;
+    bridge.visible=this.overview||[0,.25,.5,.75,1].some(t=>this.at(LAKE_BRIDGE.westX+(LAKE_BRIDGE.eastX-LAKE_BRIDGE.westX)*t,LAKE_BRIDGE.z).state!=='flat');
+    DRAGON_BOATS.forEach((p,i)=>{this.lakeFeatures.children[i+1]!.visible=this.overview||this.at(p.x,p.z).state!=='flat';});
     this.basketballTerrace.visible=this.overview||[-.8,0,.8].some(x=>[-.8,0,.8].some(z=>this.at(BASKETBALL_TERRACE.x+x*BASKETBALL_TERRACE.rx,BASKETBALL_TERRACE.z+z*BASKETBALL_TERRACE.rz).state!=='flat'));
     this.terrace.visible=this.overview||[-.43,0,.43].some(x=>[-.43,0,.43].some(z=>this.at(SPORTS_FIELD.x+x*SPORTS_FIELD.width,SPORTS_FIELD.z+z*SPORTS_FIELD.depth).state!=='flat'));
     const perspective=viewCamera as THREE.PerspectiveCamera|undefined;
@@ -240,7 +253,7 @@ export class StorybookStyle{
       if(this.shadow&&this.quality!=='low'&&open&&detail){
         for(const p of c.pieces){
           if(p.id.startsWith('garden-')||p.base>0)continue;
-          shadowDummy.position.set(p.x+p.h*.09,.006,p.z-p.h*.07);shadowDummy.rotation.y=p.yaw;shadowDummy.scale.set(Math.max(.6,p.w*.95),1,Math.max(1,p.d,p.h*.25));shadowDummy.updateMatrix();this.shadow.setMatrixAt(shadowCount++,shadowDummy.matrix);
+          shadowDummy.position.set(p.x+p.h*.09,.006+campusGroundHeight(p.x,p.z),p.z-p.h*.07);shadowDummy.rotation.y=p.yaw;shadowDummy.scale.set(Math.max(.6,p.w*.95),1,Math.max(1,p.d,p.h*.25));shadowDummy.updateMatrix();this.shadow.setMatrixAt(shadowCount++,shadowDummy.matrix);
         }
       }
     }

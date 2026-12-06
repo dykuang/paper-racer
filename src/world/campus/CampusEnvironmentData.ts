@@ -1,4 +1,4 @@
-import { TOUR_BOUNDS, TOUR_ROADS, tourRoadDistance, ROUNDABOUT, insideRoundabout, NORTH_GATE, NORTHEAST_GATE, HANLIN_AXIS, hanlinZAt } from './CampusTourData';
+import { TOUR_BOUNDS, TOUR_ROADS, tourRoadDistance, ROUNDABOUT, insideRoundabout, NORTH_GATE, NORTHEAST_GATE, HANLIN_AXIS, hanlinZAt, hanlinPerpendicularYaw } from './CampusTourData';
 import { LANDMARKS, LANDMARK_FOOTPRINTS, TEACH_LENGTH, TEACH_DEPTH, TEACH_CLEAR_HEIGHT, TEACH_HEIGHT, insideLandmark } from './CampusLandmarkData';
 
 export type Patch = { id: string; name: string; x: number; z: number; rx: number; rz: number; height: number; outline?: readonly [number,number][] };
@@ -44,20 +44,23 @@ fixed('海琴楼群','haiqin',6,997,809,64,34,28,-.24);
 // East to west, directly south of the named Hanlin road. Intervening lanes
 // remain free; parcels are narrower at the existing cross streets.
 fixed('瀚林楼群','hanlin',1,755,514,36,24,28,-.24);
-fixed('翰林路足球场','football',2,708,500,30,56,.25,0);
+// The pitch's long local Z axis is normal to the nearest Hanlin road
+// segment. Shift four plan units south to keep the northern lawn continuous.
+const pitchAnchor=planPoint(708,504);
+fixed('翰林路足球场','football',2,708,504,30,56,.25,hanlinPerpendicularYaw(pitchAnchor.x,pitchAnchor.z));
 fixed('瀚林楼群','hanlin',3,650,490,36,24,31,-.24);
 fixed('瀚林楼群','hanlin',4,575,469,28,24,27,-.24);
 fixed('瀚林楼群','hanlin',5,530,455,36,24,26,-.24);
 fixed('若海食堂','canteen',1,999,764,35,29,19,-.24);
 fixed('音乐厅','music',1,827,597,28,28,14,0);
 fixed('孙中山雕像','statue',1,936,449,10,10,10,0);
-fixed('教学楼北端运动场','sports',1,916,370,51,126,0.4,0);
+fixed('教学楼北端运动场','sports',1,916,362,51,126,0.4,0);
 fixed('体育馆','gym',1,1043,478,42,56,18,-.20);
-// Northern residential complex: two red-brick towers with a low three-storey
-// canteen between their X coordinates, south of the gate's entrance.
-fixed('槿园','jinyuan',1,930,276,52,17,72,-.37);
-fixed('槿园','jinyuan',2,1040,300,48,17,72,-.37);
-fixed('槿园食堂','jinfood',1,1012,222,32,28,16.4,-.37);
+// Marked northwest-to-southeast row: both towers east of the sports field,
+// low dining hall between the towers, on the east side of north access.
+fixed('槿园','jinyuan',1,1010,320,52,17,72,-.37);
+fixed('槿园','jinyuan',2,1120,360,48,17,72,-.37);
+fixed('槿园食堂','jinfood',1,1065,340,32,28,16.4,-.37);
 fixed('网球场','tennis',1,1003,445,20,38,.25,0);
 // The red-outlined Hanlin district includes a deeper cluster and west pool deck.
 // These are unnumbered sub-wings, not asserted individual building identifiers.
@@ -75,10 +78,10 @@ for(const side of [-1,1]){
 [380,396].flatMap(z=>[765,785,805,825].map(x=>[x,z])).forEach(([x,z],i)=>fixed('翰林路篮球场','court',i+1,x!,z!,17,10,.25,0));
 [[727,370],[700,357],[730,330],[700,320],[731,293]].forEach(([x,z],i)=>fixed('荔园','dorm',i+1,x!,z!,22,15,19+i%3*2,-.24));
 // Five parallel bars and the circular plaza visible in the marked aerial.
-[[565,325],[571,300],[578,275],[585,250],[592,225]].forEach(([x,z],i)=>fixed('榕园','dorm',i+1,x!,z!,40,14,22+i%3*2,-.24));
-fixed('榕园广场','rong-plaza',1,565,354,32,32,.25,0);
-fixed('榕园西侧弧形楼','rong-arc',1,525,347,42,13,14,-.24);
-fixed('榕园东侧扇形楼','rong-fan',1,600,344,22,26,18,0);
+[[595,305],[598,280],[601,255],[604,230],[607,205]].forEach(([x,z],i)=>fixed('榕园','dorm',i+1,x!,z!,34,14,22+i%3*2,-.24));
+fixed('榕园广场','rong-plaza',1,628,324,30,30,.25,0);
+fixed('榕园西侧弧形楼','rong-arc',1,587,337,44,12,14,-.24);
+fixed('榕园东侧扇形楼','rong-fan',1,680,333,16,22,18,0);
 // User-marked western aerial: three-wing Tianqin southwest of elongated Qin
 // Lake, four staggered Tongyuan roof volumes to its north. Pixel anchors are
 // adapted to the existing v3 roads, not geographic survey coordinates.
@@ -110,15 +113,29 @@ export const BASKETBALL_TERRACE=polygonPatch('basketball-terrace','八片篮球�
 // Digitised silhouette from the user-marked aerial: narrow northern head,
 // broad middle and curved southwestern tail. Adapted to the v3 plan roads.
 // All vertices are shared by terrain, minimap and collision.
+// Shift the lake east into the parcel directly west of the Haiqin access
+// road. Northern shore follows the southern edge of Yixian Avenue.
+// Continuous water extends southwest past Ruohai dining and Haiqin 6.
+// Its north and east shores retain the avenue and Haiqin west-bank road.
 const LAKE_PLAN:readonly [number,number][]=[
-  [920,520],[940,514],[951,531],[955,550],[964,575],[977,600],
-  [981,630],[978,652],[965,680],[940,708],[920,723],[902,720],
-  [905,698],[925,665],[940,637],[938,608],[925,575],[918,547]
+  [990,527],[1014,526],[1046,539],[1043,568],[1043,589],
+  [1055,620],[1054,642],[1043,661],[1030,680],[1018,701],
+  [1016,725],[975,742],[969,766],[950,787],[950,809],
+  [946,814],[929,801],[930,780],[942,752],[943,725],
+  [937,700],[941,673],[941,644],[940,618],[949,590],[974,568],[985,554]
 ];
-export const MAIN_LAKE:Patch={id:'ruohai',name:'海琴侧大湖区（若海一带）',...planPoint(946,619),
-  rx:44*1.35,rz:106*1.35,height:0,
-  outline:LAKE_PLAN.map(([x,z])=>{const p=planPoint(x,z);return [p.x,p.z];})};
+export const MAIN_LAKE=polygonPatch('ruohai','海琴西侧大湖区',1002,655,LAKE_PLAN);
+export const MAIN_LAKE_WATER_Y=-1.6;
 patches.push(MAIN_LAKE);
+// South of the old library and the intervening east-west road. No surveyed
+// name is assumed. The former displaced Huichi placeholder is not retained.
+export const LIBRARY_SOUTH_LAKE=polygonPatch('library-south-lake','图书馆南侧湖区',842,750,
+  [[822,709],[836,715],[852,730],[870,751],[876,771],[865,790],[843,794],[822,784],[808,768],[805,743],[812,721]]);
+patches.push(LIBRARY_SOUTH_LAKE);
+// The valley between Tongyuan and Rongyuan contains a small wooded hill,
+// not the earlier schematic Suiyue water patch.
+export const RONGYUAN_WEST_HILL:Patch={id:'rongyuan-west-hill',name:'桐园与榕园间小山',...planPoint(530,265),rx:34*1.35,rz:43*1.35,height:28};
+patches.push(RONGYUAN_WEST_HILL);
 // Open south-side lawn, shared by terrain, minimap and scenery reservation.
 // Not part of patches: this is flat, traversable grass, not a water collider.
 const LAWN_PLAN:readonly [number,number][]=[
@@ -129,16 +146,29 @@ export const HAIQIN_LAWN:Patch={id:'haiqin-lawn',name:'海琴3号楼北侧大草
   rx:38*1.35,rz:16*1.35,height:0,
   outline:LAWN_PLAN.map(([x,z])=>{const p=planPoint(x,z);return [p.x,p.z];})};
 
+// Preserve room for grassy slope toes, not just the flat playing surfaces.
+// Crosswise space is constrained by buildings; longer north/south ramps
+// soften the elevation while leaving the adjacent road network level.
+export const SPORTS_APRON={x:11,z:19};
+export const BASKETBALL_APRON={x:11,z:19};
+const sport=blocks.find(b=>b.kind==='sports')!;
+export function insideFieldSlope(x:number,z:number,margin=0){
+  return (Math.abs(x-sport.x)<=sport.width/2+SPORTS_APRON.x+margin&&Math.abs(z-sport.z)<=sport.depth/2+SPORTS_APRON.z+margin)||
+    (Math.abs(x-BASKETBALL_TERRACE.x)<=BASKETBALL_TERRACE.rx+BASKETBALL_APRON.x+margin&&Math.abs(z-BASKETBALL_TERRACE.z)<=BASKETBALL_TERRACE.rz+BASKETBALL_APRON.z+margin);
+}
 export const OPEN_SPACES=[HAIQIN_LAWN,HANLIN_LAWN,YIN_PARK];
 export function insideOpenSpace(x:number,z:number,margin=0){return OPEN_SPACES.some(p=>insidePatch(p,x,z,margin));}
 function blockClear(p:CampusBlock,x:number,z:number,r:number){
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw),dx=x-p.x,dz=z-p.z;
   return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-p.width/2),Math.max(0,Math.abs(dx*s+dz*c)-p.depth/2))>r+5;
 }
+export function lakeOutlook(x:number,z:number,margin=0){
+  const p=planPoint(1020,530);return Math.abs(x-p.x)<49+margin&&Math.abs(z-p.z)<24+margin;
+}
 function fits(x:number,z:number,rx:number,rz:number) {
   return x-rx>TOUR_BOUNDS.minX+5 && x+rx<shoreLine(z)-22 &&
     z-rz>TOUR_BOUNDS.minZ+5 && z+rz<TOUR_BOUNDS.maxZ-5 &&
-    !nearRoad(x,z,rx,rz) && !insideOpenSpace(x,z,Math.max(rx,rz)+5) && !insidePatch(BASKETBALL_TERRACE,x,z,Math.max(rx,rz)+5) && Math.hypot(x-ROUNDABOUT.x,z-ROUNDABOUT.z)>Math.max(rx,rz)+23 &&
+    !nearRoad(x,z,rx,rz) && !lakeOutlook(x,z,Math.max(rx,rz)) && !insideOpenSpace(x,z,Math.max(rx,rz)+5) && !insideFieldSlope(x,z,Math.max(rx,rz)+5) && Math.hypot(x-ROUNDABOUT.x,z-ROUNDABOUT.z)>Math.max(rx,rz)+23 &&
     !reserved.some(p=>Math.hypot(x-p.x,z-p.z)<Math.max(rx,rz)+p.r) &&
     !patches.some(p=>p.outline?insidePatch(p,x,z,Math.max(rx,rz)+7):Math.hypot(x-p.x,z-p.z)<Math.max(rx,rz)+Math.max(p.rx,p.rz)+7) &&
     blocks.every(p=>blockClear(p,x,z,Math.max(rx,rz)));
@@ -159,10 +189,7 @@ function addPatch(id:string,name:string,px:number,pz:number,rx:number,rz:number,
   throw new Error('No clear atlas patch: '+id);
 }
 // Schematic locations prioritise major geographic relationships and unobstructed roads.
-addPatch('suiyue','岁月湖',505,300,49,35,0,110);
-
-addPatch('huichi','蕙池',970,775,33,27,0,90);
-
+// The two speculative isolated lake placeholders are superseded by the corrected outline and hill.
 addPatch('west-ridge','西部山林',190,240,145,105,85,130);
 addPatch('southwest-ridge','西南山林',265,620,150,112,98,150);
 addPatch('north-ridge','北部山林',525,180,105,88,72,130);
@@ -205,7 +232,7 @@ export const SPORTS_FIELD=CAMPUS_BLOCKS.find(b=>b.kind==='sports')!;
 export const fieldElevation=(b:CampusBlock)=>b.kind==='sports'?SPORTS_ELEVATION:b.kind==='court'?BASKETBALL_ELEVATION:0;
 export const ENVIRONMENT_POINTS = [
   ...[...LAKES,...OPEN_SPACES].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,height:0,focus:Math.max(p.rx,p.rz)*4,yaw:0})),
-  ...HILLS.slice(0,2).map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,height:p.height,focus:p.rx*4,yaw:0})),
+  ...[...HILLS.slice(0,2),...HILLS.filter(p=>p.id==='rongyuan-west-hill'&&!HILLS.slice(0,2).includes(p))].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,height:p.height,focus:p.rx*4,yaw:0})),
   ...['海琴楼群','荔园','榕园','梅园','瀚林楼群','槿园','桐园宿舍','翰林路篮球场'].map(name=>{
     const group=blocks.filter(b=>b.district===name), b=group[0]!;
     return {id:'district-'+name,name,x:b.x,z:b.z,height:b.height+fieldElevation(b),focus:190,yaw:0};
@@ -221,6 +248,7 @@ export const ENVIRONMENT_POINTS = [
   })),
   ...blocks.filter(b=>b.kind==='tongyuan').map((b,i)=>({id:b.id,name:'桐园宿舍 '+(i+1)+'（代表模型）',x:b.x,z:b.z,height:b.height,focus:125,yaw:b.yaw})),
   ...blocks.filter(b=>b.kind==='jinyuan').map((b,i)=>({id:b.id,name:'槿园'+(i+1)+'号',x:b.x,z:b.z,height:b.height,focus:175,yaw:b.yaw})),
+  {id:'ruohai-bridge',name:'海琴西湖东西向步行桥',...planPoint(996.5,650),height:1.18,focus:220,yaw:0},
   {id:'northeast-gate',name:'东北校门',x:NORTHEAST_GATE.x,z:NORTHEAST_GATE.z,height:6.2,focus:110,yaw:NORTHEAST_GATE.yaw},
   {id:'north-gate',name:'北门',x:NORTH_GATE.x,z:NORTH_GATE.z,height:6.2,focus:110,yaw:0},
   {id:'roundabout',name:'北门十字路口转盘',x:ROUNDABOUT.x,z:ROUNDABOUT.z,height:0,focus:100,yaw:0},
@@ -240,7 +268,7 @@ export function insidePatch(p:Patch,x:number,z:number,margin=0) {
 }
 export function insideEnvironment(x:number,z:number,margin=0) {
   if(x>=shoreLine(z)-margin || insideRoundabout(x,z,margin)) return true;
-  if(insidePatch(BASKETBALL_TERRACE,x,z,margin)||patches.some(p=>insidePatch(p,x,z,margin))) return true;
+  if(insideFieldSlope(x,z,margin)||patches.some(p=>insidePatch(p,x,z,margin))) return true;
   return blocks.some(b=>{
     const dx=x-b.x,dz=z-b.z,c=Math.cos(b.yaw),s=Math.sin(b.yaw);
     return Math.abs(dx*c-dz*s)<=b.width/2+1+margin && Math.abs(dx*s+dz*c)<=b.depth/2+1+margin;
@@ -266,7 +294,7 @@ export const HANLIN_TREES:AvenueTree[]=(()=>{
         for(const offset of [13.5,15,17]){
           const x=px-uz*offset*side,z=pz+ux*offset*side;
           if(tourRoadDistance(x,z)<13||insideLandmark(x,z,3)||insideEnvironment(x,z,3)||
-             insideOpenSpace(x,z,4)||result.some(t=>Math.hypot(x-t.x,z-t.z)<6.5))continue;
+             lakeOutlook(x,z,3)||insideOpenSpace(x,z,4)||result.some(t=>Math.hypot(x-t.x,z-t.z)<6.5))continue;
           result.push({x,z,side,along:next,size:9+1.5*Math.sin(next*.17+side),
             variant:Math.floor(next/9)%3,yaw:next*.31+side*.4});
           break;
@@ -302,7 +330,7 @@ export const CAMPUS_TREES: Tree[] = (()=>{
     const x=TOUR_BOUNDS.minX+random()*(SHORE_X-TOUR_BOUNDS.minX-15);
     const z=TOUR_BOUNDS.minZ+random()*TOUR_BOUNDS.depth;
     const distance=tourRoadDistance(x,z);
-    if(distance<13||distance>72||insideLandmark(x,z,8)||insideEnvironment(x,z,8)||insideOpenSpace(x,z,4)||
+    if(distance<13||distance>72||insideLandmark(x,z,8)||insideEnvironment(x,z,8)||lakeOutlook(x,z,3)||insideOpenSpace(x,z,4)||
        reserved.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+5)||
        result.some(p=>Math.hypot(x-p.x,z-p.z)<8))continue;
     result.push({x,z,size:6+random()*7,variant:Math.floor(random()*3),yaw:random()*Math.PI});
@@ -317,7 +345,7 @@ export const CAMPUS_TREES: Tree[] = (()=>{
       for(const offset of [15,19,24,30]){
         const x=p.x-p.uz*offset*side,z=p.z+p.ux*offset*side;
         if(tourRoadDistance(x,z)<13||insideEnvironment(x,z,5)||insideLandmark(x,z,5)||
-           insideOpenSpace(x,z,5)||reserved.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+3)||
+           lakeOutlook(x,z,3)||insideOpenSpace(x,z,5)||reserved.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+3)||
            result.some(t=>Math.hypot(t.x-x,t.z-z)<10))continue;
         result.push({x,z,size:7+random()*5,variant:Math.floor(random()*3),yaw:random()*Math.PI});added++;break;
       }

@@ -6,14 +6,14 @@ import { disposeScene } from '../src/world/disposeScene';
 import { paperCacheSize } from '../src/world/PaperMaterial';
 
 describe('campus environment M3',()=>{
-  it('includes expanded campus districts, special landmarks, five lakes and mountain relief',()=>{
+  it('includes expanded campus districts, special landmarks, corrected four lakes and mountain relief',()=>{
     expect(CAMPUS_BLOCKS.filter(b=>b.kind==='haiqin')).toHaveLength(6);
     expect(CAMPUS_BLOCKS.filter(b=>b.kind==='dorm')).toHaveLength(13);
     expect(CAMPUS_BLOCKS.filter(b=>b.kind==='hanlin')).toHaveLength(4);
     expect(CAMPUS_BLOCKS.filter(b=>b.kind==='jinyuan')).toHaveLength(2);
     expect(CAMPUS_BLOCKS.filter(b=>b.kind==='court')).toHaveLength(8);
     for(const kind of ['statue','gym','academician','tianqin','music','canteen'])expect(CAMPUS_BLOCKS.filter(b=>b.kind===kind)).toHaveLength(1);
-    expect(LAKES).toHaveLength(5);expect(HILLS.length).toBeGreaterThanOrEqual(4);
+    expect(LAKES).toHaveLength(4);expect(HILLS.length).toBeGreaterThanOrEqual(4);
     expect(CAMPUS_TREES.length).toBeGreaterThan(150);
     expect(insideEnvironment(shoreLine(0)+20,0)).toBe(true);
     for(const p of [...LAKES,...HILLS,...CAMPUS_BLOCKS])expect(insideEnvironment(p.x,p.z)).toBe(true);
