@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CAMPUS_JUNCTIONS, CAMPUS_TRACK_ID } from './CampusRoutes';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuiltTrack } from './TrackBuilder';
+import { SHORTCUT_SPECS } from './ShortcutRoutes';
 import { inFoldZone } from './TrackData';
 import { resolveCircleCollisions, type BodyState, type Circle } from './colliders';
 
@@ -84,7 +85,9 @@ export function generateObstacles(track: BuiltTrack, seed: number): Obstacle[] {
     const after = samples[index]!;
     if (def.id === CAMPUS_TRACK_ID && CAMPUS_JUNCTIONS.some(([x,z]) => Math.hypot(after.position.x-x,after.position.z-z)<30)) continue;
     const fraction = (s - before.distance) / (after.distance - before.distance);
-    if (inFoldZone(def,(index-1+fraction)/(samples.length-1), .012)) continue;
+    const t=(index-1+fraction)/(samples.length-1);
+    if (inFoldZone(def,t,.012)) continue;
+    if(def.id==='fold-workshop'&&SHORTCUT_SPECS.some(b=>Math.abs(t-b.start)<.045||Math.abs(t-b.end)<.025||Math.abs(t-(b.start-.065))<.008)||def.id==='fold-workshop'&&Math.abs(t-.38)<.012)continue;
     const position = before.position.clone().lerp(after.position, fraction);
     const right = before.right.clone().lerp(after.right, fraction).normalize();
     const placed: Array<{ lateral: number; radius: number; type: ObstacleType }> = [];

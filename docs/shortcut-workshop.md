@@ -1,0 +1,7 @@
+# Fold Workshop: branch routes and damage
+- Cyan main-road trigger unfolds a paper bridge across a bend. It remains open until restart. Steer onto the separate ribbon; a folded bridge is not a valid route.
+- A second branch has a visible approach and a tearable seven-panel fence. Enter from the designated forward junction and strike the gate at >= 5 m/s to reveal the rest of the route. Lower speeds stop at the gate; reverse out or accelerate. Torn pieces become non-solid and disappear. The map reveals the hidden route after opening.
+- Orange pressure trigger requests the middle fold jump ahead of the crest. Existing occupancy protection and vertical physics remain active.
+- Branch reference progress is monotone along the actual spline, not a teleport. Off-corridor driving retains last valid branch progress and incurs ordinary off-route penalties; recovery is limited to the last accepted branch position. AI stays on the main road for this iteration and shares physical collision response at merges.
+- Collisions produce persistent local geometry dents on hood, nose, rear wing and side panels on the player and opponents. New race replaces models; T reset does not repair damage. Cosmetic only, no change to hitbox or handling.
+- Verify branch steering, merges, checkpoint ordering, gate behavior, wet conditions and actual performance in a browser. No route changes to the campus or other tracks.

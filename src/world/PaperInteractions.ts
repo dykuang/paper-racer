@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { BuiltTrack } from './TrackBuilder';
 import { trackSurface } from './TrackBuilder';
+import { nearShortcut } from './ShortcutRoutes';
 import { inFoldZone } from './TrackData';
 import type { Confetti } from './Confetti';
 import { CAMPUS_TRACK_ID } from './CampusRoutes';
@@ -45,6 +46,7 @@ export class PaperInteractions {
       const sample=track.samples[Math.round(t*n)]!, side=i%2?1:-1;
       const offset=side*(track.def.width/2+(kind==='puddle'?-2:kind==='leaves'?.6:kind==='plane'?1.5:2.6));
       const x=sample.position.x+sample.right.x*offset,z=sample.position.z+sample.right.z*offset;
+      if(nearShortcut(track,x,z,1.2))continue;
       const projection=track.project(new THREE.Vector3(x,0,z));
       if(Math.abs(projection.alongT-t)>.025)continue;
       const y=trackSurface(projection,track.def.width/2,0,0).height;

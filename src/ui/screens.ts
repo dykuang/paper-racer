@@ -465,7 +465,7 @@ export class Screens {
         };
         seedInput.addEventListener('input',updatePreview); updatePreview();
       }
-      if(track.folds?.length)routeMeta.textContent+=' · 动态折叠机关';
+      if(track.folds?.length)routeMeta.textContent+=' · 折叠纸桥 / 隐藏捷径 / 触发跳台';
       body.append(routeMeta);
       const best = payload.bestLaps[track.id];
       body.append(element(

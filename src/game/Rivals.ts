@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { damageAt } from '../vehicle/PaperDamage';
 import { CARS, type CarSpec } from '../vehicle/carData';
 import { createCarModel, type CarModel } from '../vehicle/CarModel';
 import { type ObstacleField, type ObstacleImpact } from '../world/Obstacles';
@@ -141,6 +142,7 @@ export function stepRivals(
         speed: rival.speed, lateralSpeed: rival.lateralSpeed,
       }, rival.vertical.y);
       if (collision.impacts.length) {
+        for(const impact of collision.impacts)damageAt(rival.model,impact.impactSpeed,impact.contactX,impact.contactZ);
         const sample = sampleAt(track, rival.distance);
         const dx = collision.body.x - root.position.x;
         const dz = collision.body.z - root.position.z;
@@ -165,6 +167,8 @@ export function stepRivals(
       if (second.finished || Math.abs(first.vertical.y - second.vertical.y) >= 1.4) continue;
       const collision = resolveCarCollision(rivalBody(first), rivalBody(second));
       if (!collision.hit) continue;
+      damageAt(first.model,collision.impactSpeed,collision.contactX,collision.contactZ);
+      damageAt(second.model,collision.impactSpeed,collision.contactX,collision.contactZ);
       applyRivalBody(track, first, collision.first);
       applyRivalBody(track, second, collision.second);
     }
@@ -185,6 +189,7 @@ export function collideWithRival(
   );
   if (!result.hit) return { vehicle, impactSpeed: 0, contactX: 0, contactZ: 0 };
 
+  damageAt(rival.model,result.impactSpeed,result.contactX,result.contactZ);
   applyRivalBody(track, rival, result.second);
   return {
     vehicle: { ...vehicle, x: result.first.x, z: result.first.z,

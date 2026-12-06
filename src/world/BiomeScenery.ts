@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createGround, type BuiltTrack } from './TrackBuilder';
 import { createPaperMaterial, paperFoldUV, paperGroundUV, type PaperKind } from './PaperMaterial';
+import { nearShortcut } from './ShortcutRoutes';
 import type { ShadowQuality } from './PaperLighting';
 
 // Original geometry inspired by xikhar/papercraft: cross-slotted cards, stacked
@@ -49,6 +50,7 @@ export function planBiomeScenery(track: BuiltTrack): ScenicProp[] {
       const yaw = random()*Math.PI*2;
       const closest = track.project(new THREE.Vector3(x,0,z)).position;
       if (Math.hypot(x-closest.x,z-closest.z) < track.def.width/2+12+radius+.9) continue;
+      if (nearShortcut(track,x,z,radius+4)) continue;
       if (island && Math.hypot((x-island.x)/island.rx,(z-island.z)/island.rz)+radius/Math.min(island.rx,island.rz) > .85) continue;
       if (props.some(p => Math.hypot(x-p.x,z-p.z)<radius+p.radius+1)) continue;
       props.push({kind,x,z,radius,height:h*size,yaw}); accepted++;
