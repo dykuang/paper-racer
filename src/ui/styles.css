@@ -468,3 +468,13 @@ html[data-motion="reduced"] .screen {animation:none!important;}
 @media(max-width:650px){#fold-notice{top:108px;font-size:10px;}}
 
 #paper-damage{position:absolute;right:20px;top:96px;background:#f6e4ca;color:#874d38;border:1px solid #b88768;padding:5px 8px;font:700 11px var(--mono);pointer-events:none}#paper-damage[hidden]{display:none}
+
+/* M5.4 compact destination and discovery controls; photo toolbar replaces HUD. */
+.campus-tour-map button{width:100%;margin-top:5px;font-size:12px;}
+.campus-discovery{display:grid;gap:5px;border-top:1px solid #c5b89d;padding-top:6px;}
+.campus-discovery button{font-size:12px;text-align:left;padding:6px;}
+.campus-photo-mode>.campus-tour-card:not(.campus-photo-tools){display:none!important;}
+.campus-photo-tools{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:calc(100% - 20px);width:max-content;}
+.campus-photo-tools label{display:flex;align-items:center;gap:4px;font-size:12px;}
+.campus-photo-tools input{width:100px;accent-color:#b98443;}
+@media(max-width:640px){.campus-tour-map button{font-size:10px;padding:4px;}.campus-photo-tools button{font-size:11px;padding:6px;}}

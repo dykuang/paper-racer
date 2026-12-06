@@ -114,6 +114,42 @@ export function planCampusTour(x:number,z:number,g= AUTO_GRAPH):TourPlan{
   }
   return finish();
 }
+// Shortest legal route between two projected points, including partial edges.
+// Dijkstra uses temporary start/end nodes; no global graph mutation.
+export function planLandmarkRoute(x:number,z:number,targetX:number,targetZ:number,g=AUTO_GRAPH):TourPlan|null{
+  const start=nearestTourPoint(x,z,g),end=nearestTourPoint(targetX,targetZ,g);
+  if(start.edge<0||end.edge<0)return null;
+  const nodes=[...g.nodes,start.point,end.point],from=nodes.length-2,to=nodes.length-1;
+  type Arc={to:number;leg:TourLeg};
+  const adj:Arc[][]=nodes.map(()=>[]);
+  const connect=(a:number,b:number,edge:number,road:number)=>{
+    adj[a]!.push({to:b,leg:leg(nodes[a]!,nodes[b]!,edge,road)});
+    adj[b]!.push({to:a,leg:leg(nodes[b]!,nodes[a]!,edge,road)});
+  };
+  g.edges.forEach((e,i)=>connect(e.a,e.b,i,e.road));
+  for(const [n,p] of [[from,start],[to,end]] as const){
+    const e=g.edges[p.edge]!;connect(n,e.a,p.edge,e.road);connect(n,e.b,p.edge,e.road);
+  }
+  if(start.edge===end.edge)connect(from,to,start.edge,g.edges[start.edge]!.road);
+  const distance=nodes.map(()=>Infinity),previous:(TourLeg|undefined)[]=nodes.map(()=>undefined),parent=nodes.map(()=>-1),done=new Set<number>();
+  distance[from]=0;
+  while(done.size<nodes.length){
+    let n=-1,best=Infinity;distance.forEach((d,i)=>{if(!done.has(i)&&d<best){n=i;best=d;}});
+    if(n<0)return null;
+    if(n===to)break;
+    done.add(n);
+    for(const a of adj[n]!){const d=best+a.leg.length;if(d<distance[a.to]!){distance[a.to]=d;parent[a.to]=n;previous[a.to]=a.leg;}}
+  }
+  if(!Number.isFinite(distance[to]))return null;
+  const legs:TourLeg[]=[];
+  for(let n=to;n!==from;n=parent[n]!){const l=previous[n];if(!l)return null;if(l.length>1e-6)legs.push(l);}
+  legs.reverse();
+  const original:Point=[x,z];
+  if(dist(original,start.point)>1e-6)legs.unshift(leg(original,start.point));
+  const ids=new Set(legs.filter(l=>l.edge>=0).map(l=>l.edge)),roadTotals=g.roadTotals.map(()=>0);
+  for(const id of ids)roadTotals[g.edges[id]!.road]!++;
+  return {legs,reachable:ids.size,total:ids.size,length:legs.reduce((s,l)=>s+l.length,0),roadTotals};
+}
 export function canJoinTour(x:number,z:number){
   const p=nearestTourPoint(x,z);
   if(p.distance>TOUR_ROAD_WIDTH*.44||!onTourRoad(x,z)||!canTourDrive(x,z))return false;

@@ -19,3 +19,5 @@ User-marked aerial labels 1 Tianqin Center, 2 Qin Lake, 3 Tongyuan dorms. Fixed 
 User correction: Haiqin 2 is immediately north of Yixian Avenue, with a large lawn between its southern edge and Haiqin 3. Haiqin 2 shifts west of the diagonal branch rather than enforcing exact alignment with Haiqin 1/3/4. Haiqin 3 moves slightly south, retaining its axis and building dimensions. The polygonal lawn is a reserved flat paper patch, not a collider or a lake; procedural buildings, hills, random trees and story props avoid it. Both sides of Hanlin's named road axis get deterministic 8.5 m nominal tree spacing, 13.5–17 m offsets and road/building clearance gaps. Existing instanced vegetation and indexed collision systems are reused. Positions and spacing are game-scale interpretations of the user's guidance; actual site survey and browser visual acceptance remain pending.
 
 Follow-up: [M5.3 road traffic and streetscape](campus-m53.md).
+
+Follow-up: [M5.4 navigation, discoveries and photo mode](campus-m54.md).
