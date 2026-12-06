@@ -3,7 +3,7 @@ import {LANDMARKS,BOOK_WING_WIDTH,BOOK_WING_DEPTH,BOOK_CONNECTOR,TEACH_LENGTH,TE
 import {NORTH_GATE} from '../CampusTourData';
 import {STREET_PROPS} from '../CampusStreetScenery';
 import type {ArtKind} from './PrintedArt';
-export type ShapeKind='rect'|'tree'|'pine'|'hill'|'arch'|'statue'|'lamp'|'hedge'|'triangle';
+export type ShapeKind='rect'|'tree'|'pine'|'hill'|'arch'|'statue'|'lamp'|'hedge'|'triangle'|'tree-left'|'tree-right'|'pine-left'|'pine-right'|'hedge-left'|'hedge-right';
 export type PiecePlan={id:string;x:number;z:number;yaw:number;w:number;d:number;h:number;base:number;art:ArtKind;kind:'box'|'cross'|'flap'|'polygon';shape?:ShapeKind;points?:readonly (readonly [number,number])[]};
 export const FIELD_KINDS=new Set(['sports','tennis','court','pool']);
 export function blockPlan(b:CampusBlock):PiecePlan[]{

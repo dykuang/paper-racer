@@ -6,7 +6,7 @@ import {CELL_SIZE,cellDistance,hingeProgress,RevealController,type RevealCell} f
 import {storybookPlan,type PiecePlan,type ShapeKind} from './StorybookPlan';
 import {paperPanels,type Panel} from './PaperMechanisms';
 type Cell=RevealCell&{pieces:PiecePlan[];panels:Panel[];lastAge:number;lastOpen:boolean;shown:boolean};
-const outlines:Record<ShapeKind,readonly (readonly [number,number])[]>={
+const outlines:Record<Exclude<ShapeKind,'tree-left'|'tree-right'|'pine-left'|'pine-right'|'hedge-left'|'hedge-right'>,readonly (readonly [number,number])[]>={
   rect:[[-.5,0],[.5,0],[.5,1],[-.5,1]],
   tree:[[-.11,0],[.11,0],[.13,.23],[.35,.25],[.46,.38],[.43,.48],[.5,.59],[.39,.72],[.41,.80],[.24,.91],[.07,1],[-.13,.97],[-.31,.88],[-.46,.77],[-.42,.66],[-.5,.54],[-.41,.39],[-.27,.28],[-.12,.23]],
   pine:[[-.09,0],[.09,0],[.10,.19],[.49,.19],[.27,.42],[.41,.42],[.19,.65],[.29,.65],[0,1],[-.29,.65],[-.19,.65],[-.41,.42],[-.27,.42],[-.49,.19],[-.10,.19]],
@@ -18,7 +18,18 @@ const outlines:Record<ShapeKind,readonly (readonly [number,number])[]>={
   triangle:[[-.5,0],[.5,0],[0,1]]
 };
 export function createCardGeometry(shape:ShapeKind,art:ArtKind){
-  const pts=outlines[shape],s=new THREE.Shape(pts.map(([x,y])=>new THREE.Vector2(x,y)));
+  let pts:readonly (readonly [number,number])[];
+  if(shape.endsWith('-left')||shape.endsWith('-right')){
+    const [base,side]=shape.split('-') as ['tree'|'pine'|'hedge','left'|'right'];
+    const source=outlines[base],sign=side==='left'?-1:1;
+    const clipped:[number,number][]=[];
+    source.forEach((a,i)=>{
+      const b=source[(i+1)%source.length]!,inside=a[0]*sign>=0,next=b[0]*sign>=0;
+      if(inside)clipped.push([a[0],a[1]]);
+      if(inside!==next)clipped.push([0,a[1]+(b[1]-a[1])*(-a[0])/(b[0]-a[0])]);
+    });pts=clipped;
+  }else pts=outlines[shape as keyof typeof outlines];
+  const s=new THREE.Shape(pts.map(([x,y])=>new THREE.Vector2(x,y)));
   const g=new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false,curveSegments:1});
   g.translate(0,0,-.5);
   const pos=g.getAttribute('position'),uv=g.getAttribute('uv'),i=ART_KINDS.indexOf(art);
@@ -100,8 +111,8 @@ export class StorybookStyle{
   isRevealed(x:number,z:number){return this.overview||this.at(x,z).state==='open';}
   update(x:number,z:number,yaw:number,speed:number,dt:number){
     if(this.overview||dt<=0)return;
-    this.controller.update(x,z,yaw,dt,speed);
-    for(const c of this.cells)if(c.state==='unfolding'||(c.state==='open'&&c.lastAge!==c.age)){this.dirty=true;if(c.lastAge<0)this.groundDirty=true;}
+    const changes=this.controller.update(x,z,yaw,dt,speed);
+    this.dirty ||= changes.changed;this.groundDirty ||= changes.groundChanged;
   }
   private updateGround(){
     const b=TOUR_BOUNDS;let i=0;

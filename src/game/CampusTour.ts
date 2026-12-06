@@ -135,6 +135,7 @@ export class CampusTour {
     this.orbit.minDistance = 22;
     this.orbit.maxDistance = 12000;
     this.panel.className = 'campus-tour-ui';
+    this.panel.dataset.campusStyle=style;
     this.panel.setAttribute('aria-label', '珠海校区导览');
     this.buildUI();
     canvas.parentElement!.append(this.panel);
@@ -173,7 +174,7 @@ export class CampusTour {
     this.viewButton.addEventListener('click', () => this.switchView());
     this.lensButton.type='button';
     this.lensButton.addEventListener('click',()=>{this.lensEnabled=!this.lensEnabled;this.syncUI();});
-    const replay=this.button(this.style.local?'重播纸艺展开':'纸艺展开',()=>{if(this.style.local){this.style.replay();this.setView('drive');}else{this.setView('overview');if(!this.reducedMotion)this.startIntro();}});
+    const replay=this.button(this.style.local?'重播纸艺展开':'纸艺展开',()=>{if(this.style.local){this.style.replay();this.setView('drive');if(this.auto&&!this.auto.completed)this.auto.paused=false;}else{this.setView('overview');if(!this.reducedMotion)this.startIntro();}});
     replay.disabled=this.reducedMotion&&!this.style.local;
     for(const b of [this.autoButton,this.pauseButton,this.cameraButton,this.rateButton,this.audioButton,this.collectionButton])b.type='button';
     this.autoButton.addEventListener('click',()=>this.toggleAuto());
@@ -440,6 +441,7 @@ export class CampusTour {
   private setView(view: View) {
     this.view = view;
     this.style.setOverview(view==='overview');
+    if(view==='drive'&&this.style.local&&!this.auto)this.storyCamera=true;
     if(view==='drive'){this.exhibit.hide();this.exhibitId=undefined;}
     if(view==='overview'&&this.auto&&!this.auto.completed)this.auto.paused=true;
     if(view==='overview')this.story.update(0,this.visual.x,this.visual.z,false);

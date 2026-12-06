@@ -16,16 +16,20 @@ export class RevealController{
   private active=new Set<RevealCell>();
   constructor(readonly cells:readonly RevealCell[],private readonly reducedMotion=false){}
   update(x:number,z:number,yaw:number,dt:number,speed=0){
-    if(dt<=0)return;
+    if(dt<=0)return {changed:false,groundChanged:false};
+    let groundChanged=false;
     const forward=Math.sign(speed||1)*28,px=x-Math.sin(yaw)*forward,pz=z-Math.cos(yaw)*forward;
     for(const c of this.cells){
       if(c.state!=='flat')continue;
       if(Math.min(cellDistance(c,x,z),cellDistance(c,px,pz))<=80){
+        groundChanged=true;
         c.state=this.reducedMotion?'open':'unfolding';c.age=this.reducedMotion?2:0;
         if(c.state==='unfolding')this.active.add(c);
       }
     }
-    for(const c of this.active){c.age+=Math.max(0,dt);if(c.age>=1.5){c.state='open';this.active.delete(c);}}
+    const changed=groundChanged||this.active.size>0;
+    for(const c of this.active){c.age+=Math.max(0,dt);if(c.age>=1.5){c.age=1.5;c.state='open';this.active.delete(c);}}
+    return {changed,groundChanged};
   }
   reset(){this.active.clear();for(const c of this.cells){c.age=0;c.state='flat';}}
 }

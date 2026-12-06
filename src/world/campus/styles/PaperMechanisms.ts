@@ -13,7 +13,7 @@ const mul=(...m:THREE.Matrix4[])=>m.reduce((a,b)=>a.multiply(b),new THREE.Matrix
 export function paperPanels(p:PiecePlan,progress:number):Panel[]{
   const a=foldAngle(progress),settle=Math.min(1,Math.max(0,progress)),t=Math.min(.24,Math.max(.07,p.h*.015)),out:Panel[]=[];
   const root=transform(p.x,0,p.z,0,p.yaw);
-  const base=p.base*settle;
+  const base=p.base*Math.sin(settle*Math.PI/2);
   const emit=(m:THREE.Matrix4,w:number,h:number,shape:ShapeKind,art:ArtKind,thick=t)=>{
     out.push({shape,art,matrix:mul(root,m,transform(0,0,0,0,0,w,h,thick))});
   };
@@ -23,9 +23,10 @@ export function paperPanels(p:PiecePlan,progress:number):Panel[]{
     if(p.kind==='cross'){
       // Two rigid halves share the parent spring. Hinge on central vertical slot;
       // offset from the main face by half the stock thickness.
+      const shape=p.shape==='pine'?'pine':p.shape==='hedge'?'hedge':'tree';
       for(const s of [-1,1]){
-        const side=mul(hinge,transform(0,0,s*p.d*.51,0,s*Math.PI/2*settle),transform(s*p.w*.23,0,0));
-        emit(side,p.w*.48,p.h*.96,p.shape??'tree',p.art,p.d*.8);
+        const side=mul(hinge,transform(0,0,-s*p.d*.51,0,Math.PI/2*settle));
+        emit(side,p.w,p.h,(shape+(s<0?'-left':'-right')) as ShapeKind,p.art,p.d*.8);
       }
     }return out;
   }
@@ -45,8 +46,15 @@ export function paperPanels(p:PiecePlan,progress:number):Panel[]{
       const r=pts[(i+1)%pts.length]!,x=q[0]*p.w,z=q[1]*p.d,u=r[0]*p.w,v=r[1]*p.d;
       wall((x+u)/2,(z+v)/2,Math.atan2(v-z,x-u),Math.hypot(u-x,v-z),p.h,0);
     });
-    const deck=transform(0,base+p.h*settle+.04,p.d*.36,-Math.PI/2);
-    emit(deck,p.w*.72,p.d*.72,'rect','roof');
+    pts.forEach((q,i)=>{
+      const r=pts[(i+1)%pts.length]!,x=q[0]*p.w,z=q[1]*p.d,u=r[0]*p.w,v=r[1]*p.d;
+      const mx=(x+u)/2,mz=(z+v)/2,yaw=Math.atan2(v-z,x-u),w=Math.hypot(u-x,v-z);
+      const cx=-mx*Math.cos(yaw)+mz*Math.sin(yaw),depth=mx*Math.sin(yaw)+mz*Math.cos(yaw);
+      if(depth<=.02)return;
+      const pivot=mul(transform(mx,base+.035,mz,0,yaw),transform(0,0,0,a),transform(0,p.h,0,-Math.PI/2*settle));
+      const card=new THREE.Matrix4().set(w,cx,0,0,0,depth,0,0,0,0,t,0,0,0,0,1);
+      out.push({shape:'triangle',art:'roof',matrix:mul(root,pivot,card)});
+    });
     return out;
   }
   wall(0,p.d/2,0,p.w,p.h,p.d);

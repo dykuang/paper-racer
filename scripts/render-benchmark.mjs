@@ -170,6 +170,30 @@ async function checkInterface(url) {
   } catch(e) { errors.push('UI smoke ['+stage+']: '+String(e));report.ui={status:'failed',stage,error:String(e)}; }
   finally {await context.close();}
 }
+async function checkStorybook(url){
+  const context=await browser.newContext({viewport,deviceScaleFactor:1});
+  const page=await context.newPage(),failures=[];
+  page.on('pageerror',e=>failures.push(e.message));
+  page.on('console',m=>{if(m.type()==='error'&&/WebGL|THREE|shader|GL_INVALID/i.test(m.text()))failures.push(m.text());});
+  try{
+    await page.goto(url+'/?scene=campus-tour&style=storybook&car=paper-dart',{waitUntil:'load'});
+    await page.locator('[data-campus-style="storybook"]').waitFor({timeout:60000});
+    await page.getByRole('button',{name:'自动导览',exact:true}).click({timeout:60000});
+    await page.waitForFunction(()=>/自动导览 · 故事视角/.test(document.querySelector('.campus-tour-heading')?.innerText??''),undefined,{timeout:60000});
+    await page.getByRole('button',{name:'暂停 · P',exact:true}).click({timeout:60000});
+    await page.getByRole('button',{name:'全图',exact:true}).click({timeout:60000});
+    await page.getByRole('button',{name:'继续 · P',exact:true}).click({timeout:60000});
+    await page.getByRole('button',{name:'重播纸艺展开',exact:true}).click({timeout:60000});
+    await page.getByRole('button',{name:'退出 · Esc',exact:true}).click({timeout:60000});
+    await page.locator('.screen-tracks').waitFor({timeout:60000});
+    assert(!new URL(page.url()).searchParams.has('style'),'exit removes style');
+    await page.goto(url+'/?scene=campus-tour&style=invalid',{waitUntil:'load'});
+    await page.locator('[data-campus-style="classic"]').waitFor({timeout:60000});
+    assert.deepEqual(failures,[]);
+    report.storybook={status:'passed',checks:['storybook deep link','auto / pause / overview / resume','visual replay','exit URL cleanup','invalid style fallback']};
+  }catch(e){errors.push('Storybook smoke: '+String(e));report.storybook={status:'failed',error:String(e),failures};}
+  finally{await context.close();}
+}
 async function checkCampusTour(url){
   const context=await browser.newContext({viewport,deviceScaleFactor:1});
   const page=await context.newPage(),failures=[];
@@ -212,6 +236,7 @@ try {
   browser = await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   report.browserVersion = browser.version();
   await checkCampusTour(newUrl);
+  await checkStorybook(newUrl);
   await checkInterface(newUrl);
   for (const scenario of scenarios) {
     for (const quality of qualities) {
