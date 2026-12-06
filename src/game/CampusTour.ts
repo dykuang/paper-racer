@@ -276,7 +276,7 @@ export class CampusTour {
 
   private notify(message:string){this.message=message;this.messageTime=4;this.syncUI();}
   private showPoint(p:TourPoint,collect=false){
-    this.activePoint=p;this.storyTitle.textContent=p.name;this.refreshDiscovery(p);
+    this.activePoint=p;this.navigateButton.disabled=false;this.storyTitle.textContent=p.name;this.refreshDiscovery(p);
     this.storyText.textContent=guideText(p);
     if(collect&&!this.stamps.has(p.id)){
       this.stamps.add(p.id);try{saveStamps(localStorage,this.stamps);}catch{}
@@ -351,6 +351,7 @@ export class CampusTour {
     this.orbit.update();this.photoMode=true;this.marker.visible=false;
     this.panel.classList.add('campus-photo-mode');this.photoTools.hidden=false;
     const range=this.photoTools.querySelector('input');if(range)range.value=String(this.camera.fov);
+    const lighting=[...this.photoTools.querySelectorAll('button')].find(b=>b.textContent?.startsWith('光照：'));if(lighting)lighting.textContent='光照：暖昼';
   }
   private leavePhoto(){
     if(!this.photoMode)return;this.photoMode=false;this.lensEnabled=this.photoLens;this.lightPreset=0;this.applyPhotoLight();
@@ -425,6 +426,7 @@ export class CampusTour {
     this.orbit.maxDistance=Math.max(12000,overviewDistance(this.camera.aspect,this.camera.fov)*2);
   }
   private focusLandmark(l: TourPoint) {
+    this.exhibit.hide();this.exhibitId=undefined;
     this.setView('overview');
     this.landmarkSelect.value = l.id;
     this.showPoint(l);
@@ -466,7 +468,7 @@ export class CampusTour {
 
   update(dt: number) {
     if (this.keyboard.consumePressed('Escape')) { if(this.photoMode)this.leavePhoto();else this.onExit(); return; }
-    if(this.photoMode){this.keyboard.clearPressed();this.orbit.update();return;}
+    if(this.photoMode){this.keyboard.clearPressed();this.ambience.setActive(!document.hidden);if(!document.hidden)this.orbit.update();return;}
     if (this.keyboard.consumePressed('c')) this.switchView();
     if (this.keyboard.consumePressed('t')) this.reset();
     if (this.keyboard.consumePressed('p')) this.toggleAutoPause();
