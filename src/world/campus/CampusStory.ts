@@ -14,6 +14,7 @@ const info:Record<string,StoryInfo>={
   administration:{text:'与旧图书馆共同构成书卷造型，观察米白纸边与青绿色窗格。',kind:'flags'},
   teaching:{text:'沿着超长公共教学楼前行，寻找立面上的彩色装饰与架空通道。',kind:'flags'},
   rainbow:{text:'蓝色弧带和橙色支撑组成彩虹门，纸带像从书页中立起。',kind:'birds'},
+  'northeast-gate':{text:'自动导览从东北校门出发，沿海琴1–5号楼东侧南行，再从西侧返回逸仙大道。',kind:'flags'},
   'north-gate':{text:'北门是校园导览的一处入口，继续沿支路探索。',kind:'flags'},
   roundabout:{text:'教学楼前的转盘连接校园道路，自动导览会经过两侧弧线。',kind:'garden'},
   coast:{text:'蓝色层叠纸带表现临海景观，剪纸海鸟掠过水面。',kind:'birds'},
@@ -119,7 +120,7 @@ export class CampusStory{
     resources.visible=false;this.group.add(resources);
   }
   reset(){this.current=undefined;this.elapsed=0;for(const e of this.effects){e.active=false;e.age=0;e.group.visible=false;}}
-  update(dt:number,x:number,z:number,enabled:boolean):Chapter|undefined{
+  update(dt:number,x:number,z:number,enabled:boolean,revealed?:(x:number,z:number)=>boolean):Chapter|undefined{
     if(!enabled){for(const e of this.effects)e.group.visible=false;return;}
     this.elapsed+=Math.max(0,dt);
     let nearest:Effect|undefined,best=Infinity;
@@ -127,17 +128,20 @@ export class CampusStory{
       const d=Math.hypot(x-e.chapter.anchor[0],z-e.chapter.anchor[1]);
       if(d<e.chapter.radius&&d<best){best=d;nearest=e;}
       if(d<e.chapter.radius&&!e.active){e.active=true;e.age=0;}
-      e.group.visible=e.active&&d<110&&!this.reducedMotion;
+      e.group.visible=e.active&&d<110&&!this.reducedMotion&&(!revealed||revealed(e.chapter.anchor[0],e.chapter.anchor[1]));
       if(!e.active)continue;
       e.age+=Math.max(0,dt);
       if(!e.group.visible)continue;
       for(const f of e.flaps){
+        const base=f.pivot.parent?.position;
+        f.pivot.visible=!revealed||!base||revealed(base.x,base.z);
         f.pivot.rotation.x=f.rest+storyFold(e.age-f.delay)+(e.age>1.3?.024*Math.sin(this.elapsed*1.6+f.delay*12):0);
       }
       const lake=LAKES.find(p=>p.id===e.chapter.point.id);
       for(const b of e.birds){
         const a=this.elapsed*.22+b.phase, cx=lake?.x??e.chapter.point.x,cz=lake?.z??e.chapter.point.z;
         b.root.position.set(cx+Math.cos(a)*b.radius,Math.max(13,e.chapter.point.height+5)+Math.sin(a*2)*.6,cz+Math.sin(a)*b.radius);
+        b.root.visible=!revealed||revealed(b.root.position.x,b.root.position.z);
         b.root.rotation.y=-a;
         const flap=.24*Math.sin(this.elapsed*9+b.phase);
         b.left.rotation.z=flap;b.right.rotation.z=-flap;

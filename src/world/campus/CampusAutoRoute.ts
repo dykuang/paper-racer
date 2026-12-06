@@ -1,4 +1,4 @@
-import { TOUR_ROADS, TOUR_ROAD_WIDTH } from './CampusTourData';
+import { TOUR_ROADS, TOUR_ROAD_WIDTH, HAIQIN_INTRO_POINTS, NORTHEAST_GATE } from './CampusTourData';
 import { canTourDrive, onTourRoad } from './CampusDrive';
 import { createVehicleState, type VehicleState } from '../../vehicle/Vehicle';
 
@@ -85,6 +85,26 @@ export function planCampusTour(x:number,z:number,g= AUTO_GRAPH):TourPlan{
     const e=g.edges[id]!,n=other(id,current);
     legs.push(leg(g.nodes[current]!,g.nodes[n]!,id,e.road));seen.add(id);current=n;
   };
+  // Force the authored opening only for the real full-campus tour at the
+  // northeast entrance. Generic/custom graphs and destination navigation
+  // retain their original route semantics. Every prefix leg is a graph edge.
+  if(g===AUTO_GRAPH&&dist(original,[NORTHEAST_GATE.x,NORTHEAST_GATE.z])<1e-4){
+    for(const target of HAIQIN_INTRO_POINTS.slice(1)){
+      const origin=g.nodes[current]!,span=dist(origin,target);
+      if(span<1e-5)continue;
+      let guard=0;
+      while(dist(g.nodes[current]!,target)>1e-4){
+        const here=g.nodes[current]!,remaining=dist(here,target);
+        const candidates=g.adj[current]!.filter(id=>{
+          const p=g.nodes[other(id,current)]!;
+          return dist(p,target)<remaining-1e-5&&dist(here,p)+dist(p,target)<=remaining+1e-4;
+        });
+        if(!candidates.length||guard++>g.edges.length)throw Error('Disconnected Haiqin opening at '+here+' → '+target);
+        candidates.sort((a,b)=>g.edges[a]!.length-g.edges[b]!.length||a-b);
+        traverse(candidates[0]!);
+      }
+    }
+  }
   while(seen.size<g.edges.length){
     const fresh=g.adj[current]!.filter(id=>!seen.has(id));
     if(fresh.length){

@@ -1,16 +1,17 @@
+import type { CampusStyleId } from '../world/campus/styles/CampusStyle';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { KeyboardSource } from '../input/KeyboardSource';
 import { createCarModel } from '../vehicle/CarModel';
 import type { CarSpec } from '../vehicle/carData';
 import { createVehicleState, selectDirection } from '../vehicle/Vehicle';
-import { createCampusWorld } from '../world/campus/CampusWorld';
+import {createCampusStyle,type CampusStyleRuntime} from '../world/campus/styles/StyleRuntime';
 import { TOUR_BOUNDS, TOUR_ROADS, tourSpawn, overviewDistance, ROUNDABOUT, TOUR_ROAD_LABELS, TEACH_CROSS_X, TEACH_CROSS_Z, crossRoadName, tourRoadDistance } from '../world/campus/CampusTourData';
 import { disposeScene } from '../world/disposeScene';
 import { LANDMARKS, type Landmark } from '../world/campus/CampusLandmarkData';
 import { ENVIRONMENT_POINTS, HILLS, LAKES, CAMPUS_BLOCKS, HAIQIN_LAWN, HANLIN_TREES, SHORE_X } from '../world/campus/CampusEnvironmentData';
 import { advanceTour, interpolateTour, TOUR_FIXED } from '../world/campus/CampusDrive';
-import { CampusReveal, CampusVisibility, createTourShadows } from '../world/campus/CampusVisuals';
+import { createTourShadows } from '../world/campus/CampusVisuals';
 import { CampusLens } from '../world/campus/CampusLens';
 import { introPose,INTRO_DURATION } from '../world/campus/CampusIntro';
 import type { ShadowQuality } from '../world/PaperLighting';
@@ -79,8 +80,8 @@ export class CampusTour {
   private vehicle = this.spawn();
   private previous = this.vehicle;
   private visual = this.vehicle;
-  private readonly reveal: CampusReveal;
-  private readonly visibility: CampusVisibility;
+  private readonly style:CampusStyleRuntime;
+  private readonly styleDiagnostics=new URLSearchParams(location.search).get('debug')==='storybook';
   private readonly lens = new CampusLens();
   private readonly carShadow: THREE.Mesh;
   private readonly mapBase = document.createElement('canvas');
@@ -103,20 +104,18 @@ export class CampusTour {
 
   constructor(private readonly canvas: HTMLCanvasElement, spec: CarSpec,
     private readonly keyboard: KeyboardSource, private readonly onExit: () => void,
-    private readonly reducedMotion=false, quality:ShadowQuality='medium') {
+    private readonly reducedMotion=false, quality:ShadowQuality='medium', style:CampusStyleId='classic') {
     this.driveSpec = spec;
     this.lensEnabled=!reducedMotion&&quality!=='low';
     this.scene.background = new THREE.Color(0xe8dfcf);
-    const world=createCampusWorld();
-    this.scene.add(world);
-    this.visibility=new CampusVisibility(world);
-    this.reveal=new CampusReveal(world);
+    this.style=createCampusStyle(style,reducedMotion,quality);
+    this.scene.add(this.style.world);
     this.story=new CampusStory(reducedMotion);this.scene.add(this.story.group);
     this.exhibit=new CampusExhibit(reducedMotion);this.scene.add(this.exhibit.group);
     try{this.discoveries=loadDiscoveries(localStorage);}catch{}
-    this.life=new CampusLife(reducedMotion);this.scene.add(this.life.group);
+    this.life=new CampusLife(reducedMotion,this.style.local);this.scene.add(this.life.group);
     try{this.stamps=loadStamps(localStorage);}catch{/* storage may be unavailable */}
-    const shadows=createTourShadows(quality);
+    const shadows=createTourShadows(this.style.local?'low':quality);
     this.carShadow=shadows.car;this.scene.add(shadows.group,this.carShadow);
     this.scene.add(new THREE.HemisphereLight(0xfff3dc, 0xb2b497, 1.25));
     const sun = this.sun;
@@ -137,13 +136,14 @@ export class CampusTour {
     this.orbit.minDistance = 22;
     this.orbit.maxDistance = 12000;
     this.panel.className = 'campus-tour-ui';
+    this.panel.dataset.campusStyle=style;
     this.panel.setAttribute('aria-label', '珠海校区导览');
     this.buildUI();
     canvas.parentElement!.append(this.panel);
     this.fitOverview();
     this.updateCar();
     this.drawMapBase();
-    if(!reducedMotion)this.startIntro();
+    if(!reducedMotion&&!this.style.local)this.startIntro();
     window.addEventListener('blur', this.clearInput);
     document.addEventListener('visibilitychange', this.clearInput);
   }
@@ -165,7 +165,7 @@ export class CampusTour {
     const header = document.createElement('div');
     header.className = 'campus-tour-card campus-tour-heading';
     const title = document.createElement('strong');
-    title.textContent = '珠海校区 · 纸艺导览';
+    title.textContent = this.style.local?'珠海校区 · 立体折纸故事书':'珠海校区 · 纸艺导览';
     const sub = document.createElement('small');
     sub.textContent = 'CAMPUS EXPLORER / 自由探索';
     header.append(title, sub, this.status);
@@ -175,8 +175,8 @@ export class CampusTour {
     this.viewButton.addEventListener('click', () => this.switchView());
     this.lensButton.type='button';
     this.lensButton.addEventListener('click',()=>{this.lensEnabled=!this.lensEnabled;this.syncUI();});
-    const replay=this.button('纸艺展开',()=>{this.setView('overview');if(!this.reducedMotion)this.startIntro();});
-    replay.disabled=this.reducedMotion;
+    const replay=this.button(this.style.local?'重播纸艺展开':'纸艺展开',()=>{if(this.style.local){this.style.replay();this.life.invalidate();if(this.view!=='drive')this.setView('drive');}else{this.setView('overview');if(!this.reducedMotion)this.startIntro();}});
+    replay.disabled=this.reducedMotion&&!this.style.local;
     for(const b of [this.autoButton,this.pauseButton,this.cameraButton,this.rateButton,this.audioButton,this.collectionButton])b.type='button';
     this.autoButton.addEventListener('click',()=>this.toggleAuto());
     this.pauseButton.addEventListener('click',()=>this.toggleAutoPause());
@@ -359,7 +359,9 @@ export class CampusTour {
   }
   private toggleAuto(){
     if(this.auto&&!this.auto.completed&&!this.auto.blocked){this.stopAuto();return;}
-    if(!canJoinTour(this.vehicle.x,this.vehicle.z)){this.notify('请先自由驾驶回到道路上，再开启自动导览');return;}
+    // A newly started full tour always begins at the authored northeast gate.
+    // Pausing/resuming and point-to-point navigation keep their current pose.
+    this.vehicle=this.previous=this.visual=this.spawn();
     this.navigation=undefined;this.auto=new CampusAutoDriver(this.vehicle);
     this.story.reset();this.storyCamera=true;this.gear=1;
     this.setView('drive');this.vehicle=this.previous=this.visual=this.auto.state;
@@ -418,7 +420,7 @@ export class CampusTour {
   }
 
   private startIntro(){
-    this.introTime=0;this.orbit.enabled=false;this.reveal.replay();this.applyIntro();
+    this.introTime=0;this.orbit.enabled=false;this.style.replay();this.applyIntro();
   }
   private applyIntro(){
     const pose=introPose(this.introTime??0,this.camera.aspect,this.camera.fov);
@@ -441,11 +443,14 @@ export class CampusTour {
   private switchView() { this.setView(this.view === 'overview' ? 'drive' : 'overview'); }
   private setView(view: View) {
     this.view = view;
+    this.style.setOverview(view==='overview');
+    if(this.style.local)this.life.invalidate();
+    if(view==='drive'&&this.style.local&&!this.auto)this.storyCamera=true;
     if(view==='drive'){this.exhibit.hide();this.exhibitId=undefined;}
     if(view==='overview'&&this.auto&&!this.auto.completed)this.auto.paused=true;
     if(view==='overview')this.story.update(0,this.visual.x,this.visual.z,false);
     this.introTime=null;
-    this.reveal.finish();
+    this.style.finish();
     this.scene.fog=view==='drive'?new THREE.Fog(0xe8dfcf,130,225):null;
     this.clearInput();
     this.vehicle = { ...this.vehicle, speed: 0, lateralSpeed: 0, steering: 0, yawRate: 0 };
@@ -482,8 +487,8 @@ export class CampusTour {
     if (this.view === 'overview') {
       if(this.introTime!==null){
         this.introTime=Math.min(INTRO_DURATION,this.introTime+Math.min(dt,.1));
-        this.reveal.update(Math.min(dt,.1));this.applyIntro();
-        if(this.introTime>=INTRO_DURATION){this.introTime=null;this.reveal.finish();this.orbit.enabled=true;this.orbit.update();}
+        this.style.introUpdate(Math.min(dt,.1));this.applyIntro();
+        if(this.introTime>=INTRO_DURATION){this.introTime=null;this.style.finish();this.orbit.enabled=true;this.orbit.update();}
       }else this.orbit.update();
       return;
     }
@@ -531,7 +536,9 @@ export class CampusTour {
   }
   private updateStory(dt:number,automatic:boolean){
     const v=this.visual;
-    const chapter=this.story.update(dt,v.x,v.z,true);
+    const elapsed=this.auto?.paused?0:dt;
+    this.style.update(v.x,v.z,v.yaw,v.speed,elapsed);
+    const chapter=this.story.update(this.style.local?elapsed:dt,v.x,v.z,true,this.style.local?(x,z)=>this.style.isRevealed(x,z):undefined);
     if(chapter&&(!this.navigation||!this.auto?.completed))this.showPoint(chapter.point,true);
     // Actual nearby locations are also collectible in free driving.
     if(!automatic){
@@ -644,8 +651,9 @@ export class CampusTour {
       if (this.view === 'overview'&&!this.photoMode) {if(this.introTime!==null)this.applyIntro();else if(!this.exhibitId)this.fitOverview();}
     }
     if(this.mapElapsed>=.067){this.mapElapsed=0;this.drawMap();}
-    this.visibility.update(this.view==='drive',this.camera.position);
-    this.life.renderNear(this.camera.position,this.view==='drive');
+    this.style.render(this.camera.position);
+    if(this.styleDiagnostics&&this.style.inspect)this.panel.dataset.storybookState=JSON.stringify(this.style.inspect());
+    this.life.renderNear(this.camera.position,this.view==='drive',this.style.local?(x,z)=>this.style.isRevealed(x,z):undefined);
     if(this.view==='overview'&&this.lensEnabled&&this.introTime===null)this.lens.render(renderer,this.scene,this.camera,this.orbit.target);
     else renderer.render(this.scene,this.camera);
     if(this.photoPending){this.photoPending=false;this.savePostcard();}

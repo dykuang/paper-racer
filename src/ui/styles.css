@@ -478,3 +478,17 @@ html[data-motion="reduced"] .screen {animation:none!important;}
 .campus-photo-tools label{display:flex;align-items:center;gap:4px;font-size:12px;}
 .campus-photo-tools input{width:100px;accent-color:#b98443;}
 @media(max-width:640px){.campus-tour-map button{font-size:10px;padding:4px;}.campus-photo-tools button{font-size:11px;padding:6px;}}
+
+/* M6: deliberately labelled schematic previews until runtime captures are approved. */
+.screen-campus-style{overflow:auto;max-height:100%;padding:16px}
+.campus-style-sheet{width:min(760px,100%);margin:auto;padding:18px;background:#f5ebd5;color:#594329;border:1px solid #a58a65;box-shadow:5px 5px 0 #a58a65}
+.campus-style-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.campus-style-choice{display:flex;flex-direction:column;text-align:left;gap:8px;padding:12px;border:2px solid #b4a486;background:#fff8e8;color:inherit;cursor:pointer;min-width:0}
+.campus-style-choice.active{border-color:#a43b48;box-shadow:3px 3px 0 #a43b48}
+.campus-style-art{height:110px;display:flex;align-items:flex-end;justify-content:center;gap:10%;overflow:hidden;background:linear-gradient(150deg,#c2cba2 55%,#eee3c7 56%,#eee3c7 68%,#b5bf8a 69%);padding:12px}
+.campus-style-art i{width:22%;height:65%;background:#b67b5d;transform:skewY(-12deg);box-shadow:7px 4px 0 #88634b}
+.campus-style-art i:nth-child(2){height:90%}
+.campus-style-art.storybook{background:repeating-linear-gradient(135deg,#eee3c7 0 26px,#c7b792 27px,#eee3c7 28px 50px)}
+.campus-style-art.storybook i{background:repeating-linear-gradient(0deg,#b54b36 0 7px,#f5e5bb 8px 15px);border:2px solid #594329;box-shadow:3px 2px 0 #f5e5bb;transform:skewY(-9deg) rotate(-8deg)}
+.campus-style-art.storybook i:nth-child(3){background:repeating-linear-gradient(45deg,#376a3f 0 8px,#d8ae50 9px 11px);clip-path:polygon(50% 0,100% 80%,60% 80%,60% 100%,40% 100%,40% 80%,0 80%)}
+@media(max-width:540px){.campus-style-choices{grid-template-columns:1fr}.campus-style-art{height:76px}.campus-style-sheet{padding:10px}}
