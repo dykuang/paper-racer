@@ -47,8 +47,8 @@ export function insideRoundabout(x:number,z:number,margin=0){
   return Math.hypot(x-ROUNDABOUT.x,z-ROUNDABOUT.z)<=ROUNDABOUT.island+margin;
 }
 // In the current v3 schematic the avenue runs gently southeast, not exactly
-// horizontal on the page. Haiqin 1, 3 and 4 retain the perpendicular axis;
-// Haiqin 2 occupies the road-safe parcel immediately north of Yixian.
+// horizontal on the page. Haiqin 3/4 retain the perpendicular axis;
+// Haiqin 1/2 occupy adjacent road-safe parcels north of Yixian.
 export function avenueZAt(x:number) {
   const j=CAMPUS_ROADS[CAMPUS_EDGES.findIndex(([a,b])=>a===9&&b===10)]!;
   const p=j[0]!,q=j[j.length-1]!;

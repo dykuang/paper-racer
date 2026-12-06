@@ -5,6 +5,7 @@ import { TOUR_BOUNDS } from './CampusTourData';
 import { createCampusLandmarks } from './CampusLandmarks';
 import { createCampusTerrain } from './CampusTerrain';
 import { createCampusVegetation } from './CampusVegetation';
+import { createStreetScenery } from './CampusStreetScenery';
 
 // A bounded, layered cardstock atlas; verified natural terrain is added in M3.
 export function createCampusWorld(): THREE.Group {
@@ -21,6 +22,6 @@ export function createCampusWorld(): THREE.Group {
   slab(0xa68a69, 9, -16.5, 36);
   slab(0xe9dfc8, 8, -8, 18);
   slab(0xadb990, 4, -2.025, 0);
-  group.add(createCampusTerrain(), createTourPaving(), createCampusLandmarks(), createCampusVegetation());
+  group.add(createCampusTerrain(), createTourPaving(), createCampusLandmarks(), createCampusVegetation(), createStreetScenery());
   return group;
 }

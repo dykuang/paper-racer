@@ -1,0 +1,7 @@
+# M5.3 — close Haiqin 1/2, road traffic and roadside detail
+
+User correction: No.1 immediately north of No.2. The elongated lightwell footprint is now 42 × 20 plan units, fitted into the existing road-safe parcel, with approximately 7.5 game metres between the parallel faces. The footprint is intentionally smaller than the previous schematic approximation; No.2 and the south-side open lawn remain unchanged.
+
+Bicycles and campus cars follow a continuous closed itinerary derived from the actual tour graph (full coverage plus reverse return), sampled by arc length, with a tapered right-hand lateral offset where validated. Vehicles are visual-only, no collision physics or autonomous traffic interaction; turnarounds retrace roads at dead ends. Pedestrian loops remain off-road. Traffic uses current position for visibility, respects reduced motion, and renders instanced paper-car/bicycle parts. Different speeds can cause agents to overlap or pass through each other; this is ambient traffic, not a traffic simulation.
+
+Sparse roads are filled with targeted roadside trees and instanced lamps, benches and flower planters. Up to 220 extra trees and 180 furnishing pockets, with geometric clearance and intentional Haiqin lawn preserved. Furnishings are decorative, non-colliding. No invented named buildings. Actual visual density and frame pacing need browser acceptance; no changes to racing mode, route graph or player driving physics.
