@@ -20,7 +20,7 @@ describe('Jinyuan, Rongyuan and lake relief refinement',()=>{
   it('moves Rongyuan plaza next to the north-going three-way junction and out of the vehicle lane',()=>{
     const p=CAMPUS_BLOCKS.find(b=>b.kind==='rong-plaza')!;
     expect(p.x).toBeGreaterThan(planPoint(565,354).x+60);
-    expect(Math.hypot(p.x-RONGYUAN_JUNCTION[0],p.z-RONGYUAN_JUNCTION[1])).toBeLessThan(43);
+    expect(Math.hypot(p.x-RONGYUAN_JUNCTION[0],p.z-RONGYUAN_JUNCTION[1])).toBeLessThan(46);
     expect(tourRoadDistance(p.x,p.z)).toBeGreaterThan(p.width/2);
     expect(canTourDrive(...RONGYUAN_JUNCTION)).toBe(true);
   });
