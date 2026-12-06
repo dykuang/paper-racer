@@ -1,3 +1,4 @@
+import type { BranchMap } from '../world/ShortcutCourse';
 import type { BuiltTrack } from '../world/TrackBuilder';
 import { CAMPUS_ROADS, CAMPUS_TRACK_ID } from '../world/CampusRoutes';
 
@@ -102,13 +103,18 @@ export class MiniMap {
     }
   }
 
-  draw(player: Point & { yaw: number }, rivals: readonly Point[]): void {
+  draw(player: Point & { yaw: number }, rivals: readonly Point[],branches:readonly BranchMap[]=[]): void {
     if (!this.transform) return;
     const context = this.context;
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, this.canvas.width, this.canvas.height);
     context.drawImage(this.background, 0, 0);
     context.setTransform(PIXEL_RATIO, 0, 0, PIXEL_RATIO, 0, 0);
+    for(const branch of branches){
+      if(branch.hidden&&!branch.open)continue;
+      context.beginPath();context.setLineDash(branch.open?[]:[3,3]);context.strokeStyle=branch.open?'#c27e35':'#9b988a';context.lineWidth=2.8;
+      branch.points.forEach((point,i)=>{const p=mapPoint(point,this.transform!);if(i)context.lineTo(p.x,p.y);else context.moveTo(p.x,p.y);});context.stroke();context.setLineDash([]);
+    }
     for (const rival of rivals) {
       const point = mapPoint(rival, this.transform);
       context.beginPath();

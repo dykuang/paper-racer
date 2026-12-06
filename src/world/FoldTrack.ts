@@ -55,9 +55,21 @@ export class FoldTrack {
           marker.name='fold-warning-post';this.root.add(marker);markers.push(marker);
         }
       }
+      if(zone.triggered){
+        const sample=track.samples[Math.round((zone.center-.10)*(track.samples.length-1))]!;
+        const pad=new THREE.Mesh(new THREE.BoxGeometry(track.def.width*.82,.05,2.4),new THREE.MeshStandardMaterial({color:0xb66a35,roughness:1}));
+        pad.name='jump-trigger-pad';pad.position.copy(sample.position);pad.position.y+=.07;
+        pad.rotation.order='YXZ';pad.rotation.y=Math.atan2(-sample.tangent.x,-sample.tangent.z);pad.rotation.x=Math.asin(sample.tangent.y);this.root.add(pad);
+      }
       // All levels start flat; stagger warning clocks without an initial jump.
-      return {zone,clock:zone.phase%8,level:0,blocked:false,strip,markers};
+      return {zone,clock:zone.triggered?0:zone.phase%8,level:0,blocked:false,strip,markers};
     });
+  }
+  /** Pressure trigger on the main road, roughly 100 m before the jump crest. */
+  triggerJump(distance:number,speed:number,onMain=true):void{
+    if(!onMain||speed<=2)return;
+    const t=((distance%this.track.length)+this.track.length)%this.track.length/this.track.length;
+    for(const s of this.zones)if(s.zone.triggered&&s.clock===0&&t>s.zone.center-.115&&t<s.zone.center-.085)s.clock=8;
   }
   get levels():number[]{return this.zones.map(z=>z.level);}
   /** Distances use the original course length; cars in either direction lock the hinge. */
@@ -65,6 +77,7 @@ export class FoldTrack {
     if(dt<=0)return;
     for(const state of this.zones){
       const {zone}=state;
+      if(zone.triggered&&state.clock===0)continue;
       const next=state.clock+dt, level=foldLevel(next);
       const occupied=occupiedDistances.some(s=>{
         const t=((s%this.track.length)+this.track.length)%this.track.length/this.track.length;
@@ -73,7 +86,7 @@ export class FoldTrack {
       });
       state.blocked=occupied&&Math.abs(level-state.level)>1e-8;
       if(state.blocked)continue;
-      state.clock=next%PERIOD;
+      state.clock=zone.triggered&&next>=PERIOD?0:next%PERIOD;
       if(Math.abs(level-state.level)<1e-8)continue;
       state.level=level;this.dirty=true;
       const n=this.track.samples.length-1;
@@ -106,6 +119,8 @@ export class FoldTrack {
   }
   message(distance:number):string {
     const t=((distance%this.track.length)+this.track.length)%this.track.length/this.track.length;
+    const jump=this.zones.find(s=>s.zone.triggered&&t>s.zone.center-.125&&t<s.zone.center-.045);
+    if(jump)return jump.clock===0?'橙色踏板 · 触发跳台':'跳台已触发 · 注意前方坡度';
     const nearest=this.zones.find(s=>Math.abs(s.zone.center-t)<s.zone.halfWidth+70/this.track.length);
     if(!nearest)return '';
     return nearest.blocked?'折叠机关 · 通行保护':foldWarning(nearest.clock)?'前方折叠机关 · 注意坡度':nearest.level>.5?'折叠坡道 · 控制车速':'折叠机关 · 平坦通行';

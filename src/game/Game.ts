@@ -5,6 +5,8 @@ import { HandSource } from '../input/HandSource';
 import { getTrackDef, resolveRaceTrack, RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
 import { buildTrack, createGround, createTrackMeshes, trackSurface, type BuiltTrack } from '../world/TrackBuilder';
 import { createScenery } from '../world/Scenery';
+import { ShortcutCourse } from '../world/ShortcutCourse';
+import { paperDamage } from '../vehicle/PaperDamage';
 import { FoldTrack } from '../world/FoldTrack';
 import { PaperInteractions } from '../world/PaperInteractions';
 import { inFoldZone } from '../world/TrackData';
@@ -149,6 +151,7 @@ export class Game {
   private seed = 0;
   private obstacleField?: ObstacleField;
   private folds?: FoldTrack;
+  private shortcuts?: ShortcutCourse;
   private paperInteractions?: PaperInteractions;
   private rivals: Rival[] = [];
   private contactShadows: { car: CarModel; shadow: ContactShadow }[] = [];
@@ -710,6 +713,7 @@ export class Game {
     const roads=createTrackMeshes(track, weather === 'rain');
     group.add(roads);
     if(def.folds?.length){this.folds=new FoldTrack(track,roads);group.add(this.folds.root);}
+    if(def.id==='fold-workshop'){this.shortcuts=new ShortcutCourse(track);group.add(this.shortcuts.root);}
     this.paperInteractions=new PaperInteractions(track,weather==='rain',this.seed);
     group.add(this.paperInteractions.root);
     this.scenery = createScenery(track);
@@ -791,6 +795,7 @@ export class Game {
     this.tutorial = undefined;
     this.obstacleField = undefined;
     this.folds = undefined;
+    this.shortcuts = undefined;
     this.paperInteractions = undefined;
     this.rivals = [];
     this.contactShadows = [];
@@ -858,6 +863,7 @@ export class Game {
 
     const driving = this.state === 'racing' || this.state === 'tutorial';
     this.folds?.syncVisuals(this.reducedMotion);
+    this.shortcuts?.syncVisuals(this.reducedMotion);
     if(driving){
       this.obstacleField?.update(frameDt,this.reducedMotion);
       this.paperInteractions?.update(frameDt,[{x:this.vehicle.x,z:this.vehicle.z,y:this.vertical.y,speed:this.vehicle.speed},...this.rivals.filter(r=>!r.finished).map(r=>({x:r.model.root.position.x,z:r.model.root.position.z,y:r.vertical.y,speed:r.speed}))],this.confetti,this.reducedMotion);
@@ -878,7 +884,7 @@ export class Game {
           this.motion.emitExhaust(root.position.x,root.position.y,root.position.z,root.rotation.y,rival.throttle);
         }
       }
-      this.motion?.update(this.track, this.vehicle, this.lastInput, this.vertical.grounded, this.lastTrackIndex, frameDt, driving, false);
+      this.motion?.update(this.playerTrack(), this.vehicle, this.lastInput, this.vertical.grounded, this.lastTrackIndex, frameDt, driving, false);
     }
     if (this.world) {
       this.updateCamera(frameDt);
@@ -912,7 +918,8 @@ export class Game {
         const isPlayer = entry.car === this.car;
         const visible = entry.car.root.visible &&
           entry.car.root.position.distanceToSquared(this.car.root.position) < 100 * 100;
-        entry.shadow.update(this.track, entry.car.root.position, entry.car.root.rotation.y,
+        const shadowTrack=isPlayer&&this.shortcuts?.activeKind?this.playerTrack():this.track;
+        entry.shadow.update(shadowTrack, entry.car.root.position, entry.car.root.rotation.y,
           this.lighting.contactOpacity, visible, isPlayer ? this.lastTrackIndex : undefined);
       }
     }
@@ -974,14 +981,27 @@ export class Game {
     if (this.state === 'tutorial') this.tutorialElapsed += frameDt;
   }
 
+  private playerTrack():BuiltTrack {
+    const track=this.track!;
+    const shortcuts=this.shortcuts;
+    return shortcuts?.activeKind?{...track,def:{...track.def,width:shortcuts.halfWidth*2},project:(point,hint)=>shortcuts.project(point,hint)}:track;
+  }
+
   private simulateStep(input: ControlState, dt: number): void {
     if (!this.track || !this.car || !this.obstacleField) return;
-    if(this.folds && this.state==='racing') this.folds.step(dt,[this.lastAlongS,...this.rivals.filter(r=>!r.finished).map(r=>r.distance)]);
-    const halfWidth = this.track.def.width / 2;
+    const playerTrack=this.playerTrack();
+    const halfWidth = playerTrack.def.width / 2;
+    if(this.folds && this.state==='racing'){
+      const main=!this.shortcuts?.activeKind;
+      this.folds.triggerJump(this.lastAlongS,this.vehicle.speed,main);
+      this.folds.step(dt,[...(main?[this.lastAlongS]:[]),...this.rivals.filter(r=>!r.finished).map(r=>r.distance)]);
+      const p=this.track.project(this.scratchPosition.set(this.vehicle.x,0,this.vehicle.z),this.lastTrackIndex);
+      this.shortcuts?.step(dt,p.alongT,main&&Math.hypot(this.vehicle.x-p.position.x,this.vehicle.z-p.position.z)<=this.track.def.width/2,this.vehicle.speed);
+    }
     if (this.gear !== REVERSE_GEAR && !(this.state === 'racing' && this.account?.manualTransmission)) {
       this.gear = automaticGear(this.gear,this.vehicle.speed,this.spec.topSpeed/3.6);
     }
-    const projectionBefore = this.track.project(
+    const projectionBefore = playerTrack.project(
       this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z),
       this.lastTrackIndex,
     );
@@ -1003,7 +1023,7 @@ export class Game {
       gear: this.gear,
       airborne: !this.vertical.grounded,
     });
-    const projectionNext = this.track.project(
+    const projectionNext = playerTrack.project(
       this.scratchPosition.set(next.x, 0, next.z), this.lastTrackIndex,
     );
     const vx = -Math.sin(next.yaw) * next.speed + Math.cos(next.yaw) * next.lateralSpeed;
@@ -1031,11 +1051,14 @@ export class Game {
         ], projectionBefore.position.y);
       }
     }
-    const projectionAfter = this.track.project(
+    const branch=this.shortcuts?.advance(this.vehicle,next,this.vertical.y,this.lastTrackIndex,this.confetti);
+    if(branch){next=branch.vehicle;if(branch.tear>0&&this.car)paperDamage(this.car).impact(branch.tear*.45,0,1);}
+    const projectionAfter = branch?.projection ?? this.track.project(
       this.scratchPosition.set(next.x, 0, next.z),
       this.lastTrackIndex,
     );
-    const correctedSurface = trackSurface(projectionAfter, halfWidth, vx, vz);
+    const routeHalfWidth=this.shortcuts?.halfWidth??halfWidth;
+    const correctedSurface = trackSurface(projectionAfter, routeHalfWidth, -Math.sin(next.yaw)*next.speed+Math.cos(next.yaw)*next.lateralSpeed, -Math.cos(next.yaw)*next.speed-Math.sin(next.yaw)*next.lateralSpeed);
     if (this.vertical.grounded || this.vertical.y < correctedSurface.height) {
       this.vertical = { y: correctedSurface.height, speed: correctedSurface.speed, grounded: true };
     }
@@ -1050,12 +1073,12 @@ export class Game {
     }
     this.lastAlongS = projectionAfter.alongS;
     this.vehicle = next;
-    if(inFoldZone(this.track.def,projectionAfter.alongT,.002))this.motion?.breakTrail();
+    if(this.shortcuts?.activeKind||inFoldZone(this.track.def,projectionAfter.alongT,.002))this.motion?.breakTrail();
     else this.motion?.recordTrail(this.track, next, input, this.vertical.grounded, this.lastTrackIndex);
 
     if (this.state === 'racing' && this.race) {
-      const onRoute = Math.abs(projectionAfter.lateralOffset) <= halfWidth + 0.5 &&
-        Math.hypot(next.x-projectionAfter.position.x,next.z-projectionAfter.position.z) <= halfWidth + 0.5;
+      const onRoute = branch?.onRoute ?? (Math.abs(projectionAfter.lateralOffset) <= halfWidth + 0.5 &&
+        Math.hypot(next.x-projectionAfter.position.x,next.z-projectionAfter.position.z) <= halfWidth + 0.5);
       const update = this.race.update(projectionAfter.alongT, dt, onRoute);
       if (update.finished) {
         this.finishRace();
@@ -1102,6 +1125,7 @@ export class Game {
     const dx = x - this.vehicle.x, dz = z - this.vehicle.z;
     const side = dx * Math.cos(this.vehicle.yaw) - dz * Math.sin(this.vehicle.yaw);
     const front = -dx * Math.sin(this.vehicle.yaw) - dz * Math.cos(this.vehicle.yaw);
+    if(this.car&&this.state==='racing')paperDamage(this.car).impact(speed,side,front);
     this.impactRollVelocity += -Math.sign(side || 1) * Math.min(6, speed * 0.28);
     this.impactPitchVelocity += Math.sign(front || 1) * Math.min(4, speed * 0.16);
     if (this.vertical.grounded && this.rolloverTime === 0 && speed >= 15 && Math.abs(side) > Math.abs(front) * 0.65) {
@@ -1112,10 +1136,11 @@ export class Game {
 
   private syncCar(dt: number): void {
     if (!this.car) return;
-    const projection = this.track!.project(
+    const track=this.playerTrack();
+    const projection = track.project(
       this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z), this.lastTrackIndex,
     );
-    const pose = roadPose(projection, this.track!.def.width / 2, this.vehicle.yaw);
+    const pose = roadPose(projection, track.def.width / 2, this.vehicle.yaw);
     this.car.root.position.set(this.vehicle.x, this.vertical.y, this.vehicle.z);
     this.car.root.rotation.y = this.vehicle.yaw;
     this.car.root.rotation.x = this.vertical.grounded
@@ -1290,7 +1315,7 @@ export class Game {
 
   private resetVehicle(): void {
     if (!this.track) return;
-    const projection = this.track.project(this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z), this.lastTrackIndex);
+    const projection = this.shortcuts?.resetProjection()??this.track.project(this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z), this.lastTrackIndex);
     this.motion?.breakTrail();
     this.clearImpactPose();
     this.gear = 1;
@@ -1445,8 +1470,12 @@ export class Game {
     }
     this.speedElement.textContent = String(Math.round(Math.abs(this.vehicle.speed) * 3.6));
     const foldNotice=requiredElement('#fold-notice');
-    const foldMessage=this.folds?.message(this.lastAlongS)??'';
+    const shortcutMessage=this.shortcuts?.message(this.lastAlongS/(this.track?.length??1))??'';
+    const foldMessage=shortcutMessage||this.folds?.message(this.lastAlongS)||'';
     foldNotice.hidden=!foldMessage;foldNotice.textContent=foldMessage;
+    const damage=requiredElement('#paper-damage');
+    const damageAmount=this.car&&this.race?paperDamage(this.car).amount:0;
+    damage.hidden=damageAmount<.01;damage.textContent='折痕损伤 '+Math.round(damageAmount*100)+'%';
     const headlights = this.account?.headlights ?? false;
     this.lightsButton.textContent = `车灯 ${headlights ? '开' : '关'}`;
     this.lightsButton.setAttribute('aria-pressed', String(headlights));
@@ -1480,7 +1509,7 @@ export class Game {
     requiredElement('#race-progress').hidden = !this.race;
     this.minimap.draw(this.vehicle, this.rivals
       .filter((rival) => !rival.finished)
-      .map((rival) => ({ x: rival.model.root.position.x, z: rival.model.root.position.z })));
+      .map((rival) => ({ x: rival.model.root.position.x, z: rival.model.root.position.z })),this.shortcuts?.mapRoutes);
     requiredElement('#drift-pedal').classList.toggle('active',this.lastInput.handbrake);
     this.throttleBar.style.height = `${Math.round(this.lastInput.throttle * 100)}%`;
     this.brakeBar.style.height = `${Math.round(this.lastInput.brake * 100)}%`;

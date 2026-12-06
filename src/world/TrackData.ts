@@ -9,7 +9,7 @@ export type TrackTheme = {
   accent: number;
 };
 
-export type FoldZone = { center: number; halfWidth: number; height: number; phase: number };
+export type FoldZone = { center: number; halfWidth: number; height: number; phase: number; triggered?: boolean };
 
 export type TrackDef = {
   id: string;
@@ -124,7 +124,7 @@ export const FOLD_WORKSHOP: TrackDef = {
   difficulty: 3, laps: 3,
   folds: [
     { center: .19, halfWidth: .032, height: 4.4, phase: 0 },
-    { center: .48, halfWidth: .032, height: 4.8, phase: 6 },
+    { center: .48, halfWidth: .032, height: 4.8, phase: 6, triggered: true },
     { center: .78, halfWidth: .032, height: 4.2, phase: 12 },
   ],
 };
