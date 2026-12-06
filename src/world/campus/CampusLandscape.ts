@@ -81,8 +81,8 @@ export function createSportsTerrace(topMaterial?:THREE.Material){
   const count=12,stepMat=mats[0]!;
   for(let i=0;i<count;i++){
     const h=SPORTS_ELEVATION*(i+1)/count;
-    const m=new THREE.Mesh(new THREE.BoxGeometry(b.width*.08,h,b.depth*.008),stepMat);
-    m.position.set(-b.width*.465,h/2,-b.depth*.48+(i+.5)*b.depth*.008);stairs.add(m);
+    const m=new THREE.Mesh(new THREE.BoxGeometry(b.width*.065,h,b.depth*.008),stepMat);
+    m.position.set(-b.width*.4675,h/2,-b.depth*.48+(i+.5)*b.depth*.008);stairs.add(m);
   }g.add(stairs);
   if(topMaterial){
     const w=b.width*.964,d=b.depth*.964,geo=new THREE.PlaneGeometry(w,d);geo.rotateX(-Math.PI/2);
