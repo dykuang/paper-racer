@@ -31,7 +31,7 @@ export function guideText(p:Point):string{
   if(p.id.includes('haiqin')||p.name.includes('海琴'))return '红墙绿瓦、纸片屋顶和层叠窗格组成海琴建筑群。';
   if(p.name.includes('瀚林')||p.name.includes('翰林'))return '沿翰林路观察楼群的庭院、连廊与折纸屋面。';
   if(p.name.includes('孙中山'))return '交叉剪纸轮廓与层叠石台表现校园雕像。';
-  if(p.name.includes('体育')||p.name.includes('操场'))return '沿校园运动区观察场馆、场地和坡屋面。';
+  if(p.name.includes('体育')||p.name.includes('操场'))return '沿校园运动区观察抬升的操场台地、场馆、跑道与坡屋面。';
   if(p.name.includes('天琴'))return '天琴中心位于琴湖西南侧，三翼建筑从中央连接体向北及东南、西南展开。';
   if(p.name.includes('桐园'))return '琴湖北侧的错列宿舍与山林相邻。';
   if(p.name.includes('音乐厅'))return '音乐厅以圆形建筑轮廓和层叠屋面呈现。';

@@ -1,15 +1,16 @@
-import {CAMPUS_BLOCKS,CAMPUS_TREES,HILLS,type CampusBlock} from '../CampusEnvironmentData';
+import {GARDEN_DETAILS} from '../CampusLandscape';
+import {CAMPUS_BLOCKS,CAMPUS_TREES,HILLS,fieldElevation,type CampusBlock} from '../CampusEnvironmentData';
 import {LANDMARKS,BOOK_WING_WIDTH,BOOK_WING_DEPTH,BOOK_CONNECTOR,TEACH_LENGTH,TEACH_DEPTH,TEACH_CLEAR_HEIGHT,TEACH_PIERS,GATE_SPAN,GATE_RISE,localPoint} from '../CampusLandmarkData';
 import {NORTH_GATE,NORTHEAST_GATE} from '../CampusTourData';
 import {STREET_PROPS} from '../CampusStreetScenery';
 import type {ArtKind} from './PrintedArt';
-export type ShapeKind='rect'|'tree'|'pine'|'hill'|'arch'|'statue'|'lamp'|'hedge'|'triangle'|'tree-left'|'tree-right'|'pine-left'|'pine-right'|'hedge-left'|'hedge-right';
+export type ShapeKind='rect'|'tree'|'pine'|'hill'|'arch'|'statue'|'lamp'|'hedge'|'triangle'|'grass'|'flower'|'statue-profile'|'tree-left'|'tree-right'|'pine-left'|'pine-right'|'hedge-left'|'hedge-right';
 export type PiecePlan={id:string;x:number;z:number;yaw:number;w:number;d:number;h:number;base:number;art:ArtKind;kind:'box'|'cross'|'flap'|'polygon';shape?:ShapeKind;points?:readonly (readonly [number,number])[]};
 export const FIELD_KINDS=new Set(['sports','tennis','court','pool']);
 export function blockPlan(b:CampusBlock):PiecePlan[]{
   const result:PiecePlan[]=[];
   const add=(x:number,z:number,w:number,d:number,h:number,art:ArtKind='red',yaw=0,kind:PiecePlan['kind']='box',shape?:ShapeKind,points?:PiecePlan['points'])=>{
-    result.push({id:b.id+'-'+result.length,...localPoint(b,x,z),yaw:b.yaw+yaw,w,d,h,base:0,art,kind,shape,points});
+    result.push({id:b.id+'-'+result.length,...localPoint(b,x,z),yaw:b.yaw+yaw,w,d,h,base:fieldElevation(b),art,kind,shape,points});
   };
   const bar=(x:number,z:number,w:number,d:number,h=1,art:ArtKind='red',yaw=0)=>add(x*b.width,z*b.depth,w*b.width,d*b.depth,h*b.height,art,yaw);
   const ring=(n:number,rx:number,rz:number,ir:number)=>{
@@ -78,5 +79,6 @@ export function storybookPlan(){
   CAMPUS_TREES.forEach((t,i)=>put({id:'tree-'+i,x:t.x,z:t.z,yaw:t.yaw,w:t.size*.78,d:.14,h:t.size,art:'tree',kind:'cross',shape:t.variant%3===0?'pine':'tree'}));
   HILLS.forEach(p=>{for(let i=-2;i<=2;i++){const f=1-Math.abs(i)*.19;put({id:p.id+'-sail-'+i,x:p.x,z:p.z+i*p.rz*.25,yaw:0,w:p.rx*1.8*f,d:.5,h:p.height*f,art:'hill',kind:'flap',shape:'hill'});}});
   STREET_PROPS.forEach((p,i)=>put({id:'street-'+i,x:p.x,z:p.z,yaw:p.yaw,w:p.kind==='lamp'?1.8:2.3,d:.15,h:p.kind==='lamp'?4.2:p.kind==='bench'?1.1:1.05,art:p.kind==='planter'?'hedge':p.kind==='lamp'?'lamp':'bench',kind:p.kind==='planter'?'cross':'flap',shape:p.kind==='lamp'?'lamp':p.kind==='planter'?'hedge':'rect'}));
+  GARDEN_DETAILS.forEach(p=>put({id:p.id,x:p.x,z:p.z,yaw:p.yaw,w:p.w,d:.045,h:p.h,art:p.kind==='grass'?'grass':'flower',kind:'flap',shape:p.kind}));
   return out;
 }

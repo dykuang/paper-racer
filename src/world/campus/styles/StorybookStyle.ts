@@ -1,3 +1,5 @@
+import {createSportsTerrace,GRASS_OUTLINE,FLOWER_OUTLINE} from '../CampusLandscape';
+import {SPORTS_FIELD} from '../CampusEnvironmentData';
 import * as THREE from 'three';
 import {TOUR_BOUNDS} from '../CampusTourData';
 import type {ShadowQuality} from '../../PaperLighting';
@@ -15,6 +17,8 @@ const outlines:Record<Exclude<ShapeKind,'tree-left'|'tree-right'|'pine-left'|'pi
   statue:[[-.13,0],[.15,0],[.12,.37],[.27,.52],[.5,.62],[.44,.69],[.16,.67],[.13,.77],[.19,.87],[.13,.97],[-.05,1],[-.17,.91],[-.13,.77],[-.30,.63],[-.25,.41]],
   lamp:[[-.08,0],[.08,0],[.08,.88],[.35,.88],[.35,.79],[.49,.79],[.49,.96],[.08,.96],[.08,1],[-.08,1]],
   hedge:[[-.5,0],[.5,0],[.48,.55],[.35,.86],[.19,.79],[.04,1],[-.15,.83],[-.32,.89],[-.48,.59]],
+  grass:GRASS_OUTLINE,flower:FLOWER_OUTLINE,
+  'statue-profile':[[-.18,0],[.18,0],[.17,.35],[.26,.58],[.16,.78],[.19,.86],[.10,.94],[-.06,1],[-.20,.90],[-.20,.78],[-.23,.60],[-.17,.33]],
   triangle:[[-.5,0],[.5,0],[0,1]]
 };
 export function createCardGeometry(shape:ShapeKind,art:ArtKind){
@@ -88,6 +92,7 @@ export class StorybookStyle{
   private readonly shadow?:THREE.InstancedMesh;
   private readonly page:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial[]>;
   private coloredTiles=0;
+  private readonly terrace:THREE.Group;
   private readonly pagePositions:Float32Array;
   private readonly pageUV:Float32Array;
   private overview=true;
@@ -127,6 +132,7 @@ export class StorybookStyle{
     geo.setDrawRange(0,0);
     this.page=new THREE.Mesh(geo,[false,true].map(colored=>new THREE.MeshBasicMaterial({map:printedMap(resolution,colored,plans),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
     this.page.name='storybook-printed-page';this.page.frustumCulled=false;this.world.add(this.page);
+    this.terrace=createSportsTerrace(this.page.material[1]);this.world.add(this.terrace);
     if(quality!=='low'){
       const shadowGeo=new THREE.PlaneGeometry(1,1);shadowGeo.rotateX(-Math.PI/2);
       const size=32,data=new Uint8Array(size*size*4);
@@ -172,6 +178,7 @@ export class StorybookStyle{
   }
   render(camera:THREE.Vector3){
     if(this.groundDirty)this.updateGround();
+    this.terrace.visible=this.overview||this.at(SPORTS_FIELD.x,SPORTS_FIELD.z).state!=='flat';
     const moved=camera.distanceToSquared(this.lastCamera)>36;
     if(!this.dirty&&!moved)return;
     this.lastCamera.copy(camera);this.dirty=false;
@@ -192,6 +199,7 @@ export class StorybookStyle{
       for(const p of c.panels){const b=this.batches.get(key(p))!;b.mesh.setMatrixAt(b.count++,p.matrix);}
       if(this.shadow&&open&&(this.overview?camera.y<380:cellDistance(c,camera.x,camera.z)<this.radius*.75)){
         for(const p of c.pieces){
+          if(p.id.startsWith('garden-')||p.base>0)continue;
           shadowDummy.position.set(p.x+p.h*.09,.006,p.z-p.h*.07);shadowDummy.rotation.y=p.yaw;shadowDummy.scale.set(Math.max(.6,p.w*.95),1,Math.max(1,p.d,p.h*.25));shadowDummy.updateMatrix();this.shadow.setMatrixAt(shadowCount++,shadowDummy.matrix);
         }
       }

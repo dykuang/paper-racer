@@ -1,3 +1,4 @@
+import {GARDEN_DETAILS} from '../CampusLandscape';
 import * as THREE from 'three';
 import {TOUR_BOUNDS,TOUR_ROADS,TOUR_ROAD_WIDTH,ROUNDABOUT} from '../CampusTourData';
 import {CAMPUS_BLOCKS,CAMPUS_TREES,HILLS,LAKES,HAIQIN_LAWN,shoreLine} from '../CampusEnvironmentData';
@@ -5,8 +6,8 @@ import type {PiecePlan} from './StorybookPlan';
 import {STREET_PROPS} from '../CampusStreetScenery';
 import {LANDMARKS,BOOK_WING_WIDTH,BOOK_WING_DEPTH,TEACH_LENGTH,TEACH_DEPTH,GATE_SPAN} from '../CampusLandmarkData';
 export const INK='#594329';
-export const ATLAS_GRID=4;
-export const ART_KINDS=['wall','red','blue','roof','tree','hill','arch','pier','sport','tower','book','teaching','hedge','lamp','statue','bench'] as const;
+export const ATLAS_GRID=5;
+export const ART_KINDS=['wall','red','blue','roof','tree','hill','arch','pier','sport','tower','book','teaching','hedge','lamp','statue','bench','grass','flower'] as const;
 export type ArtKind=typeof ART_KINDS[number];
 function surface(w:number,h=w){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');if(!g)throw new Error('Canvas unavailable');return {c,g};}
 function texture(c:HTMLCanvasElement){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
@@ -20,7 +21,7 @@ export function cardAtlas(res:number){
   const {c,g}=surface(res*ATLAS_GRID,res*ATLAS_GRID);
   ART_KINDS.forEach((kind,i)=>{
     g.save();g.translate(i%ATLAS_GRID*res,Math.floor(i/ATLAS_GRID)*res);g.scale(res/256,res/256);
-    const green=kind==='tree'||kind==='hill'||kind==='hedge',roof=kind==='roof',sport=kind==='sport';
+    const green=kind==='tree'||kind==='hill'||kind==='hedge'||kind==='grass'||kind==='flower',roof=kind==='roof',sport=kind==='sport';
     const base=green?'#376a3f':roof?'#324f76':kind==='red'||kind==='tower'?'#b54b36':kind==='blue'||kind==='book'||kind==='teaching'?'#68899a':sport?'#a8b77c':'#f5e5bb';
     paper(g,256,256,base,13+i);g.strokeStyle=INK;g.lineWidth=4;
     if(kind==='arch'){
@@ -49,6 +50,13 @@ export function cardAtlas(res:number){
     }else if(kind==='bench'){
       g.fillStyle='#a46b40';g.fillRect(0,0,256,256);
       for(let y=24;y<256;y+=31){g.strokeStyle='#604028';g.lineWidth=4;line(g,0,y,256,y);g.strokeStyle='#e0b276';g.lineWidth=2;line(g,0,y+5,256,y+5);}
+    }else if(kind==='grass'||kind==='flower'){
+      g.fillStyle='#79984e';g.fillRect(0,0,256,256);
+      for(let i=0;i<13;i++){g.strokeStyle=i%2?'#a7bd71':'#42683d';g.lineWidth=3;line(g,128+(i-6)*17,256,128+(i-6)*21,28+(i%4)*37);}
+      if(kind==='flower')for(let i=0;i<6;i++){const x=22+i*42,y=35+(i%3)*34;
+        for(let j=0;j<5;j++){const a=j*Math.PI*2/5;g.fillStyle=['#f7d38a','#edb6a1','#f1e6ba'][i%3]!;g.beginPath();g.arc(x+10*Math.cos(a),y+10*Math.sin(a),9,0,Math.PI*2);g.fill();}
+        g.fillStyle='#b98543';g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fill();
+      }
     }else if(kind==='statue'){
       g.fillStyle='#8c7556';g.fillRect(0,0,256,256);g.strokeStyle='#dfc89a';g.lineWidth=5;
       g.beginPath();g.moveTo(95,75);g.lineTo(128,112);g.lineTo(150,76);g.moveTo(128,112);g.lineTo(128,230);g.stroke();
@@ -131,6 +139,11 @@ export function printedMap(res:number,colored:boolean,plans:readonly PiecePlan[]
     g.save();g.translate(p.x,p.z);g.rotate(-p.yaw);
     g.beginPath();p.points.forEach(([x,z],i)=>i?g.lineTo(x*p.w,z*p.d):g.moveTo(x*p.w,z*p.d));g.closePath();
     g.fillStyle=colored?'#c79f73':'#e4d7bd';g.fill();g.strokeStyle=INK;g.lineWidth=.8;g.stroke();g.restore();
+  }
+  for(const p of GARDEN_DETAILS){
+    g.strokeStyle=colored?'#638446':'#a39e7e';g.lineWidth=.45;
+    if(p.kind==='flower'){g.fillStyle=colored?'#b3a16a':'#e1d5b7';g.beginPath();g.ellipse(p.x,p.z,p.w/2,p.w*.28,0,0,Math.PI*2);g.fill();g.stroke();}
+    for(let j=-1;j<=1;j++)line(g,p.x+j*p.w*.18,p.z+.25,p.x+j*p.w*.35,p.z-.65);
   }
   for(const t of CAMPUS_TREES){g.beginPath();g.arc(t.x,t.z,t.size*.3,0,Math.PI*2);g.fillStyle=colored?'#6d914f':'#d8d6b6';g.fill();g.strokeStyle='#79754d';g.lineWidth=.55;g.stroke();line(g,t.x-t.size*.18,t.z,t.x+t.size*.18,t.z);}
   for(const p of STREET_PROPS){g.save();g.translate(p.x,p.z);g.rotate(-p.yaw);g.strokeStyle='#97815b';g.lineWidth=.55;g.strokeRect(-1.1,-.5,2.2,1);g.restore();}

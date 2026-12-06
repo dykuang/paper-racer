@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { haiqin,canteen,music,hanlinPlan } from './CampusArchitecture';
 import { basketball,sportsField,jinTower,jinFood,tennis,pool,angledGym } from './CampusNorthDistrict';
-import { CAMPUS_BLOCKS, type CampusBlock } from '../CampusEnvironmentData';
+import { CAMPUS_BLOCKS, fieldElevation, type CampusBlock } from '../CampusEnvironmentData';
 import { box, boxes, foldedPlate, foldedRoof, place, type Box, type Palette } from './PaperBuildingKit';
 
 export function wing(g:THREE.Group,p:Palette,x:number,z:number,w:number,d:number,h:number,red:boolean) {
@@ -139,7 +139,7 @@ function dorm(g:THREE.Group,p:Palette,b:CampusBlock) {
 export function createCampusDistricts(p:Palette) {
   const g=new THREE.Group();g.name='campus-districts';
   for(const b of CAMPUS_BLOCKS){
-    const root=place(g,b.id,b.x,b.z,b.yaw);root.userData.district=b.district;
+    const root=place(g,b.id,b.x,b.z,b.yaw);root.userData.district=b.district;root.position.y=fieldElevation(b);
     // Low paved base makes each block part of a continuous campus street,
     // rather than an isolated model on grass. Keep the pad inside collider margin.
     box(root,p.stone,0,.012,0,b.width+1.2,.024,b.depth+1.2);

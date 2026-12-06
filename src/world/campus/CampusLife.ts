@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { TOUR_ROADS, tourRoadDistance } from './CampusTourData';
 import { canTourDrive } from './CampusDrive';
-import { CAMPUS_BLOCKS, type CampusBlock } from './CampusEnvironmentData';
+import { CAMPUS_BLOCKS, fieldElevation, type CampusBlock } from './CampusEnvironmentData';
 import { TRAFFIC_AGENTS,trafficPose,type TrafficAgent } from './CampusTraffic';
 
 export type LifeKind='walk'|'cycle'|'car'|'talk'|'phone'|'sit'|'run'|'football'|'basketball'|'tennis';
@@ -43,7 +43,7 @@ export function lifePose(a:LifeActor,t:number):LifePose{
   if(a.traffic)return trafficPose(a.traffic,t);
   if(!a.field)return roadsidePose(a,t);
   const p=localActivity(a,t),n=localActivity(a,t+.02),w=fieldPoint(a.field,p.x,p.z),next=fieldPoint(a.field,n.x,n.z);
-  return {x:w.x,y:.20,z:w.z,yaw:Math.atan2(w.x-next.x,w.z-next.z),stride:Math.sin(t*(a.kind==='run'?10:7)+a.phase),arm:Math.sin(t*5+a.phase)};
+  return {x:w.x,y:fieldElevation(a.field)+.20,z:w.z,yaw:Math.atan2(w.x-next.x,w.z-next.z),stride:Math.sin(t*(a.kind==='run'?10:7)+a.phase),arm:Math.sin(t*5+a.phase)};
 }
 // One short checked oval per selected verge. No agents are added to physics,
 // collision, or the road graph. Curves are checked along their full perimeter.
@@ -213,7 +213,7 @@ export class CampusLife{
       const x=football?b.width*.17*Math.sin(q):tennis?-b.width*.235+b.width*.09*Math.sin(q):b.width*.30*Math.sin(q);
       const z=tennis?b.depth*(-.235+.13*Math.cos(q)):b.depth*.12*Math.cos(q);
       const p=fieldPoint(b,x,z),d=this.dummy;if(revealed&&!revealed(p.x,p.z))continue;
-      d.position.set(p.x,.32+(this.reducedMotion?0:Math.abs(Math.sin(q))*(football?.5:tennis?1.5:2.4)),p.z);d.rotation.set(0,0,0);d.scale.setScalar(1);d.updateMatrix();this.root.copy(d.matrix);
+      d.position.set(p.x,fieldElevation(b)+.32+(this.reducedMotion?0:Math.abs(Math.sin(q))*(football?.5:tennis?1.5:2.4)),p.z);d.rotation.set(0,0,0);d.scale.setScalar(1);d.updateMatrix();this.root.copy(d.matrix);
       this.part(football?'whiteball':'ball',0,0,0);
     }
     for(const b of Object.values(this.batches)){b.mesh.count=b.count;b.mesh.instanceMatrix.needsUpdate=true;}

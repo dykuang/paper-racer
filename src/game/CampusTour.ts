@@ -193,7 +193,7 @@ export class CampusTour {
     mapCard.className = 'campus-tour-card campus-tour-map';
     const mapLabel = document.createElement('small');
     mapLabel.textContent = '校园路网 · 北 ↑';
-    this.map.width = 320; this.map.height = 230;
+    this.map.width = 560; this.map.height = 400;
     this.map.setAttribute('aria-label', '完整校园路网与车辆位置');
     this.landmarkSelect.setAttribute('aria-label', '查看校园地标');
     const placeholder = document.createElement('option');
@@ -208,7 +208,11 @@ export class CampusTour {
       this.landmarkSelect.blur();
     });
     this.navigateButton.type='button';this.navigateButton.textContent='导航至所选地标';this.navigateButton.addEventListener('click',()=>this.navigate());
-    mapCard.append(mapLabel, this.map, this.landmarkSelect,this.navigateButton);
+    const mapHeader=document.createElement('div');mapHeader.className='campus-map-header';
+    const collapse=this.button('收起地图',()=>{const hidden=!this.map.hidden;this.map.hidden=hidden;collapse.textContent=hidden?'展开地图':'收起地图';collapse.setAttribute('aria-expanded',String(!hidden));});
+    collapse.setAttribute('aria-expanded','true');mapHeader.append(mapLabel,collapse);
+    const navigation=document.createElement('div');navigation.className='campus-map-navigation';navigation.append(this.landmarkSelect,this.navigateButton);
+    mapCard.append(mapHeader,this.map,navigation);
     this.driveControls.className = 'campus-tour-card campus-tour-drive';
     for (const [label, pedal] of [['←', 'left'], ['→', 'right'], ['油门', 'gas'], ['刹车', 'brake']] as const) {
       const button = this.button(label, () => {});
@@ -584,8 +588,8 @@ export class CampusTour {
     const s = Math.min((w - 12) / b.width, (h - 12) / b.depth);
     const x = (v: number) => w / 2 + (v - b.x) * s;
     const z = (v: number) => h / 2 + (v - b.z) * s;
-    ctx.fillStyle = '#e8e6d5'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle='#78b4c5'; ctx.fillRect(x(SHORE_X),z(b.minZ),x(b.maxX)-x(SHORE_X),z(b.maxZ)-z(b.minZ));
+    ctx.clearRect(0,0,w,h); ctx.fillStyle = 'rgba(232,230,213,.34)'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle='rgba(91,164,183,.48)'; ctx.fillRect(x(SHORE_X),z(b.minZ),x(b.maxX)-x(SHORE_X),z(b.maxZ)-z(b.minZ));
     for(const p of [...HILLS,...LAKES]){
       ctx.fillStyle=p.height?'#86a36f':'#78b4c5';ctx.beginPath();
       if(p.outline){p.outline.forEach(([a,c],i)=>i?ctx.lineTo(x(a),z(c)):ctx.moveTo(x(a),z(c)));ctx.closePath();}
@@ -607,7 +611,7 @@ export class CampusTour {
       else ctx.fillRect(-p.width*s/2,-p.depth*s/2,p.width*s,p.depth*s);
       ctx.restore();
     }
-    ctx.strokeStyle = '#777e72'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#424c46'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (const road of TOUR_ROADS) {
       ctx.beginPath();
       road.forEach(([a, c], i) => i ? ctx.lineTo(x(a), z(c)) : ctx.moveTo(x(a), z(c)));
@@ -620,27 +624,29 @@ export class CampusTour {
     for (const l of LANDMARKS) {
       ctx.beginPath(); ctx.arc(x(l.x),z(l.z),3,0,Math.PI*2); ctx.fill();
     }
-    ctx.font='10px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.strokeStyle='#f7f0df';ctx.lineWidth=3;ctx.fillStyle='#465448';
+    ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.strokeStyle='#f7f0df';ctx.lineWidth=3;ctx.fillStyle='#465448';
     for(const label of TOUR_ROAD_LABELS){ctx.strokeText(label.name,x(label.x),z(label.z)-3);ctx.fillText(label.name,x(label.x),z(label.z)-3);}
     this.drawMap();
   }
   private drawMap(){
     const ctx=this.map.getContext('2d');if(!ctx)return;
     const b=TOUR_BOUNDS,w=this.map.width,h=this.map.height,s=Math.min((w-12)/b.width,(h-12)/b.depth);
-    ctx.drawImage(this.mapBase,0,0);
+    ctx.clearRect(0,0,w,h);ctx.globalAlpha=.65;ctx.drawImage(this.mapBase,0,0);ctx.globalAlpha=1;
     if(this.navigation&&this.auto){
-      ctx.strokeStyle='#278b92';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();
+      ctx.strokeStyle='#278b92';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();
       for(const l of this.auto.plan.legs){ctx.moveTo(w/2+(l.a[0]-b.x)*s,h/2+(l.a[1]-b.z)*s);ctx.lineTo(w/2+(l.b[0]-b.x)*s,h/2+(l.b[1]-b.z)*s);}ctx.stroke();
     }
     if(this.auto&&!this.navigation){
-      ctx.strokeStyle='#b98443';ctx.lineWidth=2.8;ctx.lineCap='round';ctx.beginPath();
+      ctx.strokeStyle='#b98443';ctx.lineWidth=4.5;ctx.lineCap='round';ctx.beginPath();
       for(const id of this.auto.covered){const e=AUTO_GRAPH.edges[id]!,a=AUTO_GRAPH.nodes[e.a]!,c=AUTO_GRAPH.nodes[e.b]!;
         ctx.moveTo(w/2+(a[0]-b.x)*s,h/2+(a[1]-b.z)*s);ctx.lineTo(w/2+(c[0]-b.x)*s,h/2+(c[1]-b.z)*s);}
       ctx.stroke();
     }
-    ctx.save();ctx.translate(w/2+(this.visual.x-b.x)*s,h/2+(this.visual.z-b.z)*s);ctx.rotate(-this.visual.yaw);
-    ctx.fillStyle = '#a43b48'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4, 5); ctx.lineTo(-4, 5);
-    ctx.closePath(); ctx.fill(); ctx.restore();
+    const px=Math.max(19,Math.min(w-19,w/2+(this.visual.x-b.x)*s)),pz=Math.max(19,Math.min(h-19,h/2+(this.visual.z-b.z)*s));
+    ctx.save();ctx.translate(px,pz);
+    ctx.fillStyle='rgba(255,250,233,.92)';ctx.strokeStyle='#49372e';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,16,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.rotate(-this.visual.yaw);ctx.fillStyle='#be293d';ctx.strokeStyle='#fff7e6';ctx.lineWidth=2.2;ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(0,-13);ctx.lineTo(9,10);ctx.lineTo(0,5);ctx.lineTo(-9,10);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
   }
 
   render(renderer: THREE.WebGLRenderer) {

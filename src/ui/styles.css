@@ -492,3 +492,14 @@ html[data-motion="reduced"] .screen {animation:none!important;}
 .campus-style-art.storybook i{background:repeating-linear-gradient(0deg,#b54b36 0 7px,#f5e5bb 8px 15px);border:2px solid #594329;box-shadow:3px 2px 0 #f5e5bb;transform:skewY(-9deg) rotate(-8deg)}
 .campus-style-art.storybook i:nth-child(3){background:repeating-linear-gradient(45deg,#376a3f 0 8px,#d8ae50 9px 11px);clip-path:polygon(50% 0,100% 80%,60% 80%,60% 100%,40% 100%,40% 80%,0 80%)}
 @media(max-width:540px){.campus-style-choices{grid-template-columns:1fr}.campus-style-art{height:76px}.campus-style-sheet{padding:10px}}
+
+/* Campus map: readable transparent ink, not an opaque dashboard. Drag/orbit
+   events pass through the map itself; only the compact controls intercept. */
+.campus-tour-map{width:min(32vw,330px,calc((100vh - 220px)*1.3));min-width:170px;padding:5px 7px;background:rgba(248,242,229,.25);border-color:#bcb39f55;box-shadow:none;pointer-events:none}
+.campus-tour-map canvas{pointer-events:none;filter:drop-shadow(0 1px 1px #fff8)}
+.campus-map-header{display:flex;align-items:center;justify-content:space-between;gap:5px;text-shadow:0 1px 2px #fff}
+.campus-map-header button{width:auto;margin:0;padding:3px 5px;font-size:10px;background:#f8f2e5b8;pointer-events:auto}
+.campus-map-navigation{pointer-events:auto}
+.campus-map-navigation select,.campus-map-navigation button{background:#f8f2e5bf}
+@media(max-width:640px){.campus-tour-map{width:35vw;min-width:0;max-width:180px;padding:3px;top:228px}.campus-map-header{flex-wrap:wrap;gap:2px}.campus-map-header small{font-size:10px}.campus-map-header button{font-size:9px}}
+@media(max-height:480px) and (orientation:landscape){.campus-tour-map{top:115px;width:min(23vw,calc((100vh - 180px)*1.1));min-width:100px}.campus-map-navigation select,.campus-map-navigation button{padding:3px;font-size:10px}}
