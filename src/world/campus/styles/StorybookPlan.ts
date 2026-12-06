@@ -64,7 +64,7 @@ export function blockPlan(b:CampusBlock):PiecePlan[]{
     }
     case 'academician':for(const s of [-1,1])bar(s*.24,-.06,.43,.68,.77,'wall');break;
     case 'jinyuan':bar(0,0,.97,.97,1,'tower');break;
-    case 'jinfood':bar(0,0,.97,.97,1,'red');bar(0,.48,.34,.03,.38,'blue');break;
+    case 'jinfood':case 'lifood':bar(0,0,.97,.97,1,'red');bar(0,.48,.34,.03,.38,'blue');break;
     case 'tongyuan':bar(0,0,1,1,1,'wall');break;
     case 'rong-arc':for(let i=0;i<7;i++){const t=(i-3)/3;bar(t*.41,.28-.50*t*t,.15,.47,.84+.12*Math.abs(t),'wall',Math.atan(-t*b.depth*.85/b.width));}break;
     case 'rong-fan':for(let i=0;i<5;i++){const a=(i-2)*.29;bar(-.22+Math.cos(a)*(.23+.17),Math.sin(a)*(.43-.17*b.width/b.depth),.56,.17,.85+.07*(2-Math.abs(i-2)),'wall',-a);}break;
