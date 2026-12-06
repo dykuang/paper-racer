@@ -120,6 +120,16 @@ export function buildTrack(def: TrackDef, segments = 1000): BuiltTrack {
   return { def, samples, length: distance, project };
 }
 
+/** Exact accepted progress on the current surface, including moving folds. */
+export function recoveryProjection(track: BuiltTrack, alongT: number): TrackProjection {
+  const n=track.samples.length-1, scaled=THREE.MathUtils.clamp(alongT,0,1)*n;
+  const i=Math.min(n-1,Math.floor(scaled)), t=scaled-i;
+  const a=track.samples[i]!,b=track.samples[i+1]!;
+  return {index:Math.round(scaled),alongT:scaled/n,alongS:THREE.MathUtils.lerp(a.distance,b.distance,t),
+    position:a.position.clone().lerp(b.position,t),tangent:a.tangent.clone().lerp(b.tangent,t).normalize(),
+    right:a.right.clone().lerp(b.right,t).normalize(),lateralOffset:0};
+}
+
 export function trackSurface(projection: TrackProjection, halfWidth: number, vx: number, vz: number): {
   height: number; speed: number;
 } {

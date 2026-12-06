@@ -118,28 +118,28 @@ export class MiniMap {
     for (const rival of rivals) {
       const point = mapPoint(rival, this.transform);
       context.beginPath();
-      context.arc(point.x, point.y, 3.2, 0, Math.PI * 2);
+      context.arc(point.x, point.y, 4.3, 0, Math.PI * 2);
       context.fillStyle = '#3f7c7a';
       context.fill();
       context.strokeStyle = '#fff9ef';
-      context.lineWidth = 1.5;
+      context.lineWidth = 1.8;
       context.stroke();
     }
 
     const point = mapPoint(player, this.transform);
     context.save();
-    context.translate(Math.max(8, Math.min(SIZE - 8, point.x)), Math.max(8, Math.min(SIZE - 8, point.y)));
+    context.translate(Math.max(12, Math.min(SIZE - 12, point.x)), Math.max(12, Math.min(SIZE - 12, point.y)));
     context.rotate(-player.yaw);
     context.beginPath();
-    context.moveTo(0, -7);
-    context.lineTo(5, 5);
-    context.lineTo(0, 3);
-    context.lineTo(-5, 5);
+    context.moveTo(0, -10);
+    context.lineTo(7, 7);
+    context.lineTo(0, 4);
+    context.lineTo(-7, 7);
     context.closePath();
     context.fillStyle = '#d15a40';
     context.fill();
     context.strokeStyle = '#fff9ef';
-    context.lineWidth = 1.5;
+    context.lineWidth = 2;
     context.stroke();
     context.restore();
   }

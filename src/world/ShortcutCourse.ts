@@ -133,8 +133,12 @@ export class ShortcutCourse{
   }
   resetProjection():BranchProjection|undefined{
     const b=this.active;if(!b)return undefined;
-    const i=Math.round(this.validProgress*(b.plan.samples.length-1));
-    return projectShortcut(this.track,b.plan,b.plan.samples[i]!.position);
+    const distance=this.validProgress*b.plan.length;
+    const samples=b.plan.samples;
+    let i=0;while(i<samples.length-2&&samples[i+1]!.distance<distance)i++;
+    const a=samples[i]!,z=samples[i+1]!;
+    const point=a.position.clone().lerp(z.position,THREE.MathUtils.clamp((distance-a.distance)/(z.distance-a.distance),0,1));
+    return projectShortcut(this.track,b.plan,point);
   }
   syncVisuals(reduced=false):void{
     for(const b of this.branches){

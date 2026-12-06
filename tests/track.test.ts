@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { PAPER_LOOP, RACE_TRACKS, SYSU_ZHUHAI, TUTORIAL_TRACK } from '../src/world/TrackData';
 import { TUTORIAL_STATIONS } from '../src/world/TutorialData';
-import { buildTrack } from '../src/world/TrackBuilder';
+import { buildTrack, recoveryProjection } from '../src/world/TrackBuilder';
 
 describe('track sampling and projection', () => {
   it('builds a closed loop with normalized horizontal normals', () => {
@@ -62,6 +62,15 @@ describe('track sampling and projection', () => {
     }
   });
 
+  it('recovers at exact accepted progress without rounding forward or changing the road height',()=>{
+    const track=buildTrack(PAPER_LOOP),t=.25137;
+    const p=recoveryProjection(track,t);
+    expect(p.alongT).toBeCloseTo(t,10);
+    expect(p.lateralOffset).toBe(0);
+    expect(track.project(p.position,p.index).alongT).toBeCloseTo(t,8);
+    expect(recoveryProjection(track,0).position.distanceTo(track.samples[0]!.position)).toBeCloseTo(0);
+    const stage=buildTrack(TUTORIAL_TRACK);expect(recoveryProjection(stage,1).position.distanceTo(stage.samples.at(-1)!.position)).toBeCloseTo(0);
+  });
   it('does not connect the tutorial track endpoints', () => {
     const track = buildTrack(TUTORIAL_TRACK);
     expect(track.def.closed).toBe(false);

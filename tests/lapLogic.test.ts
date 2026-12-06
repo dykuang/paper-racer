@@ -71,6 +71,32 @@ describe('race lap progression', () => {
     session.reset();
     expect(session.snapshot().penaltyTime).toBe(0);
   });
+  it('charges exactly five seconds per manual recovery, preserving checkpoints and previous off-road penalties',()=>{
+    const session=new RaceSession(2);
+    session.update(.125,2);
+    session.update(.6,2,false);
+    const before=session.snapshot();
+    expect(session.recoveryAlongT).toBe(.125);
+    expect(session.penalizeVehicleReset()).toBe(true);
+    const after=session.snapshot();
+    expect(after.penaltyTime).toBeCloseTo(before.penaltyTime+5);
+    expect(after.totalTime).toBeCloseTo(before.totalTime+5);
+    expect(after.lapTime).toBeCloseTo(before.lapTime+5);
+    expect(after.offRouteTime).toBe(0);
+    expect(after.nextCheckpoint).toBe(before.nextCheckpoint);
+    expect(after.lap).toBe(before.lap);
+    expect(session.recoveryAlongT).toBe(.125);
+    session.penalizeVehicleReset();expect(session.snapshot().penaltyTime).toBeCloseTo(before.penaltyTime+10);
+    session.reset();expect(session.snapshot().penaltyTime).toBe(0);
+  });
+  it('includes recovery in split and best time and rejects recovery after finish',()=>{
+    const session=new RaceSession(1,'test','open-reset',false);
+    session.update(0,0);session.penalizeVehicleReset();
+    for(let k=1;k<=8;k++)session.update(k/8,1);
+    expect(session.finished).toBe(true);
+    const after=session.snapshot();expect(after.totalTime).toBe(13);expect(after.bestLap).toBe(13);expect(after.splitTimes).toEqual([13]);
+    expect(session.penalizeVehicleReset()).toBe(false);expect(session.snapshot()).toEqual(after);
+  });
   it('formats lap times with rounded milliseconds and carry', () => {
     expect(formatTime(31.2)).toBe('00:31.200');
     expect(formatTime(95.432)).toBe('01:35.432');

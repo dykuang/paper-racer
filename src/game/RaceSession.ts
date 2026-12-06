@@ -14,6 +14,7 @@ export type LapUpdate = {
 };
 
 const CHECKPOINTS = 8;
+export const VEHICLE_RESET_PENALTY = 5;
 export const OFF_ROUTE_GRACE = 1;
 export const OFF_ROUTE_PENALTY_RATE = 1;
 
@@ -39,6 +40,19 @@ export class RaceSession {
     this.bestKey = bestLapKey(account, trackId);
     this.previousBest = this.loadBest();
     this.bestLap = this.previousBest;
+  }
+
+  /** Most recent accepted route progress; off-road projections never change it. */
+  get recoveryAlongT(): number { return this.lastAlongT; }
+
+  /** Charge one manual recovery, without granting a checkpoint, lap or record. */
+  penalizeVehicleReset(): boolean {
+    if (this.finished) return false;
+    this.penaltyTime += VEHICLE_RESET_PENALTY;
+    this.totalTime += VEHICLE_RESET_PENALTY;
+    this.lapTime += VEHICLE_RESET_PENALTY;
+    this.offRouteTime = 0;
+    return true;
   }
 
   get finished(): boolean {

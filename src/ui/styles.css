@@ -530,3 +530,7 @@ html[data-motion="reduced"] .screen {animation:none!important;}
  .campus-story-card{top:110px;max-height:40vh}
  .campus-tour-map{top:115px;max-height:calc(100vh - 130px);overflow:auto}
 }
+
+#vehicle-reset-button{color:var(--clay);font-weight:750;white-space:nowrap;touch-action:manipulation;}#vehicle-reset-button:disabled{opacity:.45;cursor:default;}
+@media(min-width:761px){.brand{max-width:calc(100% - 460px);}}
+@media(max-width:760px){.hud-actions{flex-wrap:wrap;}#vehicle-reset-button{min-height:34px;}}
