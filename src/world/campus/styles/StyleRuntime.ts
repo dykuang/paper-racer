@@ -9,6 +9,7 @@ import {StorybookStyle} from './StorybookStyle';
 export interface CampusStyleRuntime{
   readonly world:THREE.Group;
   readonly local:boolean;
+  setQuality(quality:ShadowQuality):void;
   setSeason(season:Season):void;
   setPageTint(color:number):void;
   replay():void;
@@ -28,6 +29,7 @@ class ClassicStyle implements CampusStyleRuntime{
   private overview=true;
   private readonly seasonMaterials=collectSeasonMaterials(this.world);
   constructor(season:Season){this.setSeason(season);}
+  setQuality(_quality:ShadowQuality){}
   setSeason(season:Season){applySeasonColors(this.seasonMaterials,season);}
   setPageTint(_color:number){}
   replay(){this.reveal.replay();}

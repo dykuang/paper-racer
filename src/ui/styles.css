@@ -513,3 +513,20 @@ html[data-motion="reduced"] .screen {animation:none!important;}
 .campus-photo-mode .campus-condition-panel{display:none!important}
 @media(max-width:640px){.campus-condition-panel{top:228px;right:8px}.campus-condition-selects{gap:4px}.campus-condition-selects select{padding:5px;font-size:12px}}
 @media(max-height:480px) and (orientation:landscape){.campus-condition-panel{top:100px;max-height:calc(100vh - 115px);overflow:auto}}
+
+/* M6.3/6.4 compact mobile controls and chapter hierarchy */
+.campus-chapter-label{font:700 10px var(--mono);color:#9a6842;letter-spacing:.06em}
+.campus-tour-actions{align-items:center}
+@media(max-width:640px){
+ .campus-tour-heading{max-width:calc(100% - 16px);gap:2px}
+ .campus-tour-actions{max-height:128px;overflow:auto;overscroll-behavior:contain;gap:4px}
+ .campus-tour-actions button{font-size:11px;padding:5px 6px}
+ .campus-story-card{max-height:min(35vh,calc(100vh - 390px));min-height:0}
+ .campus-tour-map{max-height:calc(100vh - 350px);overflow:auto}
+ .campus-condition-panel{max-width:calc(100vw - 16px)}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .campus-tour-actions{max-height:105px;overflow:auto;max-width:65%}
+ .campus-story-card{top:110px;max-height:40vh}
+ .campus-tour-map{top:115px;max-height:calc(100vh - 130px);overflow:auto}
+}

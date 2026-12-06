@@ -1,3 +1,4 @@
+import {CAMPUS_DETAIL,cellDetail} from '../CampusQuality';
 import type {Season} from '../CampusConditions';
 import {createSportsTerrace,GRASS_OUTLINE,FLOWER_OUTLINE} from '../CampusLandscape';
 import {SPORTS_FIELD} from '../CampusEnvironmentData';
@@ -8,7 +9,7 @@ import {ATLAS_GRID,ART_KINDS,cardAtlas,printedMap,type ArtKind} from './PrintedA
 import {CELL_SIZE,cellDistance,hingeProgress,RevealController,type RevealCell} from './RevealController';
 import {storybookPlan,type PiecePlan,type ShapeKind} from './StorybookPlan';
 import {paperPanels,type Panel} from './PaperMechanisms';
-type Cell=RevealCell&{pieces:PiecePlan[];panels:Panel[];lastAge:number;lastOpen:boolean;shown:boolean};
+type Cell=RevealCell&{pieces:PiecePlan[];panels:Panel[];lastAge:number;lastOpen:boolean;shown:boolean;detail?:boolean};
 const outlines:Record<Exclude<ShapeKind,'tree-left'|'tree-right'|'pine-left'|'pine-right'|'hedge-left'|'hedge-right'>,readonly (readonly [number,number])[]>={
   rect:[[-.5,0],[.5,0],[.5,1],[-.5,1]],
   tree:[[-.11,0],[.11,0],[.13,.23],[.35,.25],[.46,.38],[.43,.48],[.5,.59],[.39,.72],[.41,.80],[.24,.91],[.07,1],[-.13,.97],[-.31,.88],[-.46,.77],[-.42,.66],[-.5,.54],[-.41,.39],[-.27,.28],[-.12,.23]],
@@ -22,7 +23,7 @@ const outlines:Record<Exclude<ShapeKind,'tree-left'|'tree-right'|'pine-left'|'pi
   'statue-profile':[[-.18,0],[.18,0],[.17,.35],[.26,.58],[.16,.78],[.19,.86],[.10,.94],[-.06,1],[-.20,.90],[-.20,.78],[-.23,.60],[-.17,.33]],
   triangle:[[-.5,0],[.5,0],[0,1]]
 };
-export function createCardGeometry(shape:ShapeKind,art:ArtKind){
+export function createCardGeometry(shape:ShapeKind,art:ArtKind,detailed=true){
   let pts:readonly (readonly [number,number])[];
   if(shape.endsWith('-left')||shape.endsWith('-right')){
     const [base,side]=shape.split('-') as ['tree'|'pine'|'hedge','left'|'right'];
@@ -42,6 +43,7 @@ export function createCardGeometry(shape:ShapeKind,art:ArtKind){
   const u=(x:number)=>(i%ATLAS_GRID+.018+.964*(x+.5))/ATLAS_GRID;
   const v=(y:number)=>(ATLAS_GRID-1-Math.floor(i/ATLAS_GRID)+.018+.964*y)/ATLAS_GRID;
   for(let j=0;j<uv.count;j++)uv.setXY(j,u(pos.getX(j)),v(pos.getY(j)));
+  if(!detailed){uv.needsUpdate=true;return g;}
   // Printed rim runs inside the actual die-cut silhouette, not around the atlas
   // rectangle. The hinge foot and vertical slot are folds, not cut edges.
   const positions=Array.from(pos.array),normals=Array.from(g.getAttribute('normal').array),uvs=Array.from(uv.array);
@@ -105,11 +107,14 @@ export class StorybookStyle{
   private dirty=true;
   private groundDirty=true;
   private lastCamera=new THREE.Vector3(Infinity,Infinity,Infinity);
-  private readonly radius:number;
+  private quality:ShadowQuality;
+  private detailCells=0;
+  private visibleCells=0;
+  private uploads=0;
   constructor(reducedMotion:boolean,quality:ShadowQuality,season:Season='summer'){
     this.season=season;
     this.world.name='campus-storybook-world';
-    this.radius=quality==='low'?180:quality==='high'?280:230;
+    this.quality=quality;
     const b=TOUR_BOUNDS,plans=storybookPlan(),grid=makeRevealCells(plans);
     this.cells=grid.cells;this.at=grid.at;this.controller=new RevealController(this.cells,reducedMotion);
     this.plans=plans;this.atlasResolution=quality==='low'?128:256;
@@ -123,7 +128,7 @@ export class StorybookStyle{
       if(entry)entry.n++;else capacities.set(k,{n:1,p:panel});
     }
     for(const [k,{n,p}] of capacities){
-      const mesh=new THREE.InstancedMesh(createCardGeometry(p.shape,p.art),[face,edge,rim],n);
+      const mesh=new THREE.InstancedMesh(createCardGeometry(p.shape,p.art,quality!=='low'),[face,edge,rim],n);
       mesh.name='storybook-'+k;mesh.count=0;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.batches.set(k,{mesh,count:0});this.world.add(mesh);
     }
     // The world page is a real horizontal mesh, not a screen overlay.
@@ -153,6 +158,7 @@ export class StorybookStyle{
       this.shadow=new THREE.InstancedMesh(shadowGeo,mat,plans.length);this.shadow.name='storybook-contact-shadows';this.shadow.count=0;this.shadow.frustumCulled=false;this.world.add(this.shadow);
     }
   }
+  setQuality(quality:ShadowQuality){if(quality!==this.quality){this.quality=quality;this.dirty=true;}}
   setSeason(season:Season){
     if(season===this.season)return;
     this.season=season;
@@ -163,7 +169,7 @@ export class StorybookStyle{
   inspect(){
     const counts={flat:0,unfolding:0,open:0};
     for(const c of this.cells)counts[c.state]++;
-    return {...counts,overview:this.overview,tiles:this.coloredTiles,cards:[...this.batches.values()].reduce((n,b)=>n+b.mesh.count,0),shadows:this.shadow?.count??0};
+    return {...counts,overview:this.overview,tiles:this.coloredTiles,cards:[...this.batches.values()].reduce((n,b)=>n+b.mesh.count,0),shadows:this.shadow?.count??0,visibleCells:this.visibleCells,detailCells:this.detailCells,uploads:this.uploads};
   }
   replay(){this.controller.reset();this.dirty=this.groundDirty=true;}
   finish(){}
@@ -198,28 +204,33 @@ export class StorybookStyle{
     if(!this.dirty&&!moved)return;
     this.lastCamera.copy(camera);this.dirty=false;
     for(const b of this.batches.values())b.count=0;
-    let shadowCount=0;
+    let shadowCount=0;this.detailCells=this.visibleCells=0;this.uploads++;
     const shadowDummy=new THREE.Object3D();
     for(const c of this.cells){
       const open=this.overview||c.state==='open';
-      const shown=(this.overview||c.state!=='flat')&&(this.overview||cellDistance(c,camera.x,camera.z)<this.radius);
+      const distance=Math.hypot(cellDistance(c,camera.x,camera.z),Math.max(0,camera.y-20));
+      const shown=(this.overview||c.state!=='flat')&&(this.overview||cellDistance(c,camera.x,camera.z)<CAMPUS_DETAIL[this.quality].radius);
+      const detail=cellDetail(distance,this.quality,c.detail??false,this.overview);
       if(!shown){c.shown=false;continue;}
-      if(c.lastAge!==c.age||c.lastOpen!==open||!c.shown){
+      this.visibleCells++;if(detail)this.detailCells++;
+      if(c.lastAge!==c.age||c.lastOpen!==open||!c.shown||c.detail!==detail){
         c.panels=c.pieces.flatMap((p,i)=>{
           const v=visibleProgress(c,this.overview,i,p.h>12);
-          return v<=0?[]:paperPanels(p,v);
+          if(v<=0||(!detail&&p.id.startsWith('garden-')))return [];
+          const panels=paperPanels(p,v);
+          return !detail&&p.kind==='cross'?panels.slice(0,1):panels;
         });
-        c.lastAge=c.age;c.lastOpen=open;c.shown=true;
+        c.lastAge=c.age;c.lastOpen=open;c.shown=true;c.detail=detail;
       }
       for(const p of c.panels){const b=this.batches.get(key(p))!;b.mesh.setMatrixAt(b.count++,p.matrix);}
-      if(this.shadow&&open&&(this.overview?camera.y<380:cellDistance(c,camera.x,camera.z)<this.radius*.75)){
+      if(this.shadow&&this.quality!=='low'&&open&&detail){
         for(const p of c.pieces){
           if(p.id.startsWith('garden-')||p.base>0)continue;
           shadowDummy.position.set(p.x+p.h*.09,.006,p.z-p.h*.07);shadowDummy.rotation.y=p.yaw;shadowDummy.scale.set(Math.max(.6,p.w*.95),1,Math.max(1,p.d,p.h*.25));shadowDummy.updateMatrix();this.shadow.setMatrixAt(shadowCount++,shadowDummy.matrix);
         }
       }
     }
-    for(const b of this.batches.values()){b.mesh.count=b.count;b.mesh.instanceMatrix.needsUpdate=true;}
-    if(this.shadow){this.shadow.count=shadowCount;this.shadow.instanceMatrix.needsUpdate=true;}
+    for(const b of this.batches.values()){b.mesh.count=b.count;b.mesh.instanceMatrix.clearUpdateRanges();if(b.count){b.mesh.instanceMatrix.addUpdateRange(0,b.count*16);b.mesh.instanceMatrix.needsUpdate=true;}}
+    if(this.shadow){this.shadow.count=shadowCount;this.shadow.instanceMatrix.clearUpdateRanges();if(shadowCount){this.shadow.instanceMatrix.addUpdateRange(0,shadowCount*16);this.shadow.instanceMatrix.needsUpdate=true;}}
   }
 }

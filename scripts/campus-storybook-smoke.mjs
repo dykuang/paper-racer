@@ -42,6 +42,7 @@ try{
     await button(page,'收起地图').click();assert(!await map.isVisible());await button(page,'展开地图').click();assert(await map.isVisible());
     assert.equal(initial.open,0);assert.equal(initial.unfolding,0);assert(initial.flat>0);
     await button(page,'自动导览').click();await wait(page,'mixed');const mixed=await read(page);
+    assert(mixed.visibleCells>0&&mixed.detailCells<=mixed.visibleCells);await button(page,'地标镜头 开').click();await button(page,'地标镜头 关').click();
     assert(mixed.tiles<initial.tiles&&mixed.cards<initial.cards,'only local geometry is emitted');
     await wait(page,'open');await button(page,'天气 / 四季').click();
     await page.getByLabel('天气',{exact:true}).selectOption('rain');await page.getByLabel('季节',{exact:true}).selectOption('autumn');await page.getByLabel('时段',{exact:true}).selectOption('night');
@@ -67,6 +68,7 @@ try{
     const choices=page.locator('.campus-style-choice');assert.equal(await choices.count(),2);
     await choices.filter({hasText:'立体折纸故事书'}).click();await button(page,'开始导览').click();
     await page.locator(panel).waitFor();assert.equal(new URL(page.url()).searchParams.get('style'),'storybook');
+    for(const selector of ['.campus-tour-actions','.campus-tour-map','.campus-story-card']){const box=await page.locator(selector).boundingBox();assert(box&&box.x>=-1&&box.y>=-1&&box.x+box.width<=391&&box.y+box.height<=845,selector+' outside viewport');}
     await context.close();
   }
   {

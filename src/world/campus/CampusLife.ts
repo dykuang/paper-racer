@@ -1,3 +1,5 @@
+import {CAMPUS_DETAIL} from './CampusQuality';
+import type {ShadowQuality} from '../PaperLighting';
 import {actorPrint} from './styles/PrintedArt';
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
@@ -194,11 +196,12 @@ export class CampusLife{
     this.part('car-trim',0,.29,-1.66,1.49,.09,.10);
     this.part('car-trim',0,.29,1.66,1.49,.09,.10);
   }
-  renderNear(camera:THREE.Vector3,driving:boolean,revealed?:(x:number,z:number)=>boolean){
-    if(!this.visible||this.pending<1/30)return;
+  renderNear(camera:THREE.Vector3,driving:boolean,revealed?:(x:number,z:number)=>boolean,quality:ShadowQuality='high'){
+    const preset=CAMPUS_DETAIL[quality];
+    if(!this.visible||this.pending<1/preset.lifeHz)return;
     this.pending=0;
     for(const b of Object.values(this.batches))b.count=0;
-    const radius=driving?185:240;
+    const radius=driving?preset.lifeRadius:preset.lifeRadius+35;
     for(const a of LIFE_ACTORS){
       if(camera.y>360)continue;
       // Traffic traverses the entire atlas. Cull by current pose, never its spawn.
