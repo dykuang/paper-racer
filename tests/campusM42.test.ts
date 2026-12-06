@@ -47,10 +47,11 @@ describe('M4.2 named campus topology',()=>{
       if(i)expect(b.x).toBeLessThan(han[i-1]!.x);
     }
   });
-  it('places two tall Jinyuan towers on either side of north gate and a low dining hall between',()=>{
+  it('places the two Jinyuan towers and dining hall on the diagonal east of the sports field',()=>{
     const [west,east]=group('槿园'),food=kind('jinfood'),gym=kind('gym');
-    expect(west!.x).toBeLessThan(NORTH_GATE.x);expect(east!.x).toBeGreaterThan(NORTH_GATE.x);
-    expect(food.x).toBeGreaterThan(NORTH_GATE.x);expect(food.x).toBeLessThan(east!.x);
+    expect(west!.x).toBeGreaterThan(NORTH_GATE.x);expect(east!.x).toBeGreaterThan(west!.x);
+    expect(west!.x).toBeGreaterThan(kind('sports').x);expect(west!.z).toBeLessThan(food.z);expect(food.z).toBeLessThan(east!.z);
+    expect(food.x).toBeGreaterThan(west!.x);expect(food.x).toBeLessThan(east!.x);
     for(const b of [west!,east!,food])expect(b.z).toBeLessThan(gym.z);
     expect(west!.height).toBeGreaterThan(food.height*3);expect(east!.height).toBeGreaterThan(food.height*3);
     for(const [x,z] of NORTH_GATE_ROAD)expect(canTourDrive(x,z)).toBe(true);

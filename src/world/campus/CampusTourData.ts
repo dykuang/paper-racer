@@ -18,7 +18,7 @@ export const ROUNDABOUT_ARCS:Point[][]=ROUNDABOUT_PORTS.map((p,i)=>Array.from({l
   const t=(i+j/32)*Math.PI/2;return [cx+15*Math.cos(t),cz+15*Math.sin(t)] as Point;
 }));
 const WEST_APPROACH:Point[]=[a,b,west];
-const EAST_APPROACH:Point[]=[east,plan(1015,514),plan(1060,533)];
+export const EAST_APPROACH:Point[]=[east,plan(1015,514),plan(1060,533)];
 const SOUTH_APPROACH:Point[]=[south,plan(965,535),plan(973,561)];
 export const TEACH_CROSS_X=(865-650)*1.35;
 export const NORTH_GATE={x:(975-650)*1.35,z:(105-445)*1.35};
@@ -34,9 +34,12 @@ export const HAIQIN_RETURN_ROAD:Point[]=[[1143,794],[1121,819],[1086,824],[1065,
 // The annotated aerial shows uninterrupted water here, not a cross-lake road.
 // Drop only the fictional tour connector; the north avenue joins both banks.
 export const LAKE_CROSSING_INDEX=CAMPUS_EDGES.findIndex(([a,b])=>a===29&&b===40);
-const revisedEdges=new Set(['13:14','14:15','15:16','16:6','4:42','42:15','5:43','43:16','42:43','6:17','16:17','17:18','6:35','35:34','34:7','31:9','7:8','8:9','8:30','8:29']);
+const revisedEdges=new Set(['13:14','14:15','15:16','16:6','4:42','42:15','5:43','43:16','42:43','6:17','16:17','17:18','6:35','35:34','34:7','31:9','7:8','8:9','8:30','8:29','37:36']);
+// Keep the north-going branch on the east edge of the new pedestrian plaza.
+export const RONGYUAN_ACCESS:Point[]=[[655,342],[655,318],[648,290],[641,255],[633,225]].map(([x,z])=>plan(x!,z!));
+export const RONGYUAN_JUNCTION=plan(655,342);
 export const TOUR_ROADS:Point[][]=[...CAMPUS_ROADS.filter((_,i)=>i!==LAKE_CROSSING_INDEX&&!revisedEdges.has(CAMPUS_EDGES[i]!.join(':'))),
-  WEST_APPROACH,EAST_APPROACH,SOUTH_APPROACH,...ROUNDABOUT_ARCS,NORTH_GATE_ROAD,HANLIN_PERIMETER,NORTHEAST_GATE_ROAD,HAIQIN_RETURN_ROAD];
+  WEST_APPROACH,EAST_APPROACH,SOUTH_APPROACH,...ROUNDABOUT_ARCS,NORTH_GATE_ROAD,HANLIN_PERIMETER,RONGYUAN_ACCESS,NORTHEAST_GATE_ROAD,HAIQIN_RETURN_ROAD];
 // North is -Z. The named road changes at the teaching building, not at the island.
 export const TEACH_CROSS_Z=a[1]+(TEACH_CROSS_X-a[0])*uz/ux;
 export function crossRoadName(x:number){return x<TEACH_CROSS_X?'翰林路':'逸仙大道';}

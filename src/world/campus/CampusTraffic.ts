@@ -1,5 +1,6 @@
 import { AUTO_GRAPH, planCampusTour, type TourLeg } from './CampusAutoRoute';
 import { onTourRoad,canTourDrive } from './CampusDrive';
+import {campusGroundHeight} from './CampusGround';
 import { tourSpawn } from './CampusTourData';
 
 export type TrafficKind='cycle'|'car';
@@ -36,7 +37,7 @@ function sample(distance:number){
 export function trafficPose(a:TrafficAgent,t:number){
   const d=a.offset+Math.max(0,t)*a.speed,p=sample(d),before=sample(d-1),after=sample(d+1);
   const dx=after.x-before.x,dz=after.z-before.z;
-  return {x:p.x,y:.025,z:p.z,yaw:Math.hypot(dx,dz)>.02?Math.atan2(-dx,-dz):Math.atan2(-p.ux,-p.uz),stride:Math.sin(t*8+a.offset),arm:0};
+  return {x:p.x,y:.025+campusGroundHeight(p.x,p.z),z:p.z,yaw:Math.hypot(dx,dz)>.02?Math.atan2(-dx,-dz):Math.atan2(-p.ux,-p.uz),stride:Math.sin(t*8+a.offset),arm:0};
 }
 // Initially seed all roads (including short lanes); extras cover long legs.
 // Cap total actors and share meshes. Offsets are arc lengths, never random

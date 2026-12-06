@@ -1,3 +1,4 @@
+import {campusGroundHeight} from '../CampusGround';
 import {GARDEN_DETAILS} from '../CampusLandscape';
 import {CAMPUS_BLOCKS,CAMPUS_TREES,HILLS,fieldElevation,type CampusBlock} from '../CampusEnvironmentData';
 import {LANDMARKS,BOOK_WING_WIDTH,BOOK_WING_DEPTH,BOOK_CONNECTOR,TEACH_LENGTH,TEACH_DEPTH,TEACH_CLEAR_HEIGHT,TEACH_PIERS,GATE_SPAN,GATE_RISE,localPoint} from '../CampusLandmarkData';
@@ -74,7 +75,7 @@ export function blockPlan(b:CampusBlock):PiecePlan[]{
 function ellipse(n:number):[number,number][]{return Array.from({length:n},(_,i)=>[.5*Math.cos(i*2*Math.PI/n),.5*Math.sin(i*2*Math.PI/n)]);}
 export function storybookPlan(){
   const out=CAMPUS_BLOCKS.flatMap(blockPlan);
-  const put=(p:Omit<PiecePlan,'base'>,base=0)=>out.push({...p,base});
+  const put=(p:Omit<PiecePlan,'base'>,base=0)=>out.push({...p,base:base+campusGroundHeight(p.x,p.z)});
   for(const l of LANDMARKS){
     if(l.id==='teaching'){
       const n=Math.ceil(TEACH_LENGTH/30),w=TEACH_LENGTH/n;

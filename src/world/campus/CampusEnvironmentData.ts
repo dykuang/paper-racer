@@ -55,9 +55,9 @@ fixed('教学楼北端运动场','sports',1,916,370,51,126,0.4,0);
 fixed('体育馆','gym',1,1043,478,42,56,18,-.20);
 // Northern residential complex: two red-brick towers with a low three-storey
 // canteen between their X coordinates, south of the gate's entrance.
-fixed('槿园','jinyuan',1,930,276,52,17,72,-.37);
-fixed('槿园','jinyuan',2,1040,300,48,17,72,-.37);
-fixed('槿园食堂','jinfood',1,1012,222,32,28,16.4,-.37);
+fixed('槿园','jinyuan',1,1010,320,52,17,72,-.37);
+fixed('槿园','jinyuan',2,1120,360,48,17,72,-.37);
+fixed('槿园食堂','jinfood',1,1065,340,32,28,16.4,-.37);
 fixed('网球场','tennis',1,1003,445,20,38,.25,0);
 // The red-outlined Hanlin district includes a deeper cluster and west pool deck.
 // These are unnumbered sub-wings, not asserted individual building identifiers.
@@ -75,10 +75,10 @@ for(const side of [-1,1]){
 [380,396].flatMap(z=>[765,785,805,825].map(x=>[x,z])).forEach(([x,z],i)=>fixed('翰林路篮球场','court',i+1,x!,z!,17,10,.25,0));
 [[727,370],[700,357],[730,330],[700,320],[731,293]].forEach(([x,z],i)=>fixed('荔园','dorm',i+1,x!,z!,22,15,19+i%3*2,-.24));
 // Five parallel bars and the circular plaza visible in the marked aerial.
-[[565,325],[571,300],[578,275],[585,250],[592,225]].forEach(([x,z],i)=>fixed('榕园','dorm',i+1,x!,z!,40,14,22+i%3*2,-.24));
-fixed('榕园广场','rong-plaza',1,565,354,32,32,.25,0);
-fixed('榕园西侧弧形楼','rong-arc',1,525,347,42,13,14,-.24);
-fixed('榕园东侧扇形楼','rong-fan',1,600,344,22,26,18,0);
+[[595,305],[598,280],[601,255],[604,230],[607,205]].forEach(([x,z],i)=>fixed('榕园','dorm',i+1,x!,z!,34,14,22+i%3*2,-.24));
+fixed('榕园广场','rong-plaza',1,631,327,30,30,.25,0);
+fixed('榕园西侧弧形楼','rong-arc',1,587,337,44,12,14,-.24);
+fixed('榕园东侧扇形楼','rong-fan',1,680,333,16,22,18,0);
 // User-marked western aerial: three-wing Tianqin southwest of elongated Qin
 // Lake, four staggered Tongyuan roof volumes to its north. Pixel anchors are
 // adapted to the existing v3 roads, not geographic survey coordinates.
@@ -110,14 +110,15 @@ export const BASKETBALL_TERRACE=polygonPatch('basketball-terrace','八片篮球�
 // Digitised silhouette from the user-marked aerial: narrow northern head,
 // broad middle and curved southwestern tail. Adapted to the v3 plan roads.
 // All vertices are shared by terrain, minimap and collision.
+// Shift the lake east into the parcel directly west of the Haiqin access
+// road. Northern shore follows the southern edge of Yixian Avenue.
 const LAKE_PLAN:readonly [number,number][]=[
-  [920,520],[940,514],[951,531],[955,550],[964,575],[977,600],
-  [981,630],[978,652],[965,680],[940,708],[920,723],[902,720],
-  [905,698],[925,665],[940,637],[938,608],[925,575],[918,547]
+  [990,527],[1014,526],[1046,539],[1043,568],[1043,589],
+  [1055,620],[1054,642],[1043,661],[1030,680],[1018,701],
+  [1010,710],[999,700],[1003,677],[1011,648],[1011,603],[999,573],[985,554]
 ];
-export const MAIN_LAKE:Patch={id:'ruohai',name:'海琴侧大湖区（若海一带）',...planPoint(946,619),
-  rx:44*1.35,rz:106*1.35,height:0,
-  outline:LAKE_PLAN.map(([x,z])=>{const p=planPoint(x,z);return [p.x,p.z];})};
+export const MAIN_LAKE=polygonPatch('ruohai','海琴侧大湖区（若海一带）',1020,618,LAKE_PLAN);
+export const MAIN_LAKE_WATER_Y=-1.6;
 patches.push(MAIN_LAKE);
 // Open south-side lawn, shared by terrain, minimap and scenery reservation.
 // Not part of patches: this is flat, traversable grass, not a water collider.
@@ -129,16 +130,29 @@ export const HAIQIN_LAWN:Patch={id:'haiqin-lawn',name:'海琴3号楼北侧大草
   rx:38*1.35,rz:16*1.35,height:0,
   outline:LAWN_PLAN.map(([x,z])=>{const p=planPoint(x,z);return [p.x,p.z];})};
 
+// Preserve room for grassy slope toes, not just the flat playing surfaces.
+// Crosswise space is constrained by buildings; longer north/south ramps
+// soften the elevation while leaving the adjacent road network level.
+export const SPORTS_APRON={x:11,z:19};
+export const BASKETBALL_APRON={x:11,z:19};
+const sport=blocks.find(b=>b.kind==='sports')!;
+export function insideFieldSlope(x:number,z:number,margin=0){
+  return (Math.abs(x-sport.x)<=sport.width/2+SPORTS_APRON.x+margin&&Math.abs(z-sport.z)<=sport.depth/2+SPORTS_APRON.z+margin)||
+    (Math.abs(x-BASKETBALL_TERRACE.x)<=BASKETBALL_TERRACE.rx+BASKETBALL_APRON.x+margin&&Math.abs(z-BASKETBALL_TERRACE.z)<=BASKETBALL_TERRACE.rz+BASKETBALL_APRON.z+margin);
+}
 export const OPEN_SPACES=[HAIQIN_LAWN,HANLIN_LAWN,YIN_PARK];
 export function insideOpenSpace(x:number,z:number,margin=0){return OPEN_SPACES.some(p=>insidePatch(p,x,z,margin));}
 function blockClear(p:CampusBlock,x:number,z:number,r:number){
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw),dx=x-p.x,dz=z-p.z;
   return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-p.width/2),Math.max(0,Math.abs(dx*s+dz*c)-p.depth/2))>r+5;
 }
+export function lakeOutlook(x:number,z:number,margin=0){
+  const p=planPoint(1020,530);return Math.abs(x-p.x)<49+margin&&Math.abs(z-p.z)<24+margin;
+}
 function fits(x:number,z:number,rx:number,rz:number) {
   return x-rx>TOUR_BOUNDS.minX+5 && x+rx<shoreLine(z)-22 &&
     z-rz>TOUR_BOUNDS.minZ+5 && z+rz<TOUR_BOUNDS.maxZ-5 &&
-    !nearRoad(x,z,rx,rz) && !insideOpenSpace(x,z,Math.max(rx,rz)+5) && !insidePatch(BASKETBALL_TERRACE,x,z,Math.max(rx,rz)+5) && Math.hypot(x-ROUNDABOUT.x,z-ROUNDABOUT.z)>Math.max(rx,rz)+23 &&
+    !nearRoad(x,z,rx,rz) && !lakeOutlook(x,z,Math.max(rx,rz)) && !insideOpenSpace(x,z,Math.max(rx,rz)+5) && !insideFieldSlope(x,z,Math.max(rx,rz)+5) && Math.hypot(x-ROUNDABOUT.x,z-ROUNDABOUT.z)>Math.max(rx,rz)+23 &&
     !reserved.some(p=>Math.hypot(x-p.x,z-p.z)<Math.max(rx,rz)+p.r) &&
     !patches.some(p=>p.outline?insidePatch(p,x,z,Math.max(rx,rz)+7):Math.hypot(x-p.x,z-p.z)<Math.max(rx,rz)+Math.max(p.rx,p.rz)+7) &&
     blocks.every(p=>blockClear(p,x,z,Math.max(rx,rz)));
@@ -240,7 +254,7 @@ export function insidePatch(p:Patch,x:number,z:number,margin=0) {
 }
 export function insideEnvironment(x:number,z:number,margin=0) {
   if(x>=shoreLine(z)-margin || insideRoundabout(x,z,margin)) return true;
-  if(insidePatch(BASKETBALL_TERRACE,x,z,margin)||patches.some(p=>insidePatch(p,x,z,margin))) return true;
+  if(insideFieldSlope(x,z,margin)||patches.some(p=>insidePatch(p,x,z,margin))) return true;
   return blocks.some(b=>{
     const dx=x-b.x,dz=z-b.z,c=Math.cos(b.yaw),s=Math.sin(b.yaw);
     return Math.abs(dx*c-dz*s)<=b.width/2+1+margin && Math.abs(dx*s+dz*c)<=b.depth/2+1+margin;
@@ -266,7 +280,7 @@ export const HANLIN_TREES:AvenueTree[]=(()=>{
         for(const offset of [13.5,15,17]){
           const x=px-uz*offset*side,z=pz+ux*offset*side;
           if(tourRoadDistance(x,z)<13||insideLandmark(x,z,3)||insideEnvironment(x,z,3)||
-             insideOpenSpace(x,z,4)||result.some(t=>Math.hypot(x-t.x,z-t.z)<6.5))continue;
+             lakeOutlook(x,z,3)||insideOpenSpace(x,z,4)||result.some(t=>Math.hypot(x-t.x,z-t.z)<6.5))continue;
           result.push({x,z,side,along:next,size:9+1.5*Math.sin(next*.17+side),
             variant:Math.floor(next/9)%3,yaw:next*.31+side*.4});
           break;
@@ -302,7 +316,7 @@ export const CAMPUS_TREES: Tree[] = (()=>{
     const x=TOUR_BOUNDS.minX+random()*(SHORE_X-TOUR_BOUNDS.minX-15);
     const z=TOUR_BOUNDS.minZ+random()*TOUR_BOUNDS.depth;
     const distance=tourRoadDistance(x,z);
-    if(distance<13||distance>72||insideLandmark(x,z,8)||insideEnvironment(x,z,8)||insideOpenSpace(x,z,4)||
+    if(distance<13||distance>72||insideLandmark(x,z,8)||insideEnvironment(x,z,8)||lakeOutlook(x,z,3)||insideOpenSpace(x,z,4)||
        reserved.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+5)||
        result.some(p=>Math.hypot(x-p.x,z-p.z)<8))continue;
     result.push({x,z,size:6+random()*7,variant:Math.floor(random()*3),yaw:random()*Math.PI});
@@ -317,7 +331,7 @@ export const CAMPUS_TREES: Tree[] = (()=>{
       for(const offset of [15,19,24,30]){
         const x=p.x-p.uz*offset*side,z=p.z+p.ux*offset*side;
         if(tourRoadDistance(x,z)<13||insideEnvironment(x,z,5)||insideLandmark(x,z,5)||
-           insideOpenSpace(x,z,5)||reserved.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+3)||
+           lakeOutlook(x,z,3)||insideOpenSpace(x,z,5)||reserved.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+3)||
            result.some(t=>Math.hypot(t.x-x,t.z-z)<10))continue;
         result.push({x,z,size:7+random()*5,variant:Math.floor(random()*3),yaw:random()*Math.PI});added++;break;
       }

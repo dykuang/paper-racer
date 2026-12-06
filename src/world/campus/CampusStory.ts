@@ -1,3 +1,4 @@
+import {campusGroundHeight} from './CampusGround';
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { LANDMARKS } from './CampusLandmarkData';
@@ -19,7 +20,7 @@ const info:Record<string,StoryInfo>={
   roundabout:{text:'北门十字路口的转盘连通四个方向，沿环形道路前往各校园片区。',kind:'garden'},
   coast:{text:'蓝色层叠纸带表现临海景观，剪纸海鸟掠过水面。',kind:'birds'},
   'haiqin-lawn':{text:'逸仙大道南侧与海琴3号楼之间保留开敞草坪，海琴2号紧邻大道北缘。',kind:'garden'},
-  ruohai:{text:'海琴楼群一侧的湖区，留意层叠岸线与水纹。',kind:'water'},
+  ruohai:{text:'逸仙大道在湖的北岸轻轻拱起，向西行驶时左侧可俯瞰海琴楼群西面的湖水。',kind:'water'},
   yinhu:{text:'隐湖北岸靠近翰林路，西侧小公园连接翰林楼群。',kind:'water'},
   suiyue:{text:'岁月湖以层叠纸片与细小水纹表现。',kind:'water'},
   huichi:{text:'蕙池周围是校园水岸景观。',kind:'water'},
@@ -99,7 +100,7 @@ export class CampusStory{
       const flaps:Flap[]=[],birds:Bird[]=[];
       for(let i=0;i<4;i++){
         const p=verge(chapter.anchor,index*7+i,used);if(!p)continue;used.push(p);
-        const base=new THREE.Group();base.position.set(p.x,.05,p.y);base.rotation.y=index*.83+i*.9;group.add(base);
+        const base=new THREE.Group();base.position.set(p.x,.05+campusGroundHeight(p.x,p.y),p.y);base.rotation.y=index*.83+i*.9;group.add(base);
         const pivot=new THREE.Group();base.add(pivot);
         const shape=chapter.kind==='flags'?flag:chapter.kind==='water'?leaf:flower;
         const face=chapter.kind==='flags'?(i%2?gold:blue):chapter.kind==='water'?green:i%2?gold:pink;

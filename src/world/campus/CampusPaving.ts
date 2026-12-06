@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {campusGroundHeight,reliefOverlaps} from './CampusGround';
 import { TOUR_ROADS,TOUR_ROAD_WIDTH,ROUNDABOUT,NORTH_GATE,NORTHEAST_GATE } from './CampusTourData';
 import { createPaperMaterial } from '../PaperMaterial';
 
@@ -25,14 +26,18 @@ export function createPavingMaterial(){
 function ribbon(radius:number,y:number){
   const pos:number[]=[],uv:number[]=[];
   const tri=(a:number[],b:number[],c:number[])=>{
-    for(const p of [a,b,c]){pos.push(...p);uv.push(p[0]/3.2,p[2]/3.2);}
+    for(const p of [a,b,c]){pos.push(p[0]!,p[1]!+campusGroundHeight(p[0]!,p[2]!),p[2]!);uv.push(p[0]!/3.2,p[2]!/3.2);}
   };
   for(const road of TOUR_ROADS)for(let i=1;i<road.length;i++){
     const a=road[i-1]!,b=road[i]!,dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
     if(len<.001)continue;
     const ox=-dz/len*radius,oz=dx/len*radius;
-    const p=[a[0]+ox,y,a[1]+oz],q=[a[0]-ox,y,a[1]-oz],s=[b[0]+ox,y,b[1]+oz],t=[b[0]-ox,y,b[1]-oz];
-    tri(p,s,q);tri(q,s,t);
+    const n=reliefOverlaps(Math.min(a[0],b[0])-radius,Math.min(a[1],b[1])-radius,Math.max(a[0],b[0])+radius,Math.max(a[1],b[1])+radius)?Math.ceil(len/2):1;
+    for(let j=0;j<n;j++){
+      const ax=a[0]+dx*j/n,az=a[1]+dz*j/n,bx=a[0]+dx*(j+1)/n,bz=a[1]+dz*(j+1)/n;
+      const p=[ax+ox,y,az+oz],q=[ax-ox,y,az-oz],s=[bx+ox,y,bz+oz],t=[bx-ox,y,bz-oz];
+      tri(p,s,q);tri(q,s,t);
+    }
   }
   for(const [x,z] of TOUR_ROADS.flat())for(let i=0;i<16;i++){
     const a=i*Math.PI/8,b=(i+1)*Math.PI/8;
@@ -63,7 +68,7 @@ export function createTourPaving(){
   for(let side=0;side<4;side++)for(let i=0;i<7;i++){
     const a=side*Math.PI/2,along=ROUNDABOUT.radius+9,across=(i-3)*1.45;
     q.position.set(x+along*Math.cos(a)-across*Math.sin(a),.025,z+along*Math.sin(a)+across*Math.cos(a));
-    q.rotation.y=-a;q.scale.set(2.6,.012,.68);q.updateMatrix();marks.setMatrixAt(side*7+i,q.matrix);
+    q.position.y+=campusGroundHeight(q.position.x,q.position.z);q.rotation.y=-a;q.scale.set(2.6,.012,.68);q.updateMatrix();marks.setMatrixAt(side*7+i,q.matrix);
   }
   marks.instanceMatrix.needsUpdate=true;marks.computeBoundingSphere();group.add(marks);
   const gate=new THREE.Mesh(new THREE.BoxGeometry(29,1.4,1.25),createPaperMaterial('cardstock',0xe8dcc4));
