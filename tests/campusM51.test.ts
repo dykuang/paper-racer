@@ -29,9 +29,9 @@ describe('M5.1 west district and life',()=>{
     for(const b of CAMPUS_BLOCKS.filter(b=>b.kind==='tongyuan'))expect(world.getObjectByName(b.id)?.userData.planShape).toBe('tongyuan-flat-roof-bar');
     disposeScene(world);
   });
-  it('includes cyclists and all requested field activities; roadside trajectories remain outside roads and solids',()=>{
+  it('includes cyclists and all requested field activities; pedestrian trajectories remain outside roads and solids',()=>{
     for(const kind of ['walk','cycle','talk','phone','sit','run','football','basketball','tennis'])expect(LIFE_ACTORS.some(a=>a.kind===kind)).toBe(true);
-    for(const a of LIFE_ACTORS.filter(a=>!a.field)){
+    for(const a of LIFE_ACTORS.filter(a=>!a.field&&!a.traffic)){
       for(let i=0;i<65;i++){const p=lifePose(a,i*2*Math.PI/64/a.rate);expect(tourRoadDistance(p.x,p.z)).toBeGreaterThanOrEqual(8.49);expect(canTourDrive(p.x,p.z)).toBe(true);}
     }
     const life=new CampusLife(),a=LIFE_ACTORS[0]!;

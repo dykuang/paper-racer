@@ -3,10 +3,11 @@ import { createPaperMaterial } from '../PaperMaterial';
 import { TOUR_ROADS, tourRoadDistance } from './CampusTourData';
 import { canTourDrive } from './CampusDrive';
 import { CAMPUS_BLOCKS, type CampusBlock } from './CampusEnvironmentData';
+import { TRAFFIC_AGENTS,trafficPose,type TrafficAgent } from './CampusTraffic';
 
-export type LifeKind='walk'|'cycle'|'talk'|'phone'|'sit'|'run'|'football'|'basketball'|'tennis';
+export type LifeKind='walk'|'cycle'|'car'|'talk'|'phone'|'sit'|'run'|'football'|'basketball'|'tennis';
 type P={x:number;z:number};
-export type LifeActor={kind:LifeKind;origin:P;ux:number;uz:number;radius:number;phase:number;rate:number;color:number;field?:CampusBlock;side?:number};
+export type LifeActor={kind:LifeKind;origin:P;ux:number;uz:number;radius:number;phase:number;rate:number;color:number;field?:CampusBlock;side?:number;traffic?:TrafficAgent};
 export type LifePose={x:number;y:number;z:number;yaw:number;stride:number;arm:number};
 const TAU=Math.PI*2;
 const dist=(a:P,b:P)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -38,6 +39,7 @@ function localActivity(a:LifeActor,t:number){
   return {x:b.width*(-.235+.12*s),z:b.depth*(-.235+(a.side??1)*.12+.025*c)};
 }
 export function lifePose(a:LifeActor,t:number):LifePose{
+  if(a.traffic)return trafficPose(a.traffic,t);
   if(!a.field)return roadsidePose(a,t);
   const p=localActivity(a,t),n=localActivity(a,t+.02),w=fieldPoint(a.field,p.x,p.z),next=fieldPoint(a.field,n.x,n.z);
   return {x:w.x,y:.20,z:w.z,yaw:Math.atan2(w.x-next.x,w.z-next.z),stride:Math.sin(t*(a.kind==='run'?10:7)+a.phase),arm:Math.sin(t*5+a.phase)};
@@ -56,8 +58,8 @@ export function createLifeActors():LifeActor[]{
         if(placed)continue;
         const origin={x:(seg.a[0]+seg.b[0])/2-uz*offset*side,z:(seg.a[1]+seg.b[1])/2+ux*offset*side};
         if(origins.some(p=>dist(p,origin)<17))continue;
-        const radius=Math.min(17,seg.length*.27),kind:LifeKind=i%4===0?'cycle':'walk';
-        const actor:LifeActor={kind,origin,ux,uz,radius,phase:i*.79,rate:(kind==='cycle'?3.0:1.45)/radius,color:i%4};
+        const radius=Math.min(17,seg.length*.27),kind:LifeKind='walk';
+        const actor:LifeActor={kind,origin,ux,uz,radius,phase:i*.79,rate:1.45/radius,color:i%4};
         if(!Array.from({length:257},(_,k)=>roadsidePose({...actor,phase:0,rate:1},k*TAU/256)).every(p=>clearance(p.x,p.z)))continue;
         actors.push(actor);origins.push(origin);placed=true;
         // Companion, conversation, phone and seated vignettes in nearby verges.
@@ -74,6 +76,10 @@ export function createLifeActors():LifeActor[]{
       if(placed)break;
     }
   });
+  for(const traffic of TRAFFIC_AGENTS){
+    const pose=trafficPose(traffic,0);
+    actors.push({kind:traffic.kind,origin:{x:pose.x,z:pose.z},ux:0,uz:0,radius:0,phase:0,rate:traffic.speed,color:traffic.color,traffic});
+  }
   for(const b of CAMPUS_BLOCKS){
     const add=(kind:LifeKind,n:number,rate:number)=>{
       for(let i=0;i<n;i++)actors.push({kind,origin:{x:b.x,z:b.z},ux:1,uz:0,radius:0,phase:i*TAU/n,rate,color:i%4,field:b,side:i%2?1:-1});
@@ -121,6 +127,11 @@ export class CampusLife{
     add('bag',unit,cream);add('bike',unit,metal);add('wheel',wheel,ink);add('seat',unit,cream);
     add('ball',new THREE.IcosahedronGeometry(.17,0),mat(0xcf9551));
     add('whiteball',new THREE.IcosahedronGeometry(.20,0),cream);
+    // Low-poly folded paper campus cars, compact instanced panels.
+    clothes.forEach((m,i)=>add('car-body'+i,unit,m));
+    add('car-glass',unit,mat(0x86a8ac));add('car-trim',unit,cream);
+    add('car-wheel',new THREE.CylinderGeometry(.29,.29,.20,10),ink);
+    add('car-tail',unit,mat(0xb74b43));
   }
   setVisible(value:boolean){this.visible=value;this.group.visible=value;this.pending=1;}
   advance(dt:number){this.pending+=Math.max(0,dt);if(!this.reducedMotion)this.time+=Math.max(0,dt);}
@@ -151,14 +162,33 @@ export class CampusLife{
     if(sit)this.part('seat',0,.38,.12,1.05,.10,.55);
     if(a.kind==='phone')this.part('bike',.28,1.44,-.26,.09,.16,.035);
   }
+  private car(a:LifeActor,p:LifePose){
+    const d=this.dummy;d.position.set(p.x,p.y,p.z);d.rotation.set(0,p.yaw,0);d.scale.setScalar(1);d.updateMatrix();this.root.copy(d.matrix);
+    this.part('car-body'+a.color,0,.49,0,1.66,.55,3.28);
+    this.part('car-body'+a.color,0,.86,.13,1.46,.39,1.70);
+    this.part('car-glass',0,1.07,.12,1.34,.30,1.48);
+    this.part('car-body'+a.color,0,1.26,.12,1.42,.12,1.30);
+    this.part('car-glass',0,.99,-.76,1.29,.37,.07,-.35);
+    for(const s of [-1,1]){
+      for(const z of [-1.04,1.02])this.part('car-wheel',s*.83,.30,z,1,1,1,0,0,Math.PI/2);
+      this.part('car-trim',s*.58,.51,-1.655,.35,.16,.06);
+      this.part('car-tail',s*.59,.53,1.655,.29,.15,.06);
+    }
+    this.part('car-trim',0,.29,-1.66,1.49,.09,.10);
+    this.part('car-trim',0,.29,1.66,1.49,.09,.10);
+  }
   renderNear(camera:THREE.Vector3,driving:boolean){
     if(!this.visible||this.pending<1/30)return;
     this.pending=0;
     for(const b of Object.values(this.batches))b.count=0;
     const radius=driving?185:240;
     for(const a of LIFE_ACTORS){
-      if(Math.hypot(camera.x-a.origin.x,camera.z-a.origin.z)>radius||camera.y>360)continue;
-      this.person(a,lifePose(a,this.time));
+      if(camera.y>360)continue;
+      // Traffic traverses the entire atlas. Cull by current pose, never its spawn.
+      if(!a.traffic&&Math.hypot(camera.x-a.origin.x,camera.z-a.origin.z)>radius)continue;
+      const pose=lifePose(a,this.time);
+      if(Math.hypot(camera.x-pose.x,camera.z-pose.z)>radius)continue;
+      if(a.kind==='car')this.car(a,pose);else this.person(a,pose);
     }
     for(const b of this.balls){
       if(Math.hypot(camera.x-b.x,camera.z-b.z)>radius||camera.y>360)continue;

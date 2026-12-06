@@ -29,7 +29,9 @@ const blocks: CampusBlock[]=[];
 function fixed(district:string,kind:CampusBlock['kind'],n:number,px:number,pz:number,w:number,d:number,h:number,yaw:number){
   blocks.push({id:kind+'-'+district+'-'+n,district,kind,...planPoint(px,pz),width:w*1.35,depth:d*1.35,height:h,yaw});
 }
-fixed('海琴楼群','haiqin',1,1175.5,324,65,29,31,-.24);
+// Closely paired north of No.2; scale the long lightwell footprint to fit
+// the existing narrow parcel without obstructing either access road.
+fixed('海琴楼群','haiqin',1,1100,482,42,20,31,-.24);
 // Haiqin 2 is immediately north of Yixian, shifted west of the diagonal
 // access road rather than forcing the original 1–4 perpendicular alignment.
 fixed('海琴楼群','haiqin',2,1108,518,57,35,29,-.24);
@@ -249,6 +251,23 @@ export const HANLIN_TREES:AvenueTree[]=(()=>{
   }
   return result;
 })();
+// Sample each road by arc length. Used for targeted streetscape coverage rather
+// than random point sprinkling; avoid favouring long segments or junctions.
+export function roadsideStations(spacing:number){
+  const result:{x:number;z:number;ux:number;uz:number;road:number}[]=[];
+  TOUR_ROADS.forEach((road,index)=>{
+    let length=0,next=spacing/2;
+    for(let i=1;i<road.length;i++){
+      const a=road[i-1]!,b=road[i]!,len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if(len<1e-6)continue;
+      const ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len;
+      while(next<length+len){
+        result.push({x:a[0]+ux*(next-length),z:a[1]+uz*(next-length),ux,uz,road:index});next+=spacing;
+      }
+      length+=len;
+    }
+  });return result;
+}
 export const CAMPUS_TREES: Tree[] = (()=>{
   const result:Tree[]=[...HANLIN_TREES];
   // Grouped roadside groves, seeded and repeatable. Avoid all building and water footprints.
@@ -260,6 +279,22 @@ export const CAMPUS_TREES: Tree[] = (()=>{
        reserved.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+5)||
        result.some(p=>Math.hypot(x-p.x,z-p.z)<8))continue;
     result.push({x,z,size:6+random()*7,variant:Math.floor(random()*3),yaw:random()*Math.PI});
+  }
+  // Fill gaps on peripheral, uphill and connecting roads, without touching
+  // intentional lawns, courts, the coast or lake banks. Same instanced tree kit.
+  let added=0;
+  for(const p of roadsideStations(24)){
+    for(const side of [-1,1]){
+      if(added>=220)break;
+      if(result.some(t=>side*((t.x-p.x)*-p.uz+(t.z-p.z)*p.ux)>0&&Math.hypot(t.x-p.x,t.z-p.z)<24))continue;
+      for(const offset of [15,19,24,30]){
+        const x=p.x-p.uz*offset*side,z=p.z+p.ux*offset*side;
+        if(tourRoadDistance(x,z)<13||insideEnvironment(x,z,5)||insideLandmark(x,z,5)||
+           insidePatch(HAIQIN_LAWN,x,z,5)||reserved.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+3)||
+           result.some(t=>Math.hypot(t.x-x,t.z-z)<10))continue;
+        result.push({x,z,size:7+random()*5,variant:Math.floor(random()*3),yaw:random()*Math.PI});added++;break;
+      }
+    }
   }
   return result;
 })();
