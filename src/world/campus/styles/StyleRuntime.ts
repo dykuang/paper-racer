@@ -17,7 +17,7 @@ export interface CampusStyleRuntime{
   introUpdate(dt:number):void;
   setOverview(value:boolean):void;
   update(x:number,z:number,yaw:number,speed:number,dt:number):void;
-  render(camera:THREE.Vector3):void;
+  render(camera:THREE.Vector3,viewCamera?:THREE.Camera):void;
   isRevealed(x:number,z:number):boolean;
   inspect?():{flat:number;unfolding:number;open:number;overview:boolean;tiles:number;cards:number;shadows:number};
 }

@@ -57,6 +57,8 @@ export class CampusTour {
   private detailQuality:ShadowQuality;
   private readonly focusPoint=new THREE.Vector3();
   private readonly renderStats=new THREE.Vector2();
+  private frameSerial=0;
+  private readonly performanceDiagnostics=new URLSearchParams(location.search).get('debug')==='performance';
   private readonly story:CampusStory;
   private readonly life:CampusLife;
   private readonly lifeButton=document.createElement('button');
@@ -710,6 +712,7 @@ export class CampusTour {
   }
 
   render(renderer: THREE.WebGLRenderer) {
+    const diagnostics=this.styleDiagnostics||this.performanceDiagnostics,start=diagnostics?performance.now():0;
     const aspect = Math.max(0.1, this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight));
     if (Math.abs(aspect - this.aspect) > 0.001) {
       this.aspect = aspect;
@@ -717,19 +720,18 @@ export class CampusTour {
       if (this.view === 'overview'&&!this.photoMode) {if(this.introTime!==null)this.applyIntro();else if(!this.exhibitId)this.fitOverview();}
     }
     if(this.mapElapsed>=.067){this.mapElapsed=0;this.drawMap();}
-    this.style.render(this.camera.position);
+    this.style.render(this.camera.position,this.camera);
     this.atmosphere.update(this.car,this.view==='drive'&&!this.photoMode&&!this.auto?.paused&&!document.hidden?this.atmosphereDt:0,this.view==='drive'&&!this.photoMode,(x,z)=>this.style.isRevealed(x,z));
     this.atmosphereDt=0;
-    if(this.styleDiagnostics&&this.style.inspect)this.panel.dataset.storybookState=JSON.stringify(this.style.inspect());
+    if(diagnostics&&this.style.inspect)this.panel.dataset.storybookState=JSON.stringify(this.style.inspect());
     this.life.renderNear(this.camera.position,this.view==='drive',this.style.local?(x,z)=>this.style.isRevealed(x,z):undefined,this.detailQuality);
     const preset=CAMPUS_DETAIL[this.detailQuality],useLens=this.lensEnabled&&preset.lensSize>0&&this.introTime===null&&(this.view==='overview'||this.storyCamera);
-    const diagnostics=this.styleDiagnostics||new URLSearchParams(location.search).get('debug')==='performance';
-    const start=diagnostics?performance.now():0,oldReset=renderer.info.autoReset;
+    const oldReset=renderer.info.autoReset;
     if(diagnostics){renderer.info.autoReset=false;renderer.info.reset();}
     try{
       if(useLens)this.lens.render(renderer,this.scene,this.camera,this.view==='overview'?this.orbit.target:this.focusPoint,preset.lensSize,this.view==='drive'?.72:1);
       else renderer.render(this.scene,this.camera);
-      if(diagnostics){renderer.getDrawingBufferSize(this.renderStats);this.panel.dataset.performance=JSON.stringify({quality:this.detailQuality,lens:useLens,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,ms:performance.now()-start,width:this.renderStats.x,height:this.renderStats.y});}
+      if(diagnostics){renderer.getDrawingBufferSize(this.renderStats);this.panel.dataset.performance=JSON.stringify({frame:++this.frameSerial,quality:this.detailQuality,lens:useLens,view:this.view,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,ms:performance.now()-start,width:this.renderStats.x,height:this.renderStats.y});}
     }finally{if(diagnostics)renderer.info.autoReset=oldReset;}
     if(this.photoPending){this.photoPending=false;this.savePostcard();}
   }

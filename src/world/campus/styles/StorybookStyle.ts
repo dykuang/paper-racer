@@ -107,6 +107,12 @@ export class StorybookStyle{
   private dirty=true;
   private groundDirty=true;
   private lastCamera=new THREE.Vector3(Infinity,Infinity,Infinity);
+  private lastRotation=new THREE.Quaternion();
+  private lastFov=0;
+  private lastAspect=0;
+  private readonly frustum=new THREE.Frustum();
+  private readonly viewProjection=new THREE.Matrix4();
+  private readonly cellBox=new THREE.Box3();
   private quality:ShadowQuality;
   private detailCells=0;
   private visibleCells=0;
@@ -197,19 +203,25 @@ export class StorybookStyle{
     }
     geo.attributes.position.needsUpdate=true;geo.attributes.uv.needsUpdate=true;geo.setDrawRange(0,i);this.groundDirty=false;
   }
-  render(camera:THREE.Vector3){
+  render(camera:THREE.Vector3,viewCamera?:THREE.Camera){
     if(this.groundDirty)this.updateGround();
     this.terrace.visible=this.overview||[-.43,0,.43].some(x=>[-.43,0,.43].some(z=>this.at(SPORTS_FIELD.x+x*SPORTS_FIELD.width,SPORTS_FIELD.z+z*SPORTS_FIELD.depth).state!=='flat'));
-    const moved=camera.distanceToSquared(this.lastCamera)>36;
+    const perspective=viewCamera as THREE.PerspectiveCamera|undefined;
+    const moved=camera.distanceToSquared(this.lastCamera)>36||!!viewCamera&&(viewCamera.quaternion.angleTo(this.lastRotation)>.035||perspective?.fov!==this.lastFov||perspective?.aspect!==this.lastAspect);
     if(!this.dirty&&!moved)return;
     this.lastCamera.copy(camera);this.dirty=false;
+    if(viewCamera){viewCamera.updateMatrixWorld();this.lastRotation.copy(viewCamera.quaternion);this.lastFov=perspective?.fov??0;this.lastAspect=perspective?.aspect??0;this.frustum.setFromProjectionMatrix(this.viewProjection.multiplyMatrices(viewCamera.projectionMatrix,viewCamera.matrixWorldInverse));}
     for(const b of this.batches.values())b.count=0;
     let shadowCount=0;this.detailCells=this.visibleCells=0;this.uploads++;
     const shadowDummy=new THREE.Object3D();
     for(const c of this.cells){
       const open=this.overview||c.state==='open';
       const distance=Math.hypot(cellDistance(c,camera.x,camera.z),Math.max(0,camera.y-20));
-      const shown=(this.overview||c.state!=='flat')&&(this.overview||cellDistance(c,camera.x,camera.z)<CAMPUS_DETAIL[this.quality].radius);
+      const e=c.extent??c;
+      // A generous 35m margin covers hinged card overshoot and the delayed
+      // camera re-evaluation; overview is never frustum-pruned.
+      this.cellBox.min.set(e.minX-35,-4,e.minZ-35);this.cellBox.max.set(e.maxX+35,Math.max(20,...c.pieces.map(p=>p.base+p.h))+35,e.maxZ+35);
+      const shown=(this.overview||c.state!=='flat')&&(this.overview||cellDistance(c,camera.x,camera.z)<CAMPUS_DETAIL[this.quality].radius&&(!viewCamera||this.frustum.intersectsBox(this.cellBox)));
       const detail=cellDetail(distance,this.quality,c.detail??false,this.overview);
       if(!shown){c.shown=false;continue;}
       this.visibleCells++;if(detail)this.detailCells++;
