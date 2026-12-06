@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltTrack, TrackProjection, TrackSample } from './TrackBuilder';
+import { mainRoadSupport } from './RoadSupport';
 
 export type ShortcutKind='bridge'|'hidden';
 export type ShortcutPlan={kind:ShortcutKind;start:number;end:number;width:number;samples:TrackSample[];length:number};
@@ -22,9 +23,16 @@ export function planShortcuts(track:BuiltTrack):ShortcutPlan[]{
     const count=Math.max(32,Math.ceil(curve.getLength()/1.5));
     for(let i=0;i<=count;i++){
       const t=i/count,position=curve.getPointAt(t),tangent=curve.getTangentAt(t).normalize();
+      const right=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
+      // The branch must not be buried in the existing raised road shoulder.
+      // Taper the clearance at the shared endpoints, retaining exact joins.
+      const blend=THREE.MathUtils.clamp(Math.min(t,1-t)*16,0,1);
+      const support=Math.max(...[-1,0,1].map(side=>mainRoadSupport(track,position.clone().addScaledVector(right,side*spec.width/2))));
+      position.y+=blend*Math.max(0,support+.08-position.y);
       if(i)length+=position.distanceTo(samples[i-1]!.position);
-      samples.push({position,tangent,right:new THREE.Vector3(-tangent.z,0,tangent.x).normalize(),distance:length});
+      samples.push({position,tangent,right,distance:length});
     }
+    for(let i=0;i<samples.length;i++)samples[i]!.tangent.copy(samples[Math.min(samples.length-1,i+1)]!.position).sub(samples[Math.max(0,i-1)]!.position).normalize();
     return {...spec,samples,length};
   });
   cache.set(track,plans);return plans;

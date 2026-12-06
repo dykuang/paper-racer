@@ -6,6 +6,8 @@ import { HandSource } from '../input/HandSource';
 import { getTrackDef, resolveRaceTrack, RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
 import { buildTrack, createGround, createTrackMeshes, trackSurface, recoveryProjection, type BuiltTrack } from '../world/TrackBuilder';
 import { createScenery } from '../world/Scenery';
+import { mainRoadSupport, wheelSupportLift } from '../world/RoadSupport';
+import { chooseRecovery } from './VehicleRecovery';
 import { ShortcutCourse } from '../world/ShortcutCourse';
 import { paperDamage } from '../vehicle/PaperDamage';
 import { FoldTrack } from '../world/FoldTrack';
@@ -190,6 +192,7 @@ export class Game {
   private raceDistance = 0;
   private recoveryRaceDistance = 0;
   private resetNoticeUntil = 0;
+  private recoveryGrace=0;
   private countdownLeft = 0;
   private goVisibleUntil = 0;
   private debugVisible = false;
@@ -665,6 +668,7 @@ export class Game {
     this.raceDistance = 0;
     this.recoveryRaceDistance = 0;
     this.resetNoticeUntil = 0;
+    this.recoveryGrace=0;
     this.tutorial = undefined;
     this.race = new RaceSession(def.laps, account.name, def.layoutId ?? def.id, def.closed);
     this.elapsed = 0;
@@ -998,6 +1002,13 @@ export class Game {
     return shortcuts?.activeKind?{...track,def:{...track.def,width:shortcuts.halfWidth*2},project:(point,hint)=>shortcuts.project(point,hint)}:track;
   }
 
+  /** Physical support is not the scoring projection; open branches and the main
+   * bank can overlap at a junction, but the car stays on the rendered upper surface. */
+  private roadHeight(x:number,z:number,hint?:number):number{
+    const point=this.scratchPosition.set(x,0,z);
+    return Math.max(mainRoadSupport(this.track!,point,hint),this.shortcuts?.supportHeight(point)??0);
+  }
+
   private simulateStep(input: ControlState, dt: number): void {
     if (!this.track || !this.car || !this.obstacleField) return;
     const playerTrack=this.playerTrack();
@@ -1017,6 +1028,11 @@ export class Game {
       this.lastTrackIndex,
     );
     this.lastTrackIndex = projectionBefore.index;
+    const groundBefore=this.roadHeight(this.vehicle.x,this.vehicle.z,this.lastTrackIndex);
+    if(!Number.isFinite(this.vertical.y)||!Number.isFinite(this.vertical.speed)||this.vertical.y<groundBefore-.025||this.vertical.grounded){
+      this.vertical={y:groundBefore,speed:Number.isFinite(this.vertical.speed)&&this.vertical.grounded?this.vertical.speed:0,grounded:true};
+    }
+    this.recoveryGrace=Math.max(0,this.recoveryGrace-dt);
     this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
     this.handlingPenalty = Math.max(0, this.handlingPenalty - dt);
     this.cameraShake = Math.max(0, this.cameraShake - dt);
@@ -1040,7 +1056,8 @@ export class Game {
     const vx = -Math.sin(next.yaw) * next.speed + Math.cos(next.yaw) * next.lateralSpeed;
     const vz = -Math.cos(next.yaw) * next.speed - Math.sin(next.yaw) * next.lateralSpeed;
     const surface = trackSurface(projectionNext, halfWidth, vx, vz);
-    this.vertical = stepVertical(this.vertical, surface.height, surface.speed, dt, Math.hypot(vx, vz));
+    const nextHeight=this.roadHeight(next.x,next.z,projectionNext.index);
+    this.vertical = stepVertical(this.vertical, nextHeight, surface.speed, dt, Math.hypot(vx, vz));
     if (this.state === 'racing') {
       this.showObstacleImpacts(stepRivals(this.track, this.rivals, this.obstacleField, dt, grip), false);
     }
@@ -1048,7 +1065,7 @@ export class Game {
     next = { ...next, ...collision.body, lateralSpeed: collision.body.lateralSpeed ?? 0 };
     this.showObstacleImpacts(collision.impacts, true);
     for (const rival of this.rivals) {
-      if (rival.finished) continue;
+      if (rival.finished || this.recoveryGrace>0) continue;
       const impact = collideWithRival(this.track, next, this.spec, rival, this.vertical.y);
       next = impact.vehicle;
       if (impact.impactSpeed > 1 && this.collisionCooldown === 0) {
@@ -1070,8 +1087,9 @@ export class Game {
     );
     const routeHalfWidth=this.shortcuts?.halfWidth??halfWidth;
     const correctedSurface = trackSurface(projectionAfter, routeHalfWidth, -Math.sin(next.yaw)*next.speed+Math.cos(next.yaw)*next.lateralSpeed, -Math.cos(next.yaw)*next.speed-Math.sin(next.yaw)*next.lateralSpeed);
-    if (this.vertical.grounded || this.vertical.y < correctedSurface.height) {
-      this.vertical = { y: correctedSurface.height, speed: correctedSurface.speed, grounded: true };
+    const actualHeight=this.roadHeight(next.x,next.z,projectionAfter.index);
+    if (this.vertical.grounded || this.vertical.y <= actualHeight+.001 || branch&&branch.vehicle.speed===0&&Math.abs(branch.vehicle.x-this.vehicle.x)+Math.abs(branch.vehicle.z-this.vehicle.z)>.5) {
+      this.vertical = { y: actualHeight, speed: correctedSurface.speed, grounded: true };
     }
     this.lastTrackIndex = projectionAfter.index;
     if (this.state === 'racing') {
@@ -1172,6 +1190,11 @@ export class Game {
       this.car.root.rotation.z += this.rolloverDirection * Math.PI * 2 * progress;
       this.car.root.position.y += Math.sin(progress * Math.PI) * 0.85;
       this.rolloverTime = Math.max(0, this.rolloverTime - dt);
+    }
+    if(this.track&&this.rolloverTime===0){
+      // Four wheel contacts prevent axle/hood clipping on sharp fold crests and branch merges.
+      const hint=this.lastTrackIndex;
+      this.car.root.position.y+=wheelSupportLift(this.car.root,this.car.wheels,p=>this.roadHeight(p.x,p.z,hint),this.wheelRadius);
     }
     const spin = (this.vehicle.speed * dt) / this.wheelRadius;
     for (const wheel of this.car.wheels) wheel.rotation.x += spin;
@@ -1328,12 +1351,22 @@ export class Game {
   private resetVehicle(): void {
     if (!this.track || this.settingsOpen || (this.state !== 'racing' && this.state !== 'tutorial')) return;
     const racing = this.state === 'racing' && this.race;
-    const projection = racing
+    let projection = racing
       ? this.shortcuts?.resetProjection() ?? recoveryProjection(this.track,racing.recoveryAlongT)
       : this.track.project(this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z), this.lastTrackIndex);
+    let position=projection.position.clone();
     if(racing){
-      if(!racing.penalizeVehicleReset())return;
-      this.raceDistance=this.recoveryRaceDistance;
+      const reference=recoveryProjection(this.track,racing.recoveryAlongT);
+      const blockers=[...(this.obstacleField?.active??[]),...this.rivals.filter(r=>!r.finished).map(r=>({x:r.model.root.position.x,z:r.model.root.position.z,y:r.vertical.y,radius:2.3}))];
+      const recovery=chooseRecovery(back=>this.shortcuts?.resetProjection(back)??recoveryProjection(this.track!,Math.max(0,racing.recoveryAlongT-back/this.track!.length)),this.playerTrack().def.width/2,blockers);
+      projection=recovery.projection;position=recovery.position;
+      if(!racing.penalizeVehicleReset(projection.alongT))return;
+      this.shortcuts?.commitRecovery(projection.alongT);
+      this.raceDistance=this.recoveryRaceDistance-Math.max(0,reference.alongS-projection.alongS);
+      this.recoveryRaceDistance=this.raceDistance;
+      this.recoveryGrace=.8;
+      this.keyboard.resetSmoothing();
+      this.lastInput={...ZERO_INPUT};
       this.resetNoticeUntil=performance.now()+2200;
       this.collisionCooldown=0;
       this.handlingPenalty=0;
@@ -1346,13 +1379,15 @@ export class Game {
     this.clearImpactPose();
     this.gear = 1;
     const yaw = Math.atan2(-projection.tangent.x, -projection.tangent.z);
-    this.vehicle = createVehicleState(projection.position.x, projection.position.z, yaw);
-    this.vertical = { y: projection.position.y, speed: 0, grounded: true };
+    this.vehicle = createVehicleState(position.x,position.z,yaw);
+    this.vertical = { y: this.roadHeight(position.x,position.z,projection.index), speed: 0, grounded: true };
     this.lastTrackIndex = projection.index;
     this.lastAlongS = projection.alongS;
     if (this.car) {
-      this.car.root.position.copy(projection.position);
+      this.car.root.position.set(position.x,this.vertical.y,position.z);
       this.car.root.rotation.set(Math.asin(projection.tangent.y), yaw, 0);
+      for(const wheel of this.car.frontWheels)wheel.rotation.y=0;
+      this.syncCar(0);
     }
     this.snapCamera();
     if (this.tutorial) this.tutorial.resetStation(this.telemetry(ZERO_INPUT));

@@ -80,6 +80,11 @@ export function stepVehicle(
   const effectiveTopSpeed = spec.topSpeed / 3.6;
   const grip = context.airborne ? 0 : clamp(context.grip ?? 1, 0.3, 1);
   const reverse = context.gear === REVERSE_GEAR;
+  const direction = reverse ? -1 : 1;
+  // A tiny rollback after a recovery must not alternate forever between
+  // braking against the selected gear and gravity pulling the car back.
+  const hillStart=!context.airborne&&!offRoad&&input.brake<=.01&&input.throttle>.01&&Math.abs(speed)<3&&(context.gear===1||reverse||context.gear===undefined);
+  if(hillStart&&speed*direction<0&&Math.abs(speed)<.3)speed=0;
   const gear = context.gear === undefined || reverse ? undefined : clamp(Math.trunc(context.gear), 1, MAX_GEAR);
   const gearLimit = gear === undefined ? effectiveTopSpeed : effectiveTopSpeed * GEAR_LIMITS[gear - 1]!;
 
@@ -87,7 +92,6 @@ export function stepVehicle(
     if (input.brake > 0.01) {
       speed -= Math.sign(speed) * Math.min(Math.abs(speed), spec.brakeForce / spec.mass * input.brake * grip * dt);
     } else if (input.throttle > 0.01) {
-      const direction = reverse ? -1 : 1;
       if (speed * direction < 0) {
         // Never apply a drive impulse through zero while rolling the opposite way.
         speed -= Math.sign(speed) * Math.min(Math.abs(speed), spec.brakeForce / spec.mass * grip * dt);
@@ -112,7 +116,12 @@ export function stepVehicle(
   if (offRoad && !context.airborne) {
     speed -= Math.sign(speed) * Math.min(Math.abs(speed), (2 + Math.abs(speed) * 0.12) * dt);
   }
-  const slopeDelta = 9.81 * (context.slope ?? 0) * dt;
+  let slopeDelta = 9.81 * (context.slope ?? 0) * dt;
+  if(hillStart&&slopeDelta*direction>0){
+    const drive=(reverse?REVERSE_ACCEL:spec.engineForce*ENGINE_FORCE_SCALE)/spec.mass*input.throttle*grip*dt;
+    const blend=clamp(1-Math.abs(state.speed)/3,0,1);
+    slopeDelta=direction*Math.min(Math.abs(slopeDelta),Math.abs(slopeDelta)*(1-blend)+drive*.55*blend);
+  }
   // Service brake holds a stopped car on a slope, rather than allowing it to roll through zero.
   if (!context.airborne && input.brake > 0.01 && Math.abs(speed) <= Math.abs(slopeDelta)) speed = 0;
   else speed -= slopeDelta;

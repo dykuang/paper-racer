@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepVertical, MIN_JUMP_SPEED, type VerticalState } from '../src/vehicle/VerticalMotion';
+import { stepVertical, MIN_JUMP_SPEED, MAX_AIR_TIME, type VerticalState } from '../src/vehicle/VerticalMotion';
 import { buildTrack, trackSurface } from '../src/world/TrackBuilder';
 import { RACE_TRACKS, SYSU_ZHUHAI } from '../src/world/TrackData';
 
@@ -23,6 +23,14 @@ describe('vertical movement over hills', () => {
       expect(jump.y).toBeGreaterThanOrEqual(ground-1e-8);
     }
     expect(jump.grounded).toBe(true);
+  });
+  it('recovers from penetration, invalid airborne state and a surface that keeps dropping',()=>{
+    expect(stepVertical({y:-2,speed:-3,grounded:false},1,0,1/120,25)).toEqual({y:1,speed:0,grounded:true});
+    expect(stepVertical({y:NaN,speed:NaN,grounded:false},3,0,1/120,0).grounded).toBe(true);
+    let air:VerticalState={y:1,speed:3,grounded:false,airTime:0};
+    for(let i=0;i<Math.ceil(MAX_AIR_TIME*120)+1;i++)air=stepVertical(air,-i*.08,-9.6,1/120,30);
+    expect(air.grounded).toBe(true);
+    expect(stepVertical({y:.1,speed:0,grounded:false},0,0,1/120,0).grounded).toBe(true);
   });
   it('stays on the road at low speed, limits fast jumps and allows real crests to launch',()=>{
     let fastJumps=0;

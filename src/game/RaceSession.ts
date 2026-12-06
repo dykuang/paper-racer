@@ -46,12 +46,14 @@ export class RaceSession {
   get recoveryAlongT(): number { return this.lastAlongT; }
 
   /** Charge one manual recovery, without granting a checkpoint, lap or record. */
-  penalizeVehicleReset(): boolean {
+  penalizeVehicleReset(recoveryAlongT=this.lastAlongT): boolean {
     if (this.finished) return false;
     this.penaltyTime += VEHICLE_RESET_PENALTY;
     this.totalTime += VEHICLE_RESET_PENALTY;
     this.lapTime += VEHICLE_RESET_PENALTY;
     this.offRouteTime = 0;
+    // Rewind only, never grant a checkpoint or count a lap by teleporting.
+    if(Number.isFinite(recoveryAlongT))this.lastAlongT=Math.max(0,Math.min(this.lastAlongT,recoveryAlongT));
     return true;
   }
 

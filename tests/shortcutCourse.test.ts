@@ -69,10 +69,16 @@ describe('paper shortcut routes',()=>{
       if(result.vehicle.speed===0){
         blocked=true;
         expect(c.isOpen('hidden')).toBe(false);
-        const hit=c.advance(result.vehicle,state(sample,10),sample.position.y,result.projection.index);
-        expect(hit.tear).toBeGreaterThan(0);
-        expect(c.isOpen('hidden')).toBe(true);
-        prev=hit.vehicle;hint=hit.projection.index;torn=true;break;
+        const reset=c.resetProjection()!;
+        expect(reset.fraction).toBeLessThan(.29);
+        // Run up to the gate again from the backed-off recovery point.
+        prev=result.vehicle;hint=result.projection.index;
+        for(const approach of p.samples.filter(s=>s.distance>reset.fraction*p.length&&s.distance<=sample.distance+.1)){
+          const hit=c.advance(prev,state(approach,10),approach.position.y,hint);
+          prev=hit.vehicle;hint=hit.projection.index;
+          if(hit.tear>0){torn=true;break;}
+        }
+        expect(torn).toBe(true);expect(c.isOpen('hidden')).toBe(true);break;
       }
       prev=result.vehicle;hint=result.projection.index;
     }
