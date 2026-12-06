@@ -94,6 +94,7 @@ export function printedMap(res:number,colored:boolean,plans:readonly PiecePlan[]
   }
   if(!plans.length)for(const l of LANDMARKS)footprint({...l,width:l.id==='teaching'?TEACH_LENGTH:l.id==='rainbow'?GATE_SPAN:BOOK_WING_WIDTH,depth:l.id==='teaching'?TEACH_DEPTH:l.id==='rainbow'?5:BOOK_WING_DEPTH});
   for(const p of plans){
+    if(p.id==='rainbow-arch'||p.id==='north-gate-header'){footprint({x:p.x,z:p.z,width:p.w,depth:Math.max(1,p.d),yaw:p.yaw});continue;}
     if(p.kind!=='box'&&p.kind!=='polygon')continue;
     if(p.id.startsWith('teaching-pier-'))continue;
     if(p.kind==='box'){footprint({x:p.x,z:p.z,width:p.w,depth:p.d,yaw:p.yaw});continue;}

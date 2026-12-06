@@ -1,0 +1,27 @@
+name: Campus storybook smoke
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/campus-storybook-smoke.mjs'
+      - '.github/workflows/campus-storybook.yml'
+      - 'package*.json'
+permissions:
+  contents: read
+jobs:
+  storybook:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --prefix .benchmark-tools --no-save --package-lock=false playwright@1.55.0
+      - run: node .benchmark-tools/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node scripts/campus-storybook-smoke.mjs
+        env:
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/.benchmark-tools/node_modules/playwright/index.mjs

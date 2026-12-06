@@ -59,6 +59,13 @@ describe('M6 storybook exploration',()=>{
     expect(p.filter(x=>x.id.startsWith('tree-')||x.id.startsWith('street-')).every(x=>!insidePatch(HAIQIN_LAWN,x.x,x.z))).toBe(true);
     const grid=makeRevealCells(p);expect(grid.cells.reduce((n,c)=>n+c.pieces.length,0)).toBe(p.length);
   });
+  it('keeps polygon roof panels rigid and joined to their wall tops',()=>{
+    const p:PiecePlan={...piece,kind:'polygon',points:[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]};
+    const f=paperPanels(p,0),o=paperPanels(p,1);
+    expect(f.length).toBe(8);expect(o.length).toBe(8);
+    for(let i=0;i<f.length;i++)expect(new THREE.Vector3().setFromMatrixScale(f[i]!.matrix).distanceTo(new THREE.Vector3().setFromMatrixScale(o[i]!.matrix))).toBeLessThan(1e-7);
+    for(const r of o.slice(4)){const apex=new THREE.Vector3(0,1,0).applyMatrix4(r.matrix);expect(apex.x).toBeCloseTo(0);expect(apex.z).toBeCloseTo(0);expect(apex.y).toBeCloseTo(4.035);}
+  });
   it('extrudes real stock and confines face UVs to one shared atlas cell',()=>{
     const g=createCardGeometry('tree-left','tree');g.computeBoundingBox();expect(g.boundingBox!.min.z).toBeCloseTo(-.5);expect(g.boundingBox!.max.z).toBeCloseTo(.5);
     const uv=g.getAttribute('uv');for(let i=0;i<uv.count;i++){expect(uv.getX(i)).toBeGreaterThanOrEqual(1/3);expect(uv.getX(i)).toBeLessThanOrEqual(2/3);}
