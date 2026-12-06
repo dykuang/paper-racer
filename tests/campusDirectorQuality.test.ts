@@ -6,7 +6,7 @@ import {CampusQualityGovernor,cellDetail,CAMPUS_DETAIL} from '../src/world/campu
 import {createCardGeometry} from '../src/world/campus/styles/StorybookStyle';
 describe('M6.3 camera and M6.4 quality',()=>{
   it('authors individual Haiqin chapters and keeps the miniature camera above the landmark',()=>{
-    const chapters=STORY_CHAPTERS.filter(c=>/^haiqin-[1-5]$/.test(c.point.id));expect(chapters.length).toBe(5);
+    const chapters=STORY_CHAPTERS.filter(c=>/^haiqin-海琴楼群-[1-5]$/.test(c.point.id));expect(chapters.length).toBe(5);
     for(const c of chapters){
       const v={x:c.anchor[0],z:c.anchor[1],yaw:0,speed:12},p=directorPose(v,16/9,c),mobile=directorPose(v,390/844,c);
       expect(p.position.y).toBeGreaterThan(c.point.height+20);
@@ -24,7 +24,7 @@ describe('M6.3 camera and M6.4 quality',()=>{
   });
   it('downgrades only after sustained slow frames and recovers slowly within the selected ceiling',()=>{
     const g=new CampusQualityGovernor('high');for(let i=0;i<45;i++)g.sample(.05);expect(g.quality).toBe('high');
-    for(let i=0;i<65;i++)g.sample(.05);expect(g.quality).toBe('medium');
+    for(let i=0;i<10;i++)g.sample(.05);expect(g.quality).toBe('medium');
     for(let i=0;i<65;i++)g.sample(.05);expect(g.quality).toBe('low');
     for(let i=0;i<800;i++)g.sample(.016);expect(g.quality).toBe('medium');
     g.reset();expect(g.quality).toBe('high');const m=new CampusQualityGovernor('medium');for(let i=0;i<2000;i++)m.sample(.016);expect(m.quality).toBe('medium');

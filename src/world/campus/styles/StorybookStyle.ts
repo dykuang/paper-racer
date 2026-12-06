@@ -9,7 +9,7 @@ import {ATLAS_GRID,ART_KINDS,cardAtlas,printedMap,type ArtKind} from './PrintedA
 import {CELL_SIZE,cellDistance,hingeProgress,RevealController,type RevealCell} from './RevealController';
 import {storybookPlan,type PiecePlan,type ShapeKind} from './StorybookPlan';
 import {paperPanels,type Panel} from './PaperMechanisms';
-type Cell=RevealCell&{pieces:PiecePlan[];panels:Panel[];lastAge:number;lastOpen:boolean;shown:boolean;detail?:boolean};
+type Cell=RevealCell&{pieces:PiecePlan[];panels:Panel[];lastAge:number;lastOpen:boolean;shown:boolean;detail?:boolean;maxHeight?:number};
 const outlines:Record<Exclude<ShapeKind,'tree-left'|'tree-right'|'pine-left'|'pine-right'|'hedge-left'|'hedge-right'>,readonly (readonly [number,number])[]>={
   rect:[[-.5,0],[.5,0],[.5,1],[-.5,1]],
   tree:[[-.11,0],[.11,0],[.13,.23],[.35,.25],[.46,.38],[.43,.48],[.5,.59],[.39,.72],[.41,.80],[.24,.91],[.07,1],[-.13,.97],[-.31,.88],[-.46,.77],[-.42,.66],[-.5,.54],[-.41,.39],[-.27,.28],[-.12,.23]],
@@ -73,7 +73,7 @@ export function makeRevealCells(plans:readonly PiecePlan[]){
   for(let z=0;z<nz;z++)for(let x=0;x<nx;x++)cells.push({id:x+':'+z,minX:b.minX+x*CELL_SIZE,maxX:Math.min(b.maxX,b.minX+(x+1)*CELL_SIZE),minZ:b.minZ+z*CELL_SIZE,maxZ:Math.min(b.maxZ,b.minZ+(z+1)*CELL_SIZE),age:0,state:'flat',pieces:[],panels:[],lastAge:-1,lastOpen:false,shown:false});
   const at=(x:number,z:number)=>cells[Math.max(0,Math.min(nz-1,Math.floor((z-b.minZ)/CELL_SIZE)))*nx+Math.max(0,Math.min(nx-1,Math.floor((x-b.minX)/CELL_SIZE)))]!;
   for(const p of plans){
-    const c=at(p.x,p.z);c.pieces.push(p);
+    const c=at(p.x,p.z);c.pieces.push(p);c.maxHeight=Math.max(c.maxHeight??20,p.base+p.h);
     const cs=Math.abs(Math.cos(p.yaw)),sn=Math.abs(Math.sin(p.yaw)),rx=(cs*p.w+sn*p.d)/2,rz=(sn*p.w+cs*p.d)/2;
     const e=c.extent??{minX:c.minX,maxX:c.maxX,minZ:c.minZ,maxZ:c.maxZ};
     c.extent={minX:Math.min(e.minX,p.x-rx),maxX:Math.max(e.maxX,p.x+rx),minZ:Math.min(e.minZ,p.z-rz),maxZ:Math.max(e.maxZ,p.z+rz)};
@@ -220,7 +220,7 @@ export class StorybookStyle{
       const e=c.extent??c;
       // A generous 35m margin covers hinged card overshoot and the delayed
       // camera re-evaluation; overview is never frustum-pruned.
-      this.cellBox.min.set(e.minX-35,-4,e.minZ-35);this.cellBox.max.set(e.maxX+35,Math.max(20,...c.pieces.map(p=>p.base+p.h))+35,e.maxZ+35);
+      this.cellBox.min.set(e.minX-35,-4,e.minZ-35);this.cellBox.max.set(e.maxX+35,(c.maxHeight??20)+35,e.maxZ+35);
       const shown=(this.overview||c.state!=='flat')&&(this.overview||cellDistance(c,camera.x,camera.z)<CAMPUS_DETAIL[this.quality].radius&&(!viewCamera||this.frustum.intersectsBox(this.cellBox)));
       const detail=cellDetail(distance,this.quality,c.detail??false,this.overview);
       if(!shown){c.shown=false;continue;}

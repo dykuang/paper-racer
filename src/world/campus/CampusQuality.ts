@@ -12,7 +12,8 @@ export class CampusQualityGovernor{
   get quality(){return this.level;}
   reset(){this.level=this.ceiling;this.bad=this.good=0;}
   sample(dt:number){
-    if(dt<=0||dt>.3)return false;
+    if(dt<=0)return false;
+    dt=Math.min(.25,dt);
     this.bad=dt>1/26?this.bad+dt:Math.max(0,this.bad-dt*2);
     this.good=dt<1/49?this.good+dt:0;
     if(this.bad>2.5&&this.level!=='low'){this.level=this.level==='high'?'medium':'low';this.bad=this.good=0;return true;}

@@ -43,6 +43,7 @@ try{
       await page.getByRole('button',{name:'自动导览',exact:true}).click();
       await page.waitForFunction(()=>{const p=document.querySelector('.campus-tour-ui');const d=p?.dataset.performance;if(!d)return false;const s=JSON.parse(d);return s.view==='drive'&&(!p.dataset.storybookState||JSON.parse(p.dataset.storybookState).open>0);});
       await page.getByRole('button',{name:'暂停 · P',exact:true}).click();
+      await page.waitForFunction(()=>/自动导览暂停/.test(document.querySelector('.campus-tour-heading')?.innerText??''));
       const samples=await collect(page);
       assert(samples.every(s=>s.quality===scenario.quality&&s.calls>0&&s.triangles>0&&Number.isFinite(s.ms)));
       assert(samples.every(s=>s.lens===(scenario.quality!=='low')),'miniature lens quality mismatch');
