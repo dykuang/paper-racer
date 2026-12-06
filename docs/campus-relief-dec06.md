@@ -6,3 +6,6 @@
 
 ## Follow-up: lake topology and landscape details
 The main lake extends past Ruohai canteen's northwest side and Haiqin 6's west side. Remove the old tour-only 29–28, 28–20, 28–27 road links; the south roundabout arm stops on dry ground. Preserve the Haiqin opening route and race graph. Add two stationary dragon boats near the northern bank and an east–west pedestrian bridge, which is not a vehicle route. The earlier speculative Suiyue/Huichi placements are superseded, not claims about the real named lakes. A small wooded hill now separates Tongyuan and Rongyuan; a new unnamed lake south of the library is beyond the intervening road. All lake outlines feed collision, navigation and both map styles; visual acceptance pending.
+
+### Football pitch alignment
+The pitch's long axis is perpendicular to the physically nearest segment of Hanlin Road, not geographic north. Its shared yaw rotates the low-poly model, printed field and goal cards, minimap, collision footprint, and football actors. Anchor shifted four plan units south (5.4 game m) to preserve the continuous lawn. Approximate rotation is -27.15 degrees in the Three.js yaw convention. Regression verifies the tangent/axis dot product, lawn clearance, goals and model transform.

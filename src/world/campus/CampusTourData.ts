@@ -45,6 +45,20 @@ export const TOUR_ROADS:Point[][]=[...CAMPUS_ROADS.filter((_,i)=>i!==LAKE_CROSSI
 export const TEACH_CROSS_Z=a[1]+(TEACH_CROSS_X-a[0])*uz/ux;
 export function crossRoadName(x:number){return x<TEACH_CROSS_X?'翰林路':'逸仙大道';}
 export const HANLIN_AXIS:Point[]=[[505,368],[596,394],[649,409],[716,428],[755,448],[805,460],[859,474]].map(([x,z])=>plan(x!,z!));
+// Select the physically nearest segment, rather than assuming the road is
+// horizontal or selecting a segment by the parcel's X coordinate alone.
+export function hanlinPerpendicularYaw(x:number,z:number){
+  let best=Infinity,yaw=0;
+  for(let i=1;i<HANLIN_AXIS.length;i++){
+    const [ax,az]=HANLIN_AXIS[i-1]!,[bx,bz]=HANLIN_AXIS[i]!;
+    const dx=bx-ax,dz=bz-az,len=dx*dx+dz*dz;
+    if(!len)continue;
+    const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/len));
+    const d=(x-ax-t*dx)**2+(z-az-t*dz)**2;
+    if(d<best){best=d;yaw=-Math.atan2(dz,dx);}
+  }
+  return yaw;
+}
 export function hanlinZAt(x:number){
   for(let i=1;i<HANLIN_AXIS.length;i++){
     const [ax,az]=HANLIN_AXIS[i-1]!,[bx,bz]=HANLIN_AXIS[i]!;

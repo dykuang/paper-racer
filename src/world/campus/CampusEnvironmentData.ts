@@ -1,4 +1,4 @@
-import { TOUR_BOUNDS, TOUR_ROADS, tourRoadDistance, ROUNDABOUT, insideRoundabout, NORTH_GATE, NORTHEAST_GATE, HANLIN_AXIS, hanlinZAt } from './CampusTourData';
+import { TOUR_BOUNDS, TOUR_ROADS, tourRoadDistance, ROUNDABOUT, insideRoundabout, NORTH_GATE, NORTHEAST_GATE, HANLIN_AXIS, hanlinZAt, hanlinPerpendicularYaw } from './CampusTourData';
 import { LANDMARKS, LANDMARK_FOOTPRINTS, TEACH_LENGTH, TEACH_DEPTH, TEACH_CLEAR_HEIGHT, TEACH_HEIGHT, insideLandmark } from './CampusLandmarkData';
 
 export type Patch = { id: string; name: string; x: number; z: number; rx: number; rz: number; height: number; outline?: readonly [number,number][] };
@@ -44,7 +44,10 @@ fixed('海琴楼群','haiqin',6,997,809,64,34,28,-.24);
 // East to west, directly south of the named Hanlin road. Intervening lanes
 // remain free; parcels are narrower at the existing cross streets.
 fixed('瀚林楼群','hanlin',1,755,514,36,24,28,-.24);
-fixed('翰林路足球场','football',2,708,500,30,56,.25,0);
+// The pitch's long local Z axis is normal to the nearest Hanlin road
+// segment. Shift four plan units south to keep the northern lawn continuous.
+const pitchAnchor=planPoint(708,504);
+fixed('翰林路足球场','football',2,708,504,30,56,.25,hanlinPerpendicularYaw(pitchAnchor.x,pitchAnchor.z));
 fixed('瀚林楼群','hanlin',3,650,490,36,24,31,-.24);
 fixed('瀚林楼群','hanlin',4,575,469,28,24,27,-.24);
 fixed('瀚林楼群','hanlin',5,530,455,36,24,26,-.24);
