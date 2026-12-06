@@ -3,7 +3,7 @@ import { KeyboardSource } from '../input/KeyboardSource';
 import { TouchSource } from '../input/TouchSource';
 import { HandSource } from '../input/HandSource';
 import { getTrackDef, resolveRaceTrack, RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
-import { buildTrack, createGround, createTrackMeshes, trackSurface, type BuiltTrack } from '../world/TrackBuilder';
+import { buildTrack, createGround, createTrackMeshes, trackSurface, recoveryProjection, type BuiltTrack } from '../world/TrackBuilder';
 import { createScenery } from '../world/Scenery';
 import { ShortcutCourse } from '../world/ShortcutCourse';
 import { paperDamage } from '../vehicle/PaperDamage';
@@ -35,7 +35,7 @@ import { carFootprint, createCarModel, type CarModel } from '../vehicle/CarModel
 import { stepVertical, type VerticalState } from '../vehicle/VerticalMotion';
 import { roadPose } from '../vehicle/VehiclePose';
 import { createCockpit } from '../vehicle/Cockpit';
-import { RaceSession, formatTime } from './RaceSession';
+import { RaceSession, formatTime, VEHICLE_RESET_PENALTY } from './RaceSession';
 import { collideWithRival, createRivals, racePosition, stepRivals, type Rival } from './Rivals';
 import { TutorialDirector, type TutorialTelemetry } from './TutorialDirector';
 import { GUEST_NAME, SettingsStore, TIMES_OF_DAY, WEATHER_TYPES, type Account, type InputMode, type TimeOfDay, type Weather } from './Settings';
@@ -187,6 +187,8 @@ export class Game {
   private tutorialElapsed = 0;
   private lastAlongS = 0;
   private raceDistance = 0;
+  private recoveryRaceDistance = 0;
+  private resetNoticeUntil = 0;
   private countdownLeft = 0;
   private goVisibleUntil = 0;
   private debugVisible = false;
@@ -287,6 +289,7 @@ export class Game {
     requiredElement('#transmission-button').addEventListener('click', () => this.toggleTransmission());
     requiredElement('#gear-down').addEventListener('click', () => this.shiftGear(-1));
     requiredElement('#gear-up').addEventListener('click', () => this.shiftGear(1));
+    requiredElement('#vehicle-reset-button').addEventListener('click', () => this.resetVehicle());
     requiredElement('#pause-button').addEventListener('click', () => {
       if (this.state === 'racing') this.pauseGame('racing');
     });
@@ -657,6 +660,8 @@ export class Game {
     this.buildWorld(def, spec, 0);
     this.gear = 1;
     this.raceDistance = 0;
+    this.recoveryRaceDistance = 0;
+    this.resetNoticeUntil = 0;
     this.tutorial = undefined;
     this.race = new RaceSession(def.laps, account.name, def.layoutId ?? def.id, def.closed);
     this.elapsed = 0;
@@ -1083,6 +1088,7 @@ export class Game {
       const onRoute = branch?.onRoute ?? (Math.abs(projectionAfter.lateralOffset) <= halfWidth + 0.5 &&
         Math.hypot(next.x-projectionAfter.position.x,next.z-projectionAfter.position.z) <= halfWidth + 0.5);
       const update = this.race.update(projectionAfter.alongT, dt, onRoute);
+      if(onRoute)this.recoveryRaceDistance=this.raceDistance;
       if (update.finished) {
         this.finishRace();
         return;
@@ -1317,8 +1323,22 @@ export class Game {
   }
 
   private resetVehicle(): void {
-    if (!this.track) return;
-    const projection = this.shortcuts?.resetProjection()??this.track.project(this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z), this.lastTrackIndex);
+    if (!this.track || this.settingsOpen || (this.state !== 'racing' && this.state !== 'tutorial')) return;
+    const racing = this.state === 'racing' && this.race;
+    const projection = racing
+      ? this.shortcuts?.resetProjection() ?? recoveryProjection(this.track,racing.recoveryAlongT)
+      : this.track.project(this.scratchPosition.set(this.vehicle.x, 0, this.vehicle.z), this.lastTrackIndex);
+    if(racing){
+      if(!racing.penalizeVehicleReset())return;
+      this.raceDistance=this.recoveryRaceDistance;
+      this.resetNoticeUntil=performance.now()+2200;
+      this.collisionCooldown=0;
+      this.handlingPenalty=0;
+      this.cameraShake=0;
+      this.shakeAmount=0;
+      this.speedEffect=this.previousSpeed=0;
+      this.speedLines.update(0,0);
+    }
     this.motion?.breakTrail();
     this.clearImpactPose();
     this.gear = 1;
@@ -1329,10 +1349,11 @@ export class Game {
     this.lastAlongS = projection.alongS;
     if (this.car) {
       this.car.root.position.copy(projection.position);
-      this.car.root.rotation.set(0, yaw, 0);
+      this.car.root.rotation.set(Math.asin(projection.tangent.y), yaw, 0);
     }
     this.snapCamera();
     if (this.tutorial) this.tutorial.resetStation(this.telemetry(ZERO_INPUT));
+    if(racing)this.updateHud();
   }
 
   private keysClearAndResetClock(): void {
@@ -1472,9 +1493,12 @@ export class Game {
       return;
     }
     this.speedElement.textContent = String(Math.round(Math.abs(this.vehicle.speed) * 3.6));
+    const resetButton=requiredElement<HTMLButtonElement>('#vehicle-reset-button');
+    resetButton.hidden=!this.race;
+    resetButton.disabled=this.state!=='racing'||this.settingsOpen;
     const foldNotice=requiredElement('#fold-notice');
     const shortcutMessage=this.shortcuts?.message(this.lastAlongS/(this.track?.length??1))??'';
-    const foldMessage=shortcutMessage||this.folds?.message(this.lastAlongS)||'';
+    const foldMessage=this.race&&performance.now()<this.resetNoticeUntil?`车辆已复位 · 罚时 +${VEHICLE_RESET_PENALTY}s`:shortcutMessage||this.folds?.message(this.lastAlongS)||'';
     foldNotice.hidden=!foldMessage;foldNotice.textContent=foldMessage;
     const damage=requiredElement('#paper-damage');
     const damageAmount=this.car&&this.race?paperDamage(this.car).amount:0;
@@ -1549,8 +1573,8 @@ export class Game {
       ? `手势 · ${this.hand.status}`
       : this.lastInput.steerSource === 'touch' ? '触屏' : '键盘';
     const help = this.effectiveInputMode() === 'hand'
-      ? '左手左右转向；右手上油门、下刹车、握拳手刹。按驾驶键可独占接管；切换按钮返回键盘。R 或 R/D 按钮切换倒挡，M 自动/手动，T 复位，C 视角，L 车灯，Q/E 换挡，Esc 暂停。'
-      : 'W / ↑ 油门　S / ↓ 刹车　R 前进/倒挡　A / D 转向　Space 漂移　M 自动/手动　Q / E 换挡　L 车灯　C 视角　T 重置　Esc 暂停';
+      ? '左手左右转向；右手上油门、下刹车、握拳手刹。按驾驶键可独占接管；切换按钮返回键盘。R 或 R/D 按钮切换倒挡，M 自动/手动，T 复位（竞赛 +5s），C 视角，L 车灯，Q/E 换挡，Esc 暂停。'
+      : 'W / ↑ 油门　S / ↓ 刹车　R 前进/倒挡　A / D 转向　Space 漂移　M 自动/手动　Q / E 换挡　L 车灯　C 视角　T 复位（竞赛 +5s）　Esc 暂停';
     if (this.helpElement.textContent !== help) this.helpElement.textContent = help;
     this.handPointsElement.replaceChildren(...this.hand.handPoints.map((point) => {
       const marker = document.createElement('i');
