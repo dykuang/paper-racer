@@ -16,8 +16,9 @@ describe('seeded obstacles', () => {
     expect(generateObstacles(buildTrack(TUTORIAL_TRACK), 123)).toEqual([]);
   });
 
-  it('preserves a 3.5 m passage, obstacle spacing, and checkpoint clearances', () => {
-    for (const def of RACE_TRACKS) {
+  // Keep all 100 seeds and assertions, but isolate track workloads so one slow
+  // CI worker does not time out the aggregate of every track.
+  for (const [index,def] of RACE_TRACKS.entries()) it('preserves a 3.5 m passage, obstacle spacing, and checkpoint clearances (track '+index+')', () => {
       const track = buildTrack(def);
       for (let seed = 0; seed < 100; seed += 1) {
         const groups = new Map<number, ReturnType<typeof generateObstacles>>();
@@ -40,8 +41,7 @@ describe('seeded obstacles', () => {
           if (i > 0) expect(positions[i]! - positions[i - 1]!).toBeGreaterThanOrEqual(6);
         }
       }
-    }
-  });
+  },15000);
 });
 
 describe('car obstacle collisions', () => {

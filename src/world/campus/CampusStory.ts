@@ -153,6 +153,8 @@ export class CampusStory{
 export class CampusAmbience{
   private context?:AudioContext;
   private gain?:GainNode;
+  private filter?:BiquadFilterNode;
+  private zone='street';
   private source?:AudioBufferSourceNode;
   enabled=false;
   private audible=false;
@@ -165,12 +167,18 @@ export class CampusAmbience{
         let seed=12345,low=0;
         for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;low=.96*low+.04*(seed/4294967296*2-1);data[i]=low;}
         const source=c.createBufferSource();source.buffer=buffer;source.loop=true;
-        const filter=c.createBiquadFilter();filter.type='lowpass';filter.frequency.value=650;
+        const filter=c.createBiquadFilter();filter.type='lowpass';filter.frequency.value=this.zone==='water'?350:this.zone==='sports'?1250:650;this.filter=filter;
         const gain=c.createGain();gain.gain.value=0;source.connect(filter).connect(gain).connect(c.destination);
         this.gain=gain;this.source=source;source.start();
       }
       await this.context.resume();this.enabled=true;this.setActive(true);
     }catch{this.enabled=false;}
+  }
+  setZone(x:number,z:number){
+    const lake=LAKES.some(p=>insidePatch(p,x,z,60)),field=GUIDE_POINTS.some(p=>/操场|体育馆|网球场|篮球场/.test(p.name)&&Math.hypot(x-p.x,z-p.z)<95);
+    const zone=lake?'water':field?'sports':'street';
+    if(zone===this.zone)return;this.zone=zone;
+    if(this.context&&this.filter)this.filter.frequency.setTargetAtTime(zone==='water'?350:zone==='sports'?1250:650,this.context.currentTime,.8);
   }
   setActive(active:boolean){const audible=active&&this.enabled;if(audible===this.audible)return;this.audible=audible;if(this.context&&this.gain)this.gain.gain.setTargetAtTime(audible?.12:0,this.context.currentTime,.15);}
   dispose(){this.source?.stop();void this.context?.close();this.enabled=false;}
