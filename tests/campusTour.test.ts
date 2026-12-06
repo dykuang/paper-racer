@@ -1,17 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { CAMPUS_ROADS, CAMPUS_JUNCTIONS, CAMPUS_EDGES } from '../src/world/CampusRoutes';
-import { TOUR_ROADS, TOUR_BOUNDS, tourRoadDistance, tourSpawn, withinTourBounds, overviewDistance } from '../src/world/campus/CampusTourData';
+import { TOUR_ROADS, ROUNDABOUT_ARCS, ROUNDABOUT_PORTS, HANLIN_PERIMETER, NORTH_GATE_ROAD, TOUR_BOUNDS, tourRoadDistance, tourSpawn, withinTourBounds, overviewDistance } from '../src/world/campus/CampusTourData';
 import { createCampusWorld } from '../src/world/campus/CampusWorld';
 import { disposeScene } from '../src/world/disposeScene';
 
 describe('campus tour M1', () => {
-  it('retains race roads and adds tour-only entrance and return connections', () => {
-    expect(TOUR_ROADS.length).toBe(CAMPUS_EDGES.length+5);
-    expect(CAMPUS_ROADS.filter(road=>TOUR_ROADS.includes(road))).toHaveLength(CAMPUS_EDGES.length-2);
-    for (const [x,z] of CAMPUS_JUNCTIONS) {
-      expect(tourRoadDistance(x,z)).toBeCloseTo(0);
-      expect(withinTourBounds(x,z)).toBe(true);
-    }
+  it('retains the unmodified race graph and adapts tour roads to the corrected campus', () => {
+    expect(CAMPUS_ROADS).toHaveLength(CAMPUS_EDGES.length);
+    expect(CAMPUS_JUNCTIONS.length).toBeGreaterThan(30);
+    expect(TOUR_ROADS).toContain(HANLIN_PERIMETER);
+    expect(TOUR_ROADS).toContain(NORTH_GATE_ROAD);
+    for(const arc of ROUNDABOUT_ARCS)expect(TOUR_ROADS).toContain(arc);
+    for(const [x,z] of ROUNDABOUT_PORTS)expect(tourRoadDistance(x,z)).toBeCloseTo(0);
     for (const road of TOUR_ROADS) for (const [x,z] of road) expect(withinTourBounds(x,z)).toBe(true);
   });
   it('spawns on the road, points along it, and keeps the car on the atlas', () => {

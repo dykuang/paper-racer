@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { LANDMARKS } from './CampusLandmarkData';
-import { ENVIRONMENT_POINTS, LAKES, HAIQIN_LAWN, insidePatch } from './CampusEnvironmentData';
+import { ENVIRONMENT_POINTS, LAKES, insideOpenSpace, insidePatch } from './CampusEnvironmentData';
 import { nearestTourPoint } from './CampusAutoRoute';
 import { canTourDrive, onTourRoad } from './CampusDrive';
 
@@ -16,11 +16,11 @@ const info:Record<string,StoryInfo>={
   rainbow:{text:'蓝色弧带和橙色支撑组成彩虹门，纸带像从书页中立起。',kind:'birds'},
   'northeast-gate':{text:'自动导览从东北校门出发，沿海琴1–5号楼东侧南行，再从西侧返回逸仙大道。',kind:'flags'},
   'north-gate':{text:'北门是校园导览的一处入口，继续沿支路探索。',kind:'flags'},
-  roundabout:{text:'教学楼前的转盘连接校园道路，自动导览会经过两侧弧线。',kind:'garden'},
+  roundabout:{text:'北门十字路口的转盘连通四个方向，沿环形道路前往各校园片区。',kind:'garden'},
   coast:{text:'蓝色层叠纸带表现临海景观，剪纸海鸟掠过水面。',kind:'birds'},
   'haiqin-lawn':{text:'逸仙大道南侧与海琴3号楼之间保留开敞草坪，海琴2号紧邻大道北缘。',kind:'garden'},
   ruohai:{text:'海琴楼群一侧的湖区，留意层叠岸线与水纹。',kind:'water'},
-  yinhu:{text:'隐湖与附近建筑共同组成安静的校园一角。',kind:'water'},
+  yinhu:{text:'隐湖北岸靠近翰林路，西侧小公园连接翰林楼群。',kind:'water'},
   suiyue:{text:'岁月湖以层叠纸片与细小水纹表现。',kind:'water'},
   huichi:{text:'蕙池周围是校园水岸景观。',kind:'water'},
   wushui:{text:'琴湖沿南北方向展开，西南侧是三翼天琴中心，北侧是桐园宿舍。',kind:'water'},
@@ -74,7 +74,7 @@ function polygon(points:number[][]){const s=new THREE.Shape();points.forEach(([x
 function verge(anchor:[number,number],i:number,used:THREE.Vector2[]){
   for(let r=9;r<=24;r+=3)for(let a=0;a<16;a++){
     const angle=(a+i*5)*Math.PI/8,x=anchor[0]+r*Math.cos(angle),z=anchor[1]+r*Math.sin(angle);
-    if(!onTourRoad(x,z)&&canTourDrive(x,z)&&!insidePatch(HAIQIN_LAWN,x,z,3)&&!used.some(p=>Math.hypot(x-p.x,z-p.y)<4))return new THREE.Vector2(x,z);
+    if(!onTourRoad(x,z)&&canTourDrive(x,z)&&!insideOpenSpace(x,z,3)&&!used.some(p=>Math.hypot(x-p.x,z-p.y)<4))return new THREE.Vector2(x,z);
   }
   return null;
 }

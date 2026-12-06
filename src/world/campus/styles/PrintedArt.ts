@@ -2,7 +2,7 @@ import {SEASON_PALETTES,type Season} from '../CampusConditions';
 import {GARDEN_DETAILS} from '../CampusLandscape';
 import * as THREE from 'three';
 import {TOUR_BOUNDS,TOUR_ROADS,TOUR_ROAD_WIDTH,ROUNDABOUT} from '../CampusTourData';
-import {CAMPUS_BLOCKS,CAMPUS_TREES,HILLS,LAKES,HAIQIN_LAWN,shoreLine} from '../CampusEnvironmentData';
+import {CAMPUS_BLOCKS,CAMPUS_TREES,HILLS,LAKES,OPEN_SPACES,YIN_PARK,BASKETBALL_TERRACE,shoreLine} from '../CampusEnvironmentData';
 import type {PiecePlan} from './StorybookPlan';
 import {STREET_PROPS} from '../CampusStreetScenery';
 import {LANDMARKS,BOOK_WING_WIDTH,BOOK_WING_DEPTH,TEACH_LENGTH,TEACH_DEPTH,GATE_SPAN} from '../CampusLandmarkData';
@@ -121,16 +121,24 @@ export function printedMap(res:number,colored:boolean,plans:readonly PiecePlan[]
   };
   g.beginPath();g.moveTo(b.x+b.width/2,b.z-b.depth/2);for(let z=b.z-b.depth/2;z<=b.z+b.depth/2;z+=5)g.lineTo(shoreLine(z),z);g.lineTo(b.x+b.width/2,b.z+b.depth/2);g.closePath();g.fillStyle=colored?'#86aaa7':'#ddd9c4';g.fill();g.strokeStyle='#8d8d73';g.stroke();
   for(const p of LAKES){patch(p,colored?'#6b9da0':'#d9ddcd');g.save();g.beginPath();if(p.outline?.length){p.outline.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z));g.closePath();}else g.ellipse(p.x,p.z,p.rx,p.rz,0,0,Math.PI*2);g.clip();if(colored){for(const [f,fill] of [[.96,'#a8c0ac'],[.88,'#7ca7a4'],[.76,'#6b9da0']] as const){patch({...p,rx:p.rx*f,rz:p.rz*f,outline:p.outline?.map(([x,z])=>[p.x+(x-p.x)*f,p.z+(z-p.z)*f])},fill);}}g.strokeStyle=colored?'#b8d0bd':'#b9b9a1';g.lineWidth=.7;for(let z=p.z-p.rz;z<p.z+p.rz;z+=6)for(let x=p.x-p.rx;x<p.x+p.rx;x+=12){g.beginPath();g.moveTo(x,z);g.quadraticCurveTo(x+4,z-1,x+8,z);g.stroke();}g.restore();}
-  patch(HAIQIN_LAWN,colored?palette.lawn:'#e2e3c6');
+  for(const p of OPEN_SPACES)patch(p,colored?palette.lawn:'#e2e3c6');
+  patch(BASKETBALL_TERRACE,colored?'#9caa85':'#d8d8bd');
+  g.strokeStyle=colored?'#e2cfaa':'#b3a183';g.lineWidth=2.8;line(g,YIN_PARK.x-YIN_PARK.rx*.82,YIN_PARK.z,YIN_PARK.x+YIN_PARK.rx*.82,YIN_PARK.z);line(g,YIN_PARK.x,YIN_PARK.z-YIN_PARK.rz*.9,YIN_PARK.x,YIN_PARK.z+YIN_PARK.rz*.9);
   for(const p of HILLS)for(let k=1;k>=.18;k-=.18)patch({...p,outline:undefined,rx:p.rx*k,rz:p.rz*k},colored?palette.hill:'#e0d8b8');
   const footprint=(f:Foot)=>{g.save();g.translate(f.x,f.z);g.rotate(-f.yaw);g.fillStyle=colored?'#c79f73':'#e4d7bd';g.fillRect(-f.width/2,-f.depth/2,f.width,f.depth);g.strokeStyle=INK;g.lineWidth=.8;g.strokeRect(-f.width/2,-f.depth/2,f.width,f.depth);g.lineWidth=.4;for(let x=-f.width/2+4;x<f.width/2;x+=8)line(g,x,-f.depth/2,x,f.depth/2);g.restore();};
   for(const f of CAMPUS_BLOCKS){
-    if(!plans.length||['sports','tennis','court','pool'].includes(f.kind))footprint(f);
-    if(['sports','tennis','court','pool'].includes(f.kind)){
+    if(!plans.length||['sports','tennis','court','pool','football','rong-plaza'].includes(f.kind))footprint(f);
+    if(['sports','tennis','court','pool','football','rong-plaza'].includes(f.kind)){
       g.save();g.translate(f.x,f.z);g.rotate(-f.yaw);const w=f.width,d=f.depth;
       g.fillStyle=colored?(f.kind==='pool'?'#6b9da0':'#93a86d'):'#d8d8bd';g.fillRect(-w*.46,-d*.46,w*.92,d*.92);
       g.strokeStyle=colored?'#f5e5bb':'#96886c';g.lineWidth=.8;
-      if(f.kind==='sports'){
+      if(f.kind==='rong-plaza'){
+        for(let i=0;i<4;i++){g.beginPath();g.arc(0,0,Math.min(w,d)*(.48-i*.1),0,Math.PI*2);g.fillStyle=colored?(i%2?'#eddfc2':'#c9b18d'):'#ded7be';g.fill();g.stroke();}
+        g.restore();continue;
+      }else if(f.kind==='football'){
+        g.strokeRect(-w*.445,-d*.455,w*.89,d*.91);line(g,-w*.445,0,w*.445,0);
+        for(const s of [-1,1])g.strokeRect(-w*.265,s*d*.39-d*.065,w*.53,d*.13);
+      }else if(f.kind==='sports'){
         for(let k=0;k<5;k++){g.beginPath();g.ellipse(0,0,w*(.30+k*.028),d*(.35+k*.023),0,0,Math.PI*2);g.stroke();}
         g.strokeRect(-w*.24,-d*.30,w*.48,d*.60);line(g,-w*.24,0,w*.24,0);
       }else if(f.kind==='pool'){

@@ -1,7 +1,7 @@
 import {sunStatue} from './SunStatue';
 import * as THREE from 'three';
 import { haiqin,canteen,music,hanlinPlan } from './CampusArchitecture';
-import { basketball,sportsField,jinTower,jinFood,tennis,pool,angledGym } from './CampusNorthDistrict';
+import { basketball,sportsField,footballPitch,jinTower,jinFood,tennis,pool,angledGym } from './CampusNorthDistrict';
 import { CAMPUS_BLOCKS, fieldElevation, type CampusBlock } from '../CampusEnvironmentData';
 import { box, boxes, foldedPlate, foldedRoof, place, type Box, type Palette } from './PaperBuildingKit';
 
@@ -121,6 +121,31 @@ function dorm(g:THREE.Group,p:Palette,b:CampusBlock) {
   }
   boxes(g,p.white,balconies);boxes(g,li?p.stone:p.glassLight,rails);
 }
+function rongyuanFeature(g:THREE.Group,p:Palette,b:CampusBlock){
+  const w=b.width,d=b.depth,h=b.height;
+  if(b.kind==='rong-plaza'){
+    for(let i=0;i<4;i++){
+      const r=Math.min(w,d)*(.49-i*.105),m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.06,48),i%2?p.ivory:p.stone);
+      m.position.y=.06+i*.06;g.add(m);
+    }
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,mark=new THREE.Mesh(new THREE.BoxGeometry(.32,.04,Math.min(w,d)*.37),p.edge);
+      mark.position.set(Math.sin(a)*w*.28,.32,Math.cos(a)*d*.28);mark.rotation.y=a;g.add(mark);
+    }
+    g.userData.planShape='rongyuan-concentric-plaza';return;
+  }
+  if(b.kind==='rong-arc'){
+    for(let i=0;i<7;i++){
+      const t=(i-3)/3,part=new THREE.Group();part.position.set(t*w*.41,0,d*(.28-.50*t*t));part.rotation.y=Math.atan(-t*d*.85/w);g.add(part);
+      wing(part,p,0,0,w*.15,d*.47,h*(.84+.12*Math.abs(t)),false);
+    }g.userData.planShape='rongyuan-curved-west-wing';
+  }else{
+    for(let i=0;i<5;i++){
+      const a=(i-2)*.29,part=new THREE.Group();part.position.set(-w*.22+Math.cos(a)*w*.23,0,Math.sin(a)*d*.43);part.rotation.y=-a;g.add(part);
+      wing(part,p,w*.17,0,w*.56,d*.17,h*(.85+.07*(2-Math.abs(i-2))),false);
+    }g.userData.planShape='rongyuan-fan-east-wing';
+  }
+}
 export function createCampusDistricts(p:Palette) {
   const g=new THREE.Group();g.name='campus-districts';
   for(const b of CAMPUS_BLOCKS){
@@ -135,6 +160,8 @@ export function createCampusDistricts(p:Palette) {
     }else if(b.kind==='tennis'){tennis(root,p,b);
     }else if(b.kind==='pool'){pool(root,p,b);
     }else if(b.kind==='sports'){sportsField(root,p,b);
+    }else if(b.kind==='football'){footballPitch(root,p,b);
+    }else if(b.kind==='rong-plaza'||b.kind==='rong-arc'||b.kind==='rong-fan'){rongyuanFeature(root,p,b);
     }else if(b.kind==='jinyuan'){jinTower(root,p,b);
     }else if(b.kind==='jinfood'){jinFood(root,p,b);
     }else if(b.kind==='gatepost'){box(root,p.red,0,3,0,b.width,6,b.depth);box(root,p.ivory,0,6.1,0,b.width+.3,.2,b.depth+.3);

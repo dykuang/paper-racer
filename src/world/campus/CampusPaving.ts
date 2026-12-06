@@ -57,13 +57,13 @@ export function createTourPaving(){
   ring.rotation.x=-Math.PI/2;ring.position.set(x,.355,z);group.add(ring);
   const flower=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.7,.38,12),createPaperMaterial('cardstock',0x9d6650));
   flower.position.set(x,.45,z);group.add(flower);
-  // Two zebra crossings at the avenue approaches; one draw call.
-  const marks=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),createPaperMaterial('cardstock',0xf4ebd6),14);
+  // Four zebra crossings at the cardinal approaches; one draw call.
+  const marks=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),createPaperMaterial('cardstock',0xf4ebd6),28);
   const q=new THREE.Object3D();
-  for(let side=0;side<2;side++)for(let i=0;i<7;i++){
-    const along=(side?1:-1)*(ROUNDABOUT.radius+9),across=(i-3)*1.45;
-    q.position.set(x+along*.972-across*.235,.025,z+along*.235+across*.972);
-    q.rotation.y=-.237;q.scale.set(2.6,.012,.68);q.updateMatrix();marks.setMatrixAt(side*7+i,q.matrix);
+  for(let side=0;side<4;side++)for(let i=0;i<7;i++){
+    const a=side*Math.PI/2,along=ROUNDABOUT.radius+9,across=(i-3)*1.45;
+    q.position.set(x+along*Math.cos(a)-across*Math.sin(a),.025,z+along*Math.sin(a)+across*Math.cos(a));
+    q.rotation.y=-a;q.scale.set(2.6,.012,.68);q.updateMatrix();marks.setMatrixAt(side*7+i,q.matrix);
   }
   marks.instanceMatrix.needsUpdate=true;marks.computeBoundingSphere();group.add(marks);
   const gate=new THREE.Mesh(new THREE.BoxGeometry(29,1.4,1.25),createPaperMaterial('cardstock',0xe8dcc4));

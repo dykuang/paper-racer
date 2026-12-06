@@ -88,6 +88,7 @@ export function createLifeActors():LifeActor[]{
       for(let i=0;i<n;i++)actors.push({kind,origin:{x:b.x,z:b.z},ux:1,uz:0,radius:0,phase:i*TAU/n,rate,color:i%4,field:b,side:i%2?1:-1});
     };
     if(b.kind==='sports'){add('run',6,.055);add('football',8,.48);}
+    if(b.kind==='football')add('football',8,.48);
     if(b.kind==='court')add('basketball',4,.8);
     if(b.kind==='tennis')add('tennis',2,1.2);
   }
@@ -109,7 +110,7 @@ export class CampusLife{
   private root=new THREE.Matrix4();
   private time=0;private pending=1;
   private visible=true;
-  private balls=CAMPUS_BLOCKS.filter(b=>['sports','court','tennis'].includes(b.kind));
+  private balls=CAMPUS_BLOCKS.filter(b=>['sports','court','tennis','football'].includes(b.kind));
   constructor(private readonly reducedMotion=false,storybook=false){
     this.group.name='campus-life-visual-only';
     const edge=createPaperMaterial('cutEdge',0xab9b82);
@@ -212,7 +213,7 @@ export class CampusLife{
     }
     for(const b of this.balls){
       if(Math.hypot(camera.x-b.x,camera.z-b.z)>radius||camera.y>360)continue;
-      const t=this.time,tennis=b.kind==='tennis',football=b.kind==='sports',q=t*(tennis?2.6:football?1.3:2);
+      const t=this.time,tennis=b.kind==='tennis',football=b.kind==='sports'||b.kind==='football',q=t*(tennis?2.6:football?1.3:2);
       const x=football?b.width*.17*Math.sin(q):tennis?-b.width*.235+b.width*.09*Math.sin(q):b.width*.30*Math.sin(q);
       const z=tennis?b.depth*(-.235+.13*Math.cos(q)):b.depth*.12*Math.cos(q);
       const p=fieldPoint(b,x,z),d=this.dummy;if(revealed&&(!revealed(p.x,p.z)||b.kind==='sports'&&!revealed(b.x,b.z)))continue;
