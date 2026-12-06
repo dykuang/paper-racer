@@ -1,7 +1,8 @@
+import {sunStatue} from './SunStatue';
 import * as THREE from 'three';
 import { haiqin,canteen,music,hanlinPlan } from './CampusArchitecture';
 import { basketball,sportsField,jinTower,jinFood,tennis,pool,angledGym } from './CampusNorthDistrict';
-import { CAMPUS_BLOCKS, type CampusBlock } from '../CampusEnvironmentData';
+import { CAMPUS_BLOCKS, fieldElevation, type CampusBlock } from '../CampusEnvironmentData';
 import { box, boxes, foldedPlate, foldedRoof, place, type Box, type Palette } from './PaperBuildingKit';
 
 export function wing(g:THREE.Group,p:Palette,x:number,z:number,w:number,d:number,h:number,red:boolean) {
@@ -21,22 +22,6 @@ export function wing(g:THREE.Group,p:Palette,x:number,z:number,w:number,d:number
 }
 // Special landmarks are built as distinct cut/fold structures. Coordinates are
 // local to the reserved block footprint, including roof overhangs and stairs.
-function statue(g:THREE.Group,p:Palette,b:CampusBlock) {
-  const w=b.width,d=b.depth,h=b.height;
-  for(let i=0;i<4;i++)box(g,i%2?p.stone:p.edge,0,.3+i*.6,0,w*(1-i*.15),.6,d*(1-i*.13));
-  box(g,p.stone,0,3.3,0,w*.40,1.8,d*.38);
-  box(g,p.ivory,0,4.35,0,w*.48,.30,d*.46);
-  const s=new THREE.Shape(),pts=[[-.28,0],[-.12,0],[-.06,.31],[.10,.31],[.19,0],[.35,0],[.29,.43],[.36,.62],[.56,.56],[.96,.65],[1.03,.73],[.62,.71],[.29,.83],[.22,.92],[.24,1.04],[.13,1.16],[-.08,1.16],[-.2,1.04],[-.15,.9],[-.35,.77],[-.46,.55],[-.35,.33]];
-  const k=(h-4.5)/1.16;
-  pts.forEach(([x,y],i)=>i?s.lineTo(x*k,y*k):s.moveTo(x*k,y*k));s.closePath();
-  const front=foldedPlate(g,s,p.shadow,p.edge,0,4.5,0,.30);
-  front.name='statue-front-cutout';
-  const profile=new THREE.Shape();
-  [[-.20,0],[.22,0],[.20,.42],[.27,.73],[.14,.90],[.21,1.08],[.05,1.16],[-.18,1.07],[-.20,.87],[-.28,.63]].forEach(([x,y],i)=>i?profile.lineTo(x*k,y*k):profile.moveTo(x*k,y*k));
-  profile.closePath();const cross=foldedPlate(g,profile,p.shadow,p.edge,0,4.5,0,.25);cross.rotation.y=Math.PI/2;
-  box(g,p.stone,0,2.4,d*.32,w*.25,.35,d*.18);
-  for(const side of [-1,1])for(let i=0;i<3;i++)box(g,p.stone,side*w*.36,.65+i*.4,-d*.30, .45,1.3,.5);
-}
 function gym(g:THREE.Group,p:Palette,b:CampusBlock) {
   const w=b.width,d=b.depth,h=b.height;
   // 2017 multi-purpose gym: stepped low mass, sloping green roof, broad entrance
@@ -139,7 +124,7 @@ function dorm(g:THREE.Group,p:Palette,b:CampusBlock) {
 export function createCampusDistricts(p:Palette) {
   const g=new THREE.Group();g.name='campus-districts';
   for(const b of CAMPUS_BLOCKS){
-    const root=place(g,b.id,b.x,b.z,b.yaw);root.userData.district=b.district;
+    const root=place(g,b.id,b.x,b.z,b.yaw);root.userData.district=b.district;root.position.y=fieldElevation(b);
     // Low paved base makes each block part of a continuous campus street,
     // rather than an isolated model on grass. Keep the pad inside collider margin.
     box(root,p.stone,0,.012,0,b.width+1.2,.024,b.depth+1.2);
@@ -154,7 +139,7 @@ export function createCampusDistricts(p:Palette) {
     }else if(b.kind==='jinfood'){jinFood(root,p,b);
     }else if(b.kind==='gatepost'){box(root,p.red,0,3,0,b.width,6,b.depth);box(root,p.ivory,0,6.1,0,b.width+.3,.2,b.depth+.3);
     }else if(b.kind==='infill'){wing(root,p,0,0,b.width,b.depth,b.height,true);
-    }else if(b.kind==='statue')statue(root,p,b);
+    }else if(b.kind==='statue')sunStatue(root,p,b);
     else if(b.kind==='gym')angledGym(root,p,b);
     else if(b.kind==='academician')academician(root,p,b);
     else if(b.kind==='tianqin')tianqin(root,p,b);

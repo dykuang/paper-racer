@@ -36,10 +36,20 @@ try{
   {
     const {context,page}=await pageFor();
     await page.goto(deep);await wait(page,'preview');const initial=await read(page);
+    const map=page.locator('.campus-tour-map canvas');await map.waitFor();
+    assert.equal(await map.evaluate(el=>el.width),560);assert.equal(await map.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+    assert(await map.evaluate(el=>{const ctx=el.getContext('2d');const alpha=ctx.getImageData(0,0,1,1).data[3];return alpha<200;}),'map is translucent');
+    await button(page,'收起地图').click();assert(!await map.isVisible());await button(page,'展开地图').click();assert(await map.isVisible());
     assert.equal(initial.open,0);assert.equal(initial.unfolding,0);assert(initial.flat>0);
     await button(page,'自动导览').click();await wait(page,'mixed');const mixed=await read(page);
+    assert(mixed.visibleCells>0&&mixed.detailCells<=mixed.visibleCells);await button(page,'地标镜头 开').click();await button(page,'地标镜头 关').click();
     assert(mixed.tiles<initial.tiles&&mixed.cards<initial.cards,'only local geometry is emitted');
-    await wait(page,'open');await button(page,'暂停 · P').click();
+    await wait(page,'open');await button(page,'天气 / 四季').click();
+    await page.getByLabel('天气',{exact:true}).selectOption('rain');await page.getByLabel('季节',{exact:true}).selectOption('autumn');await page.getByLabel('时段',{exact:true}).selectOption('night');
+    assert.equal(await page.locator(panel).getAttribute('data-weather'),'rain');assert.equal(await page.locator(panel).getAttribute('data-season'),'autumn');assert.equal(await page.locator(panel).getAttribute('data-time'),'night');assert.equal(new URL(page.url()).searchParams.get('season'),'autumn');
+    await button(page,'完成').click();await wait(page,'open');
+    await button(page,'摄影模式').click();await button(page,'光照：暖昼').click();await button(page,'退出摄影 · Esc').click();assert.equal(await page.locator(panel).getAttribute('data-time'),'night');
+    await button(page,'继续 · P').click();await wait(page,'open');await button(page,'暂停 · P').click();
     await page.waitForFunction(()=>/自动导览暂停/.test(document.querySelector('.campus-tour-heading')?.innerText??''),undefined,{timeout:60000});
     await delay(300);const before=await read(page);await delay(350);const paused=await read(page);
     assert.deepEqual([before.flat,before.unfolding,before.open],[paused.flat,paused.unfolding,paused.open]);
@@ -51,19 +61,20 @@ try{
     await button(page,'重播纸艺展开').click();await wait(page,'mixed');
     await button(page,'校园生活 开').click();await button(page,'校园生活 关').click();
     await button(page,'退出 · Esc').click();await page.locator('.screen-tracks').waitFor();
-    assert(!new URL(page.url()).searchParams.has('style'));
+    assert(!new URL(page.url()).searchParams.has('style'));assert(!new URL(page.url()).searchParams.has('weather'));assert(!new URL(page.url()).searchParams.has('season'));assert(!new URL(page.url()).searchParams.has('time'));
     await page.setViewportSize({width:390,height:844});
     await page.getByRole('button',{name:/珠海校区（导览）/}).click();
     await page.locator('.screen-campus-style').waitFor();
     const choices=page.locator('.campus-style-choice');assert.equal(await choices.count(),2);
     await choices.filter({hasText:'立体折纸故事书'}).click();await button(page,'开始导览').click();
     await page.locator(panel).waitFor();assert.equal(new URL(page.url()).searchParams.get('style'),'storybook');
+    for(const selector of ['.campus-tour-actions','.campus-tour-map','.campus-story-card']){const box=await page.locator(selector).boundingBox();assert(box&&box.x>=-1&&box.y>=-1&&box.x+box.width<=391&&box.y+box.height<=845,selector+' outside viewport');}
     await context.close();
   }
   {
     const {context,page}=await pageFor(true);
     await page.goto(deep);await wait(page,'preview');await button(page,'自动导览').click();await wait(page,'reduced');
-    await page.goto(url+'/?scene=campus-tour&style=invalid');await page.locator('[data-campus-style="classic"]').waitFor();
+    await page.goto(url+'/?scene=campus-tour&style=invalid&weather=fog&season=winter&time=dawn');const classic=page.locator('[data-campus-style="classic"]');await classic.waitFor();assert.equal(await classic.getAttribute('data-weather'),'fog');assert.equal(await classic.getAttribute('data-season'),'winter');assert.equal(await classic.getAttribute('data-time'),'dawn');
     await page.goto(url+'/?scene=campus-tour');await page.locator('[data-campus-style="classic"]').waitFor();
     await context.close();
   }

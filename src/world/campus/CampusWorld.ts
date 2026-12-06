@@ -1,3 +1,4 @@
+import {createGardenDetails,createSportsTerrace} from './CampusLandscape';
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { createTourPaving } from './CampusPaving';
@@ -22,6 +23,6 @@ export function createCampusWorld(): THREE.Group {
   slab(0xa68a69, 9, -16.5, 36);
   slab(0xe9dfc8, 8, -8, 18);
   slab(0xadb990, 4, -2.025, 0);
-  group.add(createCampusTerrain(), createTourPaving(), createCampusLandmarks(), createCampusVegetation(), createStreetScenery());
+  group.add(createCampusTerrain(), createTourPaving(), createCampusLandmarks(), createCampusVegetation(), createStreetScenery(),createGardenDetails(),createSportsTerrace());
   return group;
 }

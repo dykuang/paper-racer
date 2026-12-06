@@ -1,3 +1,4 @@
+import {WEATHER_LABELS,SEASON_LABELS,TIME_LABELS,type CampusConditions} from '../world/campus/CampusConditions';
 import { CAMPUS_STYLES,type CampusStyleId } from '../world/campus/styles/CampusStyle';
 import { CARS, getCar, isCarUnlocked, type CarSpec, type DriverProgress } from '../vehicle/carData';
 import { RACE_TRACKS, TUTORIAL_TRACK, resolveRaceTrack, type TrackDef } from '../world/TrackData';
@@ -662,7 +663,7 @@ export class Screens {
     this.mount(node);
   }
 
-  showCampusStyle(initial:CampusStyleId,onStart:(style:CampusStyleId)=>void,onBack:()=>void):void {
+  showCampusStyle(initial:CampusStyleId,conditions:CampusConditions,onStart:(style:CampusStyleId,conditions:CampusConditions)=>void,onBack:()=>void):void {
     const node=screen('screen-campus-style');
     const card=element('div','campus-style-sheet');
     card.append(eyebrow('PAPER RACER · CAMPUS TOUR'),element('h1',undefined,'选择校园导览风格'));
@@ -679,11 +680,18 @@ export class Screens {
     });
     function sync(){for(const {id,button} of buttons){button.classList.toggle('active',id===selected);button.setAttribute('aria-pressed',String(id===selected));}}
     sync();
+    const selectedConditions={...conditions};
+    const environment=element('div','campus-condition-selects');
+    for(const [key,label,options] of [['weather','天气',WEATHER_LABELS],['season','季节',SEASON_LABELS],['time','时段',TIME_LABELS]] as const){
+      const field=element('label','field-label',label),select=element('select','text-input');select.setAttribute('aria-label',label);
+      for(const [value,name] of Object.entries(options)){const opt=element('option',undefined,name);opt.value=value;select.append(opt);}
+      select.value=selectedConditions[key];select.addEventListener('change',()=>Object.assign(selectedConditions,{[key]:select.value}));field.append(select);environment.append(field);
+    }
     const actions=element('div','button-row');
     const start=actionButton('开始导览','paper-button primary'),back=actionButton('返回','paper-button');
-    start.addEventListener('click',()=>onStart(selected));back.addEventListener('click',onBack);
-    actions.append(back,start);card.append(choices,actions);node.append(card);
-    node.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();onBack();}else if(event.key==='Enter'&&event.target===node){event.preventDefault();onStart(selected);}});
+    start.addEventListener('click',()=>onStart(selected,selectedConditions));back.addEventListener('click',onBack);
+    actions.append(back,start);card.append(choices,environment,actions);node.append(card);
+    node.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();onBack();}else if(event.key==='Enter'&&event.target===node){event.preventDefault();onStart(selected,selectedConditions);}});
     this.mount(node);
   }
 

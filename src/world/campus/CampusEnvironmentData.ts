@@ -1,5 +1,5 @@
 import { TOUR_BOUNDS, TOUR_ROADS, tourRoadDistance, ROUNDABOUT, insideRoundabout, NORTH_GATE, NORTHEAST_GATE, HANLIN_AXIS } from './CampusTourData';
-import { LANDMARKS, LANDMARK_FOOTPRINTS, TEACH_LENGTH, TEACH_DEPTH, insideLandmark } from './CampusLandmarkData';
+import { LANDMARKS, LANDMARK_FOOTPRINTS, TEACH_LENGTH, TEACH_DEPTH, TEACH_CLEAR_HEIGHT, insideLandmark } from './CampusLandmarkData';
 
 export type Patch = { id: string; name: string; x: number; z: number; rx: number; rz: number; height: number; outline?: readonly [number,number][] };
 export type CampusBlock = { id: string; district: string; kind: 'haiqin'|'dorm'|'hanlin'|'gym'|'statue'|'academician'|'tianqin'|'music'|'canteen'|'infill'|'jinyuan'|'jinfood'|'court'|'sports'|'gatepost'|'tennis'|'pool'|'hanlin-annex'|'tongyuan'; x: number; z: number; width: number; depth: number; height: number; yaw: number };
@@ -181,6 +181,10 @@ addBlock('院士楼（院士公寓）','academician',1,lakePlan.x-65,lakePlan.z,
  [740,680],[805,800],[582,470],[627,565],[704,570],[1030,785]].forEach(([x,z],i)=>
   addBlock('附属建筑','infill',i+1,x,z,24+i%3*4,15+i%2*3,12+i%4*3,-.23,true));
 export const CAMPUS_BLOCKS = blocks;
+// Provisional elevation: the first raised teaching floor, not the roof.
+export const SPORTS_ELEVATION=TEACH_CLEAR_HEIGHT;
+export const SPORTS_FIELD=CAMPUS_BLOCKS.find(b=>b.kind==='sports')!;
+export const fieldElevation=(b:CampusBlock)=>b.kind==='sports'?SPORTS_ELEVATION:0;
 export const ENVIRONMENT_POINTS = [
   ...[...LAKES,HAIQIN_LAWN].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,height:0,focus:Math.max(p.rx,p.rz)*4,yaw:0})),
   ...HILLS.slice(0,2).map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,height:p.height,focus:p.rx*4,yaw:0})),
@@ -189,7 +193,7 @@ export const ENVIRONMENT_POINTS = [
     return {id:'district-'+name,name,x:b.x,z:b.z,height:b.height,focus:190,yaw:0};
   }),
   ...blocks.filter(b=>['statue','gym','academician','tianqin','music','canteen','jinfood','sports','tennis','pool'].includes(b.kind)).map(b=>({
-    id:b.id,name:b.district,x:b.x,z:b.z,height:b.height,focus:Math.max(b.width,b.depth,b.height)*3.3,yaw:b.yaw
+    id:b.id,name:b.district,x:b.x,z:b.z,height:b.height+fieldElevation(b),focus:Math.max(b.width,b.depth,b.height)*3.3,yaw:b.yaw
   })),
   ...blocks.filter(b=>b.kind==='haiqin').map((b,i)=>({
     id:b.id,name:'海琴'+(i+1)+'号楼',x:b.x,z:b.z,height:b.height,focus:Math.max(b.width,b.depth)*2.6,yaw:b.yaw
