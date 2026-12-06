@@ -9,6 +9,8 @@ export type TrackTheme = {
   accent: number;
 };
 
+export type FoldZone = { center: number; halfWidth: number; height: number; phase: number };
+
 export type TrackDef = {
   id: string;
   name: string;
@@ -23,6 +25,7 @@ export type TrackDef = {
   obstacleDensity: number;
   difficulty: 1 | 2 | 3;
   theme: TrackTheme;
+  folds?: readonly FoldZone[];
 };
 
 export const TUTORIAL_TRACK: TrackDef = {
@@ -114,6 +117,23 @@ export const FOLD_VALLEY: TrackDef = {
   theme: { road: 0x8b8880, grass: 0xbccdb2, sky: [0xf7f2e6, 0xd6e4df], accent: 0x3f7c7a },
 };
 
+/** A separate fantasy layout: the original Fold Valley and campus stay unchanged. */
+export const FOLD_WORKSHOP: TrackDef = {
+  ...FOLD_VALLEY, id: 'fold-workshop', name: '折纸机关赛道', nameEn: 'Paper Fold Workshop',
+  theme: { ...FOLD_VALLEY.theme, accent: 0xb8673c },
+  difficulty: 3, laps: 3,
+  folds: [
+    { center: .19, halfWidth: .032, height: 4.4, phase: 0 },
+    { center: .48, halfWidth: .032, height: 4.8, phase: 6 },
+    { center: .78, halfWidth: .032, height: 4.2, phase: 12 },
+  ],
+};
+
+/** Route progress is measured on the immutable reference course. */
+export function inFoldZone(def: TrackDef, alongT: number, padding = 0): boolean {
+  return def.folds?.some(zone => Math.abs(alongT - zone.center) <= zone.halfWidth + padding) ?? false;
+}
+
 export const KRAFT_CANYON: TrackDef = {
   id: 'kraft-canyon',
   name: '牛皮峡谷',
@@ -174,7 +194,7 @@ export function resolveRaceTrack(def: TrackDef, seed: number): TrackDef {
     points: route.points, layoutId: route.id, layoutName: route.name };
 }
 
-export const RACE_TRACKS: TrackDef[] = [PAPER_LOOP, FOLD_VALLEY, KRAFT_CANYON, SYSU_ZHUHAI];
+export const RACE_TRACKS: TrackDef[] = [PAPER_LOOP, FOLD_VALLEY, KRAFT_CANYON, SYSU_ZHUHAI, FOLD_WORKSHOP];
 export const TRACKS: TrackDef[] = [TUTORIAL_TRACK, ...RACE_TRACKS];
 
 export function getTrackDef(id: string | null | undefined): TrackDef {

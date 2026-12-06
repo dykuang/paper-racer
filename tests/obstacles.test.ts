@@ -112,6 +112,16 @@ describe('car obstacle collisions', () => {
       expect(speeds[1]).toBeGreaterThan(speeds[2]!);
     });
 
+    it('animates removed paper objects without restoring their collision',()=>{
+      const field=new ObstacleField([obstacle('crate')]);
+      const body={x:0,z:0,yaw:0,speed:10};
+      field.collide(body);field.update(.3);
+      const mesh=field.root.children[0] as THREE.InstancedMesh;
+      const matrix=new THREE.Matrix4();mesh.getMatrixAt(0,matrix);
+      expect(matrix.elements[5]).toBeGreaterThan(0);expect(matrix.elements[5]).toBeLessThan(1);
+      expect(field.active).toHaveLength(0);expect(field.collide(body).impacts).toHaveLength(0);
+      field.update(1);mesh.getMatrixAt(0,matrix);expect(matrix.elements[5]).toBeCloseTo(.06);
+    });
     it('keeps tires intact and only breaks crates above the impact threshold', () => {
       for (const [type, speed] of [['tireStack', 20], ['crate', 3]] as const) {
         const field = new ObstacleField([obstacle(type)]);

@@ -5,6 +5,9 @@ import { HandSource } from '../input/HandSource';
 import { getTrackDef, resolveRaceTrack, RACE_TRACKS, TUTORIAL_TRACK, type TrackDef } from '../world/TrackData';
 import { buildTrack, createGround, createTrackMeshes, trackSurface, type BuiltTrack } from '../world/TrackBuilder';
 import { createScenery } from '../world/Scenery';
+import { FoldTrack } from '../world/FoldTrack';
+import { PaperInteractions } from '../world/PaperInteractions';
+import { inFoldZone } from '../world/TrackData';
 import { createBiomeGround, updateBiomeScenery } from '../world/BiomeScenery';
 import { PaperLighting } from '../world/PaperLighting';
 import { PaperSky, skyPreset } from '../world/Sky';
@@ -145,6 +148,8 @@ export class Game {
   private lastTrackIndex = 0;
   private seed = 0;
   private obstacleField?: ObstacleField;
+  private folds?: FoldTrack;
+  private paperInteractions?: PaperInteractions;
   private rivals: Rival[] = [];
   private contactShadows: { car: CarModel; shadow: ContactShadow }[] = [];
   private confetti?: Confetti;
@@ -702,7 +707,11 @@ export class Game {
     const timeOfDay = def.kind === 'race' ? this.account?.timeOfDay ?? 'day' : 'day';
     const group = new THREE.Group();
     group.add(createBiomeGround(track) ?? createGround(def.theme.grass));
-    group.add(createTrackMeshes(track, weather === 'rain'));
+    const roads=createTrackMeshes(track, weather === 'rain');
+    group.add(roads);
+    if(def.folds?.length){this.folds=new FoldTrack(track,roads);group.add(this.folds.root);}
+    this.paperInteractions=new PaperInteractions(track,weather==='rain',this.seed);
+    group.add(this.paperInteractions.root);
     this.scenery = createScenery(track);
     group.add(this.scenery);
     if (def.kind === 'tutorial') group.add(createTutorialProps(track, TUTORIAL_STATIONS));
@@ -781,6 +790,8 @@ export class Game {
     this.race = undefined;
     this.tutorial = undefined;
     this.obstacleField = undefined;
+    this.folds = undefined;
+    this.paperInteractions = undefined;
     this.rivals = [];
     this.contactShadows = [];
     this.confetti = undefined;
@@ -846,6 +857,11 @@ export class Game {
     if (this.state === 'racing' || this.state === 'tutorial') this.confetti?.update(frameDt);
 
     const driving = this.state === 'racing' || this.state === 'tutorial';
+    this.folds?.syncVisuals(this.reducedMotion);
+    if(driving){
+      this.obstacleField?.update(frameDt,this.reducedMotion);
+      this.paperInteractions?.update(frameDt,[{x:this.vehicle.x,z:this.vehicle.z,y:this.vertical.y,speed:this.vehicle.speed},...this.rivals.filter(r=>!r.finished).map(r=>({x:r.model.root.position.x,z:r.model.root.position.z,y:r.vertical.y,speed:r.speed}))],this.confetti,this.reducedMotion);
+    }
     const acceleration = frameDt > 0 ? (this.vehicle.speed - this.previousSpeed) / frameDt : 0;
     this.previousSpeed = this.vehicle.speed;
     const braking = this.lastInput.brake > 0.12 || this.lastInput.handbrake;
@@ -960,6 +976,7 @@ export class Game {
 
   private simulateStep(input: ControlState, dt: number): void {
     if (!this.track || !this.car || !this.obstacleField) return;
+    if(this.folds && this.state==='racing') this.folds.step(dt,[this.lastAlongS,...this.rivals.filter(r=>!r.finished).map(r=>r.distance)]);
     const halfWidth = this.track.def.width / 2;
     if (this.gear !== REVERSE_GEAR && !(this.state === 'racing' && this.account?.manualTransmission)) {
       this.gear = automaticGear(this.gear,this.vehicle.speed,this.spec.topSpeed/3.6);
@@ -1033,7 +1050,8 @@ export class Game {
     }
     this.lastAlongS = projectionAfter.alongS;
     this.vehicle = next;
-    this.motion?.recordTrail(this.track, next, input, this.vertical.grounded, this.lastTrackIndex);
+    if(inFoldZone(this.track.def,projectionAfter.alongT,.002))this.motion?.breakTrail();
+    else this.motion?.recordTrail(this.track, next, input, this.vertical.grounded, this.lastTrackIndex);
 
     if (this.state === 'racing' && this.race) {
       const onRoute = Math.abs(projectionAfter.lateralOffset) <= halfWidth + 0.5 &&
@@ -1426,6 +1444,9 @@ export class Game {
       return;
     }
     this.speedElement.textContent = String(Math.round(Math.abs(this.vehicle.speed) * 3.6));
+    const foldNotice=requiredElement('#fold-notice');
+    const foldMessage=this.folds?.message(this.lastAlongS)??'';
+    foldNotice.hidden=!foldMessage;foldNotice.textContent=foldMessage;
     const headlights = this.account?.headlights ?? false;
     this.lightsButton.textContent = `车灯 ${headlights ? '开' : '关'}`;
     this.lightsButton.setAttribute('aria-pressed', String(headlights));

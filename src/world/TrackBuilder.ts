@@ -196,6 +196,7 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
   bankGeometry.computeVertexNormals();
   paperGroundUV(bankGeometry, 'landscape');
   const bank = new THREE.Mesh(bankGeometry, createPaperMaterial('landscape', def.theme.grass, { side: THREE.DoubleSide }));
+  bank.name = 'paper-road-bank';
   bank.receiveShadow = true;
   group.add(bank);
   // At-grade campus junctions share the ground; overlapping shoulders would cover the active road.
@@ -225,6 +226,7 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
     shoulderGeometry,
     createPaperMaterial('cutEdge', 0xe7d9bb, { side: THREE.DoubleSide }),
   );
+  shoulder.name = 'paper-road-shoulder';
   shoulder.receiveShadow = true;
   if (def.id === CAMPUS_TRACK_ID) {
     shoulder.geometry.dispose();
@@ -237,6 +239,7 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
   for (let i = 0; i < dashCount; i += 1) {
     const sample = samples[Math.floor((i * 7 / track.length) * (samples.length - 1))]!;
     const dash = new THREE.Mesh(lineGeometry, lineMaterial);
+    dash.userData.sampleIndex = Math.floor((i * 7 / track.length) * (samples.length - 1));
     dash.position.copy(sample.position).add(new THREE.Vector3(0, 0.06, 0));
     dash.rotation.order = 'YXZ';
     dash.rotation.y = Math.atan2(-sample.tangent.x, -sample.tangent.z);
@@ -270,6 +273,30 @@ export function createTrackMeshes(track: BuiltTrack, wet = false): THREE.Group {
   }
 
   return group;
+}
+
+/** Update only elevations, preserving horizontal topology, UVs and checkpoint distances. */
+export function refreshTrackMeshes(track: BuiltTrack, group: THREE.Group): void {
+  for (const [name, stride, lift] of [['paper-road',2,.025],['paper-road-bank',4,0],['paper-road-shoulder',4,.03]] as const) {
+    const mesh = group.getObjectByName(name) as THREE.Mesh | undefined;
+    if (!mesh) continue;
+    const position = mesh.geometry.getAttribute('position');
+    for (let i=0;i<track.samples.length;i++) for(let lane=0;lane<stride;lane++) {
+      if(name==='paper-road-bank' && (lane===0 || lane===3)) continue;
+      position.setY(i*stride+lane,track.samples[i]!.position.y+lift);
+    }
+    position.needsUpdate=true;
+    mesh.geometry.computeVertexNormals();
+    mesh.geometry.computeBoundingSphere();
+    mesh.geometry.computeBoundingBox();
+  }
+  for(const object of group.children) {
+    const index = object.userData.sampleIndex as number | undefined;
+    if(index===undefined) continue;
+    const sample=track.samples[index]!;
+    object.position.y=sample.position.y+.06;
+    object.rotation.x=Math.asin(sample.tangent.y);
+  }
 }
 
 export function createGround(color = 0xcdd8bd): THREE.Mesh {

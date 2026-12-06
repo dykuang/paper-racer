@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CAMPUS_JUNCTIONS, CAMPUS_TRACK_ID } from './CampusRoutes';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuiltTrack } from './TrackBuilder';
+import { inFoldZone } from './TrackData';
 import { resolveCircleCollisions, type BodyState, type Circle } from './colliders';
 
 export type ObstacleType = 'cone' | 'crate' | 'crane' | 'tireStack';
@@ -83,6 +84,7 @@ export function generateObstacles(track: BuiltTrack, seed: number): Obstacle[] {
     const after = samples[index]!;
     if (def.id === CAMPUS_TRACK_ID && CAMPUS_JUNCTIONS.some(([x,z]) => Math.hypot(after.position.x-x,after.position.z-z)<30)) continue;
     const fraction = (s - before.distance) / (after.distance - before.distance);
+    if (inFoldZone(def,(index-1+fraction)/(samples.length-1), .012)) continue;
     const position = before.position.clone().lerp(after.position, fraction);
     const right = before.right.clone().lerp(after.right, fraction).normalize();
     const placed: Array<{ lateral: number; radius: number; type: ObstacleType }> = [];
@@ -184,6 +186,9 @@ export class ObstacleField {
   readonly active: Obstacle[];
   private readonly instances = new Map<Obstacle, { mesh: THREE.InstancedMesh; index: number }>();
 
+  private readonly reactions = new Map<Obstacle, { age: number; destroyed: boolean; dx: number; dz: number; strength: number }>();
+  private readonly pose = new THREE.Object3D();
+
   constructor(obstacles: readonly Obstacle[]) {
     this.active = [...obstacles];
     this.createMeshes();
@@ -215,8 +220,10 @@ export class ObstacleField {
           speed: current.speed + impulse * (nx * fx + nz * fz),
           lateralSpeed: (current.lateralSpeed ?? 0) + impulse * (nx * rx + nz * rz),
         };
-        this.hide(obstacle);
+        this.reactions.set(obstacle,{age:0,destroyed:true,dx:-nx,dz:-nz,strength:Math.min(8,collision.impactSpeed*.35)});
+        this.hide(obstacle,false);
       } else {
+        if(collision.impactSpeed>1 && !this.reactions.has(obstacle)) this.reactions.set(obstacle,{age:0,destroyed:false,dx:0,dz:0,strength:Math.min(1,collision.impactSpeed/12)});
         current = { ...current, x: collision.x, z: collision.z,
           speed: collision.speed, lateralSpeed: collision.lateralSpeed };
       }
@@ -230,12 +237,55 @@ export class ObstacleField {
     return { body: current, impacts };
   }
 
-  private hide(obstacle: Obstacle): void {
+  /** Physical removal is immediate; the original instance becomes non-solid animated debris. */
+  update(dt: number, reduced = false): void {
+    if(dt<=0)return;
+    for(const [obstacle,r] of this.reactions) {
+      const instance=this.instances.get(obstacle);
+      if(!instance){this.reactions.delete(obstacle);continue;}
+      r.age+=dt;
+      const duration=r.destroyed?(obstacle.type==='crane'?1.4:.65):.7;
+      const t=reduced?1:Math.min(1,r.age/duration);
+      const pose=this.pose;
+      pose.position.set(obstacle.x,obstacle.y+.03,obstacle.z);
+      pose.rotation.set(0,obstacle.yaw,0);
+      pose.scale.set(1,1,1);
+      if(!r.destroyed) {
+        pose.rotation.z=Math.sin(t*Math.PI*4)*(.2*r.strength)*(1-t);
+        pose.scale.y=1-.14*Math.sin(Math.PI*t)*r.strength;
+      } else if(obstacle.type==='crate') {
+        pose.scale.set(1+.22*t,1-.94*t,1+.22*t);
+        pose.rotation.y+=.25*t;
+      } else if(obstacle.type==='crane') {
+        pose.position.x+=r.dx*r.strength*t;
+        pose.position.z+=r.dz*r.strength*t;
+        pose.position.y+=4*t+Math.sin(Math.PI*t)*1.4;
+        pose.rotation.set(-t*1.2,obstacle.yaw+t*2,t*.8);
+        pose.scale.setScalar(1-.85*t);
+      } else {
+        pose.position.x+=r.dx*r.strength*t*.55;
+        pose.position.z+=r.dz*r.strength*t*.55;
+        pose.position.y+=Math.sin(Math.PI*t)*.7;
+        pose.rotation.z=t*Math.PI*1.5;
+        pose.scale.setScalar(1-.75*t);
+      }
+      pose.updateMatrix();
+      instance.mesh.setMatrixAt(instance.index,pose.matrix);
+      instance.mesh.instanceMatrix.needsUpdate=true;
+      if(t>=1){
+        if(r.destroyed && obstacle.type!=='crate') this.hide(obstacle);
+        else if(r.destroyed) this.instances.delete(obstacle);
+        this.reactions.delete(obstacle);
+      }
+    }
+  }
+
+  private hide(obstacle: Obstacle, forget=true): void {
     const instance = this.instances.get(obstacle);
     if (!instance) throw new Error('Missing obstacle mesh instance');
     instance.mesh.setMatrixAt(instance.index, new THREE.Matrix4().makeScale(0, 0, 0));
     instance.mesh.instanceMatrix.needsUpdate = true;
-    this.instances.delete(obstacle);
+    if(forget)this.instances.delete(obstacle);
   }
 
   private createMeshes(): void {

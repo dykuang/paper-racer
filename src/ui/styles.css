@@ -462,3 +462,7 @@ html[data-motion="reduced"] .screen {animation:none!important;}
  .campus-tour-help{display:none;}
  .campus-tour-drive{bottom:6px;}
 }
+
+#fold-notice{position:absolute;left:50%;top:98px;transform:translateX(-50%);padding:7px 14px;background:#f8e6c6;color:#774521;border:1px solid #b77c45;box-shadow:0 2px 0 #b77c45;font:700 12px var(--mono);pointer-events:none;white-space:nowrap;}
+#fold-notice[hidden]{display:none;}
+@media(max-width:650px){#fold-notice{top:108px;font-size:10px;}}

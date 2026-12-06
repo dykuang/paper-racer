@@ -69,7 +69,7 @@ describe('track sampling and projection', () => {
   });
 
   it('builds default race track definitions as closed loops', () => {
-    expect(RACE_TRACKS.map((track) => track.id)).toEqual(['paper-loop', 'fold-valley', 'kraft-canyon', 'sysu-zhuhai']);
+    expect(RACE_TRACKS.map((track) => track.id)).toEqual(['paper-loop', 'fold-valley', 'kraft-canyon', 'sysu-zhuhai', 'fold-workshop']);
     for (const def of RACE_TRACKS) {
       const track = buildTrack(def);
       expect(track.def.closed).toBe(true);

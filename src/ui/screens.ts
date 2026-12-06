@@ -465,6 +465,7 @@ export class Screens {
         };
         seedInput.addEventListener('input',updatePreview); updatePreview();
       }
+      if(track.folds?.length)routeMeta.textContent+=' · 动态折叠机关';
       body.append(routeMeta);
       const best = payload.bestLaps[track.id];
       body.append(element(
