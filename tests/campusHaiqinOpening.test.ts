@@ -19,11 +19,22 @@ describe('northeast gate / Haiqin opening itinerary',()=>{
     }
     const prefix=points.slice(0,i+1),turn=prefix.findIndex(q=>distance(q,HAIQIN_RETURN_ROAD[0]!)<1e-4);
     expect(turn).toBeGreaterThan(0);
-    let last=-1;
-    for(const b of h){
-      const j=prefix.findIndex((q,j)=>j<turn&&j>last&&q[1]>=b.z&&q[0]>b.x);
-      expect(j).toBeGreaterThan(last);last=j;
-    }
+    // A building's latitude can lie between graph vertices, including on
+    // the last east-side segment that ends at the southern turn.
+    let previous=-1,travelled=0;
+    const crossings=h.map(b=>{
+      travelled=0;
+      for(let j=1;j<=turn;j++){
+        const a=prefix[j-1]!,c=prefix[j]!,length=distance(a,c);
+        if(c[1]>a[1]&&a[1]<=b.z&&c[1]>=b.z){
+          const t=(b.z-a[1])/(c[1]-a[1]),x=a[0]+(c[0]-a[0])*t;
+          if(x>b.x)return travelled+t*length;
+        }
+        travelled+=length;
+      }
+      return -1;
+    });
+    for(const crossing of crossings){expect(crossing).toBeGreaterThan(previous);previous=crossing;}
     expect(prefix[turn]![1]).toBeGreaterThan(h[4]!.z);
     expect(prefix.some((q,j)=>j>turn&&q[0]<h[3]!.x&&q[1]<h[3]!.z)).toBe(true);
     expect(prefix.at(-1)![0]).toBeLessThan(TEACH_CROSS_X);
