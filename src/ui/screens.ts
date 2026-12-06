@@ -1,3 +1,4 @@
+import { CAMPUS_STYLES,type CampusStyleId } from '../world/campus/styles/CampusStyle';
 import { CARS, getCar, isCarUnlocked, type CarSpec, type DriverProgress } from '../vehicle/carData';
 import { RACE_TRACKS, TUTORIAL_TRACK, resolveRaceTrack, type TrackDef } from '../world/TrackData';
 import { CAMPUS_TRACK_ID } from '../world/CampusRoutes';
@@ -658,6 +659,31 @@ export class Screens {
     card.append(closeRow);
 
     node.append(card);
+    this.mount(node);
+  }
+
+  showCampusStyle(initial:CampusStyleId,onStart:(style:CampusStyleId)=>void,onBack:()=>void):void {
+    const node=screen('screen-campus-style');
+    const card=element('div','campus-style-sheet');
+    card.append(eyebrow('PAPER RACER · CAMPUS TOUR'),element('h1',undefined,'选择校园导览风格'));
+    let selected=initial;
+    const choices=element('div','campus-style-choices');
+    const buttons=CAMPUS_STYLES.map(style=>{
+      const button=actionButton('','campus-style-choice');
+      const art=element('span','campus-style-art '+style.id);
+      art.setAttribute('aria-hidden','true');
+      art.append(element('i'),element('i'),element('i'));
+      button.append(art,element('small',undefined,'风格示意 · 非运行截图'),element('strong',undefined,style.label),element('span',undefined,style.description));
+      button.addEventListener('click',()=>{selected=style.id;sync();});
+      choices.append(button);return {id:style.id,button};
+    });
+    function sync(){for(const {id,button} of buttons){button.classList.toggle('active',id===selected);button.setAttribute('aria-pressed',String(id===selected));}}
+    sync();
+    const actions=element('div','button-row');
+    const start=actionButton('开始导览','paper-button primary'),back=actionButton('返回','paper-button');
+    start.addEventListener('click',()=>onStart(selected));back.addEventListener('click',onBack);
+    actions.append(back,start);card.append(choices,actions);node.append(card);
+    node.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();onBack();}else if(event.key==='Enter'&&event.target===node){event.preventDefault();onStart(selected);}});
     this.mount(node);
   }
 

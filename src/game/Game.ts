@@ -43,6 +43,7 @@ import { parseSeed } from './seed';
 import { Screens } from '../ui/screens';
 import { MiniMap } from '../ui/MiniMap';
 import { CampusTour } from './CampusTour';
+import { parseCampusStyle,loadCampusStyle,saveCampusStyle,type CampusStyleId } from '../world/campus/styles/CampusStyle';
 
 const FIXED_DT = 1 / 120;
 const MAX_FRAME_DT = 0.1;
@@ -360,7 +361,7 @@ export class Game {
     this.account = account;
 
     if (scene === 'campus-tour') {
-      this.startCampusTour(account, getCar(params.get('car') ?? account.carId));
+      this.startCampusTour(account, getCar(params.get('car') ?? account.carId),parseCampusStyle(params.get('style')));
       return;
     }
     if (scene === 'tutorial') {
@@ -476,7 +477,7 @@ export class Game {
     this.screens.showTrackSelect({
       account,
       bestLaps,
-      onTour: () => { const current = this.account ?? account; this.startCampusTour(current, getCar(current.carId)); },
+      onTour: () => this.screens.showCampusStyle(loadCampusStyle(),style=>{const current=this.account??account;saveCampusStyle(style);this.startCampusTour(current,getCar(current.carId),style);},()=>this.showTrackSelect()),
       onConditions: (weather, timeOfDay) => this.mutateAccount({ weather, timeOfDay }),
       onStart: (trackId, seedText) => {
         const current = this.account ?? account;
@@ -564,7 +565,7 @@ export class Game {
     }
   }
 
-  private startCampusTour(account: Account, spec: CarSpec): void {
+  private startCampusTour(account: Account, spec: CarSpec, style:CampusStyleId='classic'): void {
     this.campusTour?.dispose();
     this.account = account;
     this.hand.disable();
@@ -581,6 +582,7 @@ export class Game {
     const url = new URL(location.href);
     for (const key of ['track', 'seed', 'step', 'weather', 'time']) url.searchParams.delete(key);
     url.searchParams.set('scene', 'campus-tour');
+    if(style==='classic')url.searchParams.delete('style');else url.searchParams.set('style',style);
     url.searchParams.set('car', spec.id);
     history.replaceState(history.state, '', url);
     this.campusTour = new CampusTour(this.canvas, spec, this.keyboard, () => {
@@ -589,9 +591,10 @@ export class Game {
       this.keyboard.clearAll();
       url.searchParams.delete('scene');
       url.searchParams.delete('car');
+      url.searchParams.delete('style');
       history.replaceState(history.state, '', url);
       this.showTrackSelect();
-    }, this.reducedMotion, this.settings.shadowQuality());
+    }, this.reducedMotion, this.settings.shadowQuality(),style);
     this.keysClearAndResetClock();
   }
 

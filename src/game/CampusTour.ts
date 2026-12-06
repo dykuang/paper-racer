@@ -1,3 +1,4 @@
+import type { CampusStyleId } from '../world/campus/styles/CampusStyle';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { KeyboardSource } from '../input/KeyboardSource';
@@ -103,7 +104,7 @@ export class CampusTour {
 
   constructor(private readonly canvas: HTMLCanvasElement, spec: CarSpec,
     private readonly keyboard: KeyboardSource, private readonly onExit: () => void,
-    private readonly reducedMotion=false, quality:ShadowQuality='medium') {
+    private readonly reducedMotion=false, quality:ShadowQuality='medium', _style:CampusStyleId='classic') {
     this.driveSpec = spec;
     this.lensEnabled=!reducedMotion&&quality!=='low';
     this.scene.background = new THREE.Color(0xe8dfcf);
