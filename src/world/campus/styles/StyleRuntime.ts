@@ -14,6 +14,7 @@ export interface CampusStyleRuntime{
   update(x:number,z:number,yaw:number,speed:number,dt:number):void;
   render(camera:THREE.Vector3):void;
   isRevealed(x:number,z:number):boolean;
+  inspect?():{flat:number;unfolding:number;open:number;overview:boolean;tiles:number;cards:number;shadows:number};
 }
 class ClassicStyle implements CampusStyleRuntime{
   readonly world=createCampusWorld();

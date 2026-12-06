@@ -85,7 +85,7 @@ export class StorybookStyle{
     }
     // The world page is a real horizontal mesh, not a screen overlay.
     const resolution=quality==='low'?2048:4096;
-    const sketch=new THREE.Mesh(new THREE.PlaneGeometry(b.width,b.depth),new THREE.MeshBasicMaterial({map:printedMap(resolution,false)}));
+    const sketch=new THREE.Mesh(new THREE.PlaneGeometry(b.width,b.depth),new THREE.MeshBasicMaterial({map:printedMap(resolution,false,plans)}));
     sketch.rotation.x=-Math.PI/2;sketch.position.set(b.x,-.025,b.z);sketch.name='storybook-sketch-page';this.world.add(sketch);
     for(const [extra,y,h,color] of [[36,-16.5,9,0xa68a69],[18,-8,8,0xe9dfc8],[0,-2.04,4,0xd6c6a1]] as const){
       const slab=new THREE.Mesh(new THREE.BoxGeometry(b.width+extra,h,b.depth+extra),new THREE.MeshStandardMaterial({color,roughness:1}));slab.position.set(b.x,y,b.z);this.world.add(slab);
@@ -96,13 +96,18 @@ export class StorybookStyle{
     geo.setAttribute('position',new THREE.BufferAttribute(this.pagePositions,3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('uv',new THREE.BufferAttribute(this.pageUV,2).setUsage(THREE.DynamicDrawUsage));
     geo.setDrawRange(0,0);
-    this.page=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:printedMap(resolution,true),side:THREE.DoubleSide}));
+    this.page=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:printedMap(resolution,true,plans),side:THREE.DoubleSide}));
     this.page.name='storybook-explored-page';this.page.frustumCulled=false;this.world.add(this.page);
     if(quality!=='low'){
       const shadowGeo=new THREE.CircleGeometry(.5,20);shadowGeo.rotateX(-Math.PI/2);
       const mat=new THREE.MeshBasicMaterial({color:0x66512e,transparent:true,opacity:.18,depthWrite:false});
       this.shadow=new THREE.InstancedMesh(shadowGeo,mat,plans.length);this.shadow.name='storybook-contact-shadows';this.shadow.count=0;this.shadow.frustumCulled=false;this.world.add(this.shadow);
     }
+  }
+  inspect(){
+    const counts={flat:0,unfolding:0,open:0};
+    for(const c of this.cells)counts[c.state]++;
+    return {...counts,overview:this.overview,tiles:this.page.geometry.drawRange.count/6,cards:[...this.batches.values()].reduce((n,b)=>n+b.mesh.count,0),shadows:this.shadow?.count??0};
   }
   replay(){this.controller.reset();this.dirty=this.groundDirty=true;}
   finish(){}

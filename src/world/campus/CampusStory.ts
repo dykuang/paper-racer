@@ -132,12 +132,15 @@ export class CampusStory{
       e.age+=Math.max(0,dt);
       if(!e.group.visible)continue;
       for(const f of e.flaps){
+        const base=f.pivot.parent?.position;
+        f.pivot.visible=!revealed||!base||revealed(base.x,base.z);
         f.pivot.rotation.x=f.rest+storyFold(e.age-f.delay)+(e.age>1.3?.024*Math.sin(this.elapsed*1.6+f.delay*12):0);
       }
       const lake=LAKES.find(p=>p.id===e.chapter.point.id);
       for(const b of e.birds){
         const a=this.elapsed*.22+b.phase, cx=lake?.x??e.chapter.point.x,cz=lake?.z??e.chapter.point.z;
         b.root.position.set(cx+Math.cos(a)*b.radius,Math.max(13,e.chapter.point.height+5)+Math.sin(a*2)*.6,cz+Math.sin(a)*b.radius);
+        b.root.visible=!revealed||revealed(b.root.position.x,b.root.position.z);
         b.root.rotation.y=-a;
         const flap=.24*Math.sin(this.elapsed*9+b.phase);
         b.left.rotation.z=flap;b.right.rotation.z=-flap;

@@ -1,3 +1,4 @@
+import {actorPrint} from './styles/PrintedArt';
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { TOUR_ROADS, tourRoadDistance } from './CampusTourData';
@@ -107,7 +108,7 @@ export class CampusLife{
   private time=0;private pending=1;
   private visible=true;
   private balls=CAMPUS_BLOCKS.filter(b=>['sports','court','tennis'].includes(b.kind));
-  constructor(private readonly reducedMotion=false){
+  constructor(private readonly reducedMotion=false,storybook=false){
     this.group.name='campus-life-visual-only';
     const edge=createPaperMaterial('cutEdge',0xab9b82);
     const mat=(c:number)=>createPaperMaterial('cardstock',c,{roughness:1});
@@ -122,17 +123,33 @@ export class CampusLife{
       const mesh=new THREE.InstancedMesh(g,m,cap);mesh.count=0;mesh.frustumCulled=false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.name='life-'+key;this.group.add(mesh);this.batches[key]={mesh,count:0};
     };
-    clothes.forEach((m,i)=>add('shirt'+i,torso,[m,edge]));
-    add('head',head,[skin,edge]);add('hair',unit,hair);add('leg',limb,[ink,edge]);add('arm',limb,[skin,edge]);
+    const printed=(color:number,map:THREE.Texture)=>new THREE.MeshStandardMaterial({color,map,roughness:1,metalness:0});
+    const normalizeUV=(g:THREE.BufferGeometry)=>{
+      g.computeBoundingBox();const b=g.boundingBox!,p=g.getAttribute('position'),uv=g.getAttribute('uv');
+      for(let i=0;i<uv.count;i++)uv.setXY(i,(p.getX(i)-b.min.x)/Math.max(.001,b.max.x-b.min.x),(p.getY(i)-b.min.y)/Math.max(.001,b.max.y-b.min.y));
+      uv.needsUpdate=true;
+    };
+    let shirts:THREE.Material[]=clothes,carPaint:THREE.Material[]=clothes,face:THREE.Material=skin;
+    if(storybook){
+      normalizeUV(torso);normalizeUV(head);
+      const palette=[0x6d96b0,0xc86c56,0xd5ae62,0x7ca96f],shirt=actorPrint('shirt'),vehicle=actorPrint('vehicle');
+      shirts=palette.map(c=>printed(c,shirt));carPaint=palette.map(c=>printed(c,vehicle));face=printed(0xe1b48b,actorPrint('face'));
+      // The original unused skin/clothes materials still have other shared references
+      // only for limbs (skin); dispose the unused per-instance clothes here.
+      for(const material of clothes)material.dispose();
+    }
+    shirts.forEach((m,i)=>add('shirt'+i,torso,[m,edge]));
+    add('head',head,[face,edge]);add('hair',unit,hair);add('leg',limb,[ink,edge]);add('arm',limb,[skin,edge]);
     add('bag',unit,cream);add('bike',unit,metal);add('wheel',wheel,ink);add('seat',unit,cream);
     add('ball',new THREE.IcosahedronGeometry(.17,0),mat(0xcf9551));
     add('whiteball',new THREE.IcosahedronGeometry(.20,0),cream);
     // Low-poly folded paper campus cars, compact instanced panels.
-    clothes.forEach((m,i)=>add('car-body'+i,unit,m));
+    carPaint.forEach((m,i)=>add('car-body'+i,unit,m));
     add('car-glass',unit,mat(0x86a8ac));add('car-trim',unit,cream);
-    add('car-wheel',new THREE.CylinderGeometry(.29,.29,.20,10),ink);
+    add('car-wheel',new THREE.CylinderGeometry(.29,.29,.20,10),storybook?printed(0xffffff,actorPrint('wheel')):ink);
     add('car-tail',unit,mat(0xb74b43));
   }
+  invalidate(){this.pending=1;}
   setVisible(value:boolean){this.visible=value;this.group.visible=value;this.pending=1;}
   advance(dt:number){this.pending+=Math.max(0,dt);if(!this.reducedMotion)this.time+=Math.max(0,dt);}
   private part(key:string,x:number,y:number,z:number,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){

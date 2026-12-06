@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type {PiecePlan,ShapeKind} from './StorybookPlan';
 import type {ArtKind} from './PrintedArt';
 export const FOLD_FLAT=-Math.PI/2;
-export const foldAngle=(progress:number)=>FOLD_FLAT*(1-progress);
+export const foldAngle=(progress:number)=>progress===1?0:FOLD_FLAT*(1-progress);
 export type Panel={shape:ShapeKind;art:ArtKind;matrix:THREE.Matrix4};
 const transform=(x:number,y:number,z:number,rx=0,ry=0,sx=1,sy=1,sz=1)=>{
   const m=new THREE.Matrix4();return m.compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,0,'YXZ')),new THREE.Vector3(sx,sy,sz));

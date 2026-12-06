@@ -81,6 +81,7 @@ export class CampusTour {
   private previous = this.vehicle;
   private visual = this.vehicle;
   private readonly style:CampusStyleRuntime;
+  private readonly styleDiagnostics=new URLSearchParams(location.search).get('debug')==='storybook';
   private readonly lens = new CampusLens();
   private readonly carShadow: THREE.Mesh;
   private readonly mapBase = document.createElement('canvas');
@@ -112,7 +113,7 @@ export class CampusTour {
     this.story=new CampusStory(reducedMotion);this.scene.add(this.story.group);
     this.exhibit=new CampusExhibit(reducedMotion);this.scene.add(this.exhibit.group);
     try{this.discoveries=loadDiscoveries(localStorage);}catch{}
-    this.life=new CampusLife(reducedMotion);this.scene.add(this.life.group);
+    this.life=new CampusLife(reducedMotion,this.style.local);this.scene.add(this.life.group);
     try{this.stamps=loadStamps(localStorage);}catch{/* storage may be unavailable */}
     const shadows=createTourShadows(this.style.local?'low':quality);
     this.carShadow=shadows.car;this.scene.add(shadows.group,this.carShadow);
@@ -441,6 +442,7 @@ export class CampusTour {
   private setView(view: View) {
     this.view = view;
     this.style.setOverview(view==='overview');
+    if(this.style.local)this.life.invalidate();
     if(view==='drive'&&this.style.local&&!this.auto)this.storyCamera=true;
     if(view==='drive'){this.exhibit.hide();this.exhibitId=undefined;}
     if(view==='overview'&&this.auto&&!this.auto.completed)this.auto.paused=true;
@@ -648,6 +650,7 @@ export class CampusTour {
     }
     if(this.mapElapsed>=.067){this.mapElapsed=0;this.drawMap();}
     this.style.render(this.camera.position);
+    if(this.styleDiagnostics&&this.style.inspect)this.panel.dataset.storybookState=JSON.stringify(this.style.inspect());
     this.life.renderNear(this.camera.position,this.view==='drive',this.style.local?(x,z)=>this.style.isRevealed(x,z):undefined);
     if(this.view==='overview'&&this.lensEnabled&&this.introTime===null)this.lens.render(renderer,this.scene,this.camera,this.orbit.target);
     else renderer.render(this.scene,this.camera);
