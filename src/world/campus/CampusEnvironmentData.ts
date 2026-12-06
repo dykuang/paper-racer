@@ -121,7 +121,7 @@ const LAKE_PLAN:readonly [number,number][]=[
   [946,814],[929,801],[930,780],[942,752],[943,725],
   [937,700],[941,673],[941,644],[940,618],[949,590],[974,568],[985,554]
 ];
-export const MAIN_LAKE=polygonPatch('ruohai','海琴西侧大湖区',994,655,LAKE_PLAN);
+export const MAIN_LAKE=polygonPatch('ruohai','海琴西侧大湖区',1002,655,LAKE_PLAN);
 export const MAIN_LAKE_WATER_Y=-1.6;
 patches.push(MAIN_LAKE);
 // South of the old library and the intervening east-west road. No surveyed
@@ -229,7 +229,7 @@ export const SPORTS_FIELD=CAMPUS_BLOCKS.find(b=>b.kind==='sports')!;
 export const fieldElevation=(b:CampusBlock)=>b.kind==='sports'?SPORTS_ELEVATION:b.kind==='court'?BASKETBALL_ELEVATION:0;
 export const ENVIRONMENT_POINTS = [
   ...[...LAKES,...OPEN_SPACES].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,height:0,focus:Math.max(p.rx,p.rz)*4,yaw:0})),
-  ...HILLS.slice(0,2).map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,height:p.height,focus:p.rx*4,yaw:0})),
+  ...[...HILLS.slice(0,2),...HILLS.filter(p=>p.id==='rongyuan-west-hill'&&!HILLS.slice(0,2).includes(p))].map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,height:p.height,focus:p.rx*4,yaw:0})),
   ...['海琴楼群','荔园','榕园','梅园','瀚林楼群','槿园','桐园宿舍','翰林路篮球场'].map(name=>{
     const group=blocks.filter(b=>b.district===name), b=group[0]!;
     return {id:'district-'+name,name,x:b.x,z:b.z,height:b.height+fieldElevation(b),focus:190,yaw:0};
@@ -245,6 +245,7 @@ export const ENVIRONMENT_POINTS = [
   })),
   ...blocks.filter(b=>b.kind==='tongyuan').map((b,i)=>({id:b.id,name:'桐园宿舍 '+(i+1)+'（代表模型）',x:b.x,z:b.z,height:b.height,focus:125,yaw:b.yaw})),
   ...blocks.filter(b=>b.kind==='jinyuan').map((b,i)=>({id:b.id,name:'槿园'+(i+1)+'号',x:b.x,z:b.z,height:b.height,focus:175,yaw:b.yaw})),
+  {id:'ruohai-bridge',name:'海琴西湖东西向步行桥',...planPoint(996.5,650),height:1.18,focus:220,yaw:0},
   {id:'northeast-gate',name:'东北校门',x:NORTHEAST_GATE.x,z:NORTHEAST_GATE.z,height:6.2,focus:110,yaw:NORTHEAST_GATE.yaw},
   {id:'north-gate',name:'北门',x:NORTH_GATE.x,z:NORTH_GATE.z,height:6.2,focus:110,yaw:0},
   {id:'roundabout',name:'北门十字路口转盘',x:ROUNDABOUT.x,z:ROUNDABOUT.z,height:0,focus:100,yaw:0},
