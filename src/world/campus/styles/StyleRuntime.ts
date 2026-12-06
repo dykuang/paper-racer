@@ -1,3 +1,5 @@
+import type {Season} from '../CampusConditions';
+import {collectSeasonMaterials,applySeasonColors} from '../CampusAtmosphere';
 import type * as THREE from 'three';
 import {createCampusWorld} from '../CampusWorld';
 import {CampusReveal,CampusVisibility} from '../CampusVisuals';
@@ -7,6 +9,8 @@ import {StorybookStyle} from './StorybookStyle';
 export interface CampusStyleRuntime{
   readonly world:THREE.Group;
   readonly local:boolean;
+  setSeason(season:Season):void;
+  setPageTint(color:number):void;
   replay():void;
   finish():void;
   introUpdate(dt:number):void;
@@ -22,6 +26,10 @@ class ClassicStyle implements CampusStyleRuntime{
   private readonly reveal=new CampusReveal(this.world);
   private readonly visibility=new CampusVisibility(this.world);
   private overview=true;
+  private readonly seasonMaterials=collectSeasonMaterials(this.world);
+  constructor(season:Season){this.setSeason(season);}
+  setSeason(season:Season){applySeasonColors(this.seasonMaterials,season);}
+  setPageTint(_color:number){}
   replay(){this.reveal.replay();}
   finish(){this.reveal.finish();}
   introUpdate(dt:number){this.reveal.update(dt);}
@@ -30,8 +38,8 @@ class ClassicStyle implements CampusStyleRuntime{
   render(camera:THREE.Vector3){this.visibility.update(!this.overview,camera);}
   isRevealed(){return true;}
 }
-const factories:Record<CampusStyleId,(reduced:boolean,quality:ShadowQuality)=>CampusStyleRuntime>={
-  classic:()=>new ClassicStyle(),
-  storybook:(reduced,quality)=>new StorybookStyle(reduced,quality)
+const factories:Record<CampusStyleId,(reduced:boolean,quality:ShadowQuality,season:Season)=>CampusStyleRuntime>={
+  classic:(_reduced,_quality,season)=>new ClassicStyle(season),
+  storybook:(reduced,quality,season)=>new StorybookStyle(reduced,quality,season)
 };
-export function createCampusStyle(id:CampusStyleId,reduced:boolean,quality:ShadowQuality){return factories[id](reduced,quality);}
+export function createCampusStyle(id:CampusStyleId,reduced:boolean,quality:ShadowQuality,season:Season='summer'){return factories[id](reduced,quality,season);}

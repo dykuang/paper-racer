@@ -1,3 +1,5 @@
+import {CampusAtmosphere,campusLight} from '../world/campus/CampusAtmosphere';
+import {DEFAULT_CAMPUS_CONDITIONS,WEATHER_LABELS,SEASON_LABELS,TIME_LABELS,campusConditionLabel,type CampusConditions} from '../world/campus/CampusConditions';
 import type { CampusStyleId } from '../world/campus/styles/CampusStyle';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -74,6 +76,11 @@ export class CampusTour {
   private photoPrevious:View='overview';
   private photoLens=true;
   private readonly sun=new THREE.DirectionalLight(0xffdfb8,1.85);
+  private readonly hemisphere=new THREE.HemisphereLight(0xfff3dc,0xb2b497,1.25);
+  private readonly fill=new THREE.DirectionalLight(0xf1e4ce,.48);
+  private readonly atmosphere:CampusAtmosphere;
+  private conditions:CampusConditions;
+  private readonly conditionLabel=document.createElement('small');
   private lightPreset=0;
   private message='';
   private messageTime=0;
@@ -104,11 +111,12 @@ export class CampusTour {
 
   constructor(private readonly canvas: HTMLCanvasElement, spec: CarSpec,
     private readonly keyboard: KeyboardSource, private readonly onExit: () => void,
-    private readonly reducedMotion=false, quality:ShadowQuality='medium', style:CampusStyleId='classic') {
+    private readonly reducedMotion=false, quality:ShadowQuality='medium', style:CampusStyleId='classic',conditions:CampusConditions=DEFAULT_CAMPUS_CONDITIONS,private readonly onConditions:(c:CampusConditions)=>void=()=>{}) {
+    this.conditions={...conditions};
     this.driveSpec = spec;
     this.lensEnabled=!reducedMotion&&quality!=='low';
     this.scene.background = new THREE.Color(0xe8dfcf);
-    this.style=createCampusStyle(style,reducedMotion,quality);
+    this.style=createCampusStyle(style,reducedMotion,quality,conditions.season);
     this.scene.add(this.style.world);
     this.story=new CampusStory(reducedMotion);this.scene.add(this.story.group);
     this.exhibit=new CampusExhibit(reducedMotion);this.scene.add(this.exhibit.group);
@@ -117,14 +125,15 @@ export class CampusTour {
     try{this.stamps=loadStamps(localStorage);}catch{/* storage may be unavailable */}
     const shadows=createTourShadows(this.style.local?'low':quality);
     this.carShadow=shadows.car;this.scene.add(shadows.group,this.carShadow);
-    this.scene.add(new THREE.HemisphereLight(0xfff3dc, 0xb2b497, 1.25));
+    this.scene.add(this.hemisphere);
     const sun = this.sun;
     sun.position.set(-450, 600, 340);
-    const fill=new THREE.DirectionalLight(0xf1e4ce,.48);
+    const fill=this.fill;
     fill.position.set(250,250,450);
     this.scene.add(sun,fill);
     this.car = createCarModel(spec);
     this.scene.add(this.car.root);
+    this.atmosphere=new CampusAtmosphere(quality,reducedMotion);this.scene.add(this.atmosphere.root);this.applyConditions();
     this.marker = new THREE.Mesh(new THREE.RingGeometry(13, 18, 32),
       new THREE.MeshBasicMaterial({ color: 0xa43b48, side: THREE.DoubleSide, depthWrite: false }));
     this.marker.rotation.x = -Math.PI / 2;
@@ -168,7 +177,7 @@ export class CampusTour {
     title.textContent = this.style.local?'珠海校区 · 立体折纸故事书':'珠海校区 · 纸艺导览';
     const sub = document.createElement('small');
     sub.textContent = 'CAMPUS EXPLORER / 自由探索';
-    header.append(title, sub, this.status);
+    header.append(title, sub, this.status,this.conditionLabel);
     const actions = document.createElement('div');
     actions.className = 'campus-tour-card campus-tour-actions';
     this.viewButton.type = 'button';
@@ -187,7 +196,15 @@ export class CampusTour {
     this.lifeButton.type='button';this.lifeButton.addEventListener('click',()=>{this.lifeEnabled=!this.lifeEnabled;this.life.setVisible(this.lifeEnabled);this.syncUI();});
     const photo=this.button('摄影模式',()=>this.enterPhoto());
     const quickPhoto=this.button('纸艺明信片',()=>{this.photoPending=true;});
-    actions.append(this.viewButton, this.button('全图', () => this.setView('overview')),this.autoButton,this.pauseButton,this.cameraButton,this.rateButton,this.lensButton,replay,this.audioButton,this.lifeButton,photo,quickPhoto,this.collectionButton,
+    const conditionsPanel=document.createElement('div');conditionsPanel.className='campus-condition-panel';conditionsPanel.hidden=true;
+    const toggleConditions=this.button('天气 / 四季',()=>{conditionsPanel.hidden=!conditionsPanel.hidden;toggleConditions.setAttribute('aria-expanded',String(!conditionsPanel.hidden));});toggleConditions.setAttribute('aria-expanded','false');
+    for(const [key,label,options] of [['weather','天气',WEATHER_LABELS],['season','季节',SEASON_LABELS],['time','时段',TIME_LABELS]] as const){
+      const field=document.createElement('label');field.textContent=label;const select=document.createElement('select');select.setAttribute('aria-label',label);
+      for(const [value,name] of Object.entries(options)){const opt=document.createElement('option');opt.value=value;opt.textContent=name;select.append(opt);}
+      select.value=this.conditions[key];select.addEventListener('change',()=>{Object.assign(this.conditions,{[key]:select.value});this.applyConditions();this.onConditions({...this.conditions});select.blur();});field.append(select);conditionsPanel.append(field);
+    }
+    conditionsPanel.append(this.button('完成',()=>{conditionsPanel.hidden=true;toggleConditions.setAttribute('aria-expanded','false');}));
+    actions.append(this.viewButton, this.button('全图', () => this.setView('overview')),this.autoButton,this.pauseButton,this.cameraButton,this.rateButton,this.lensButton,replay,this.audioButton,this.lifeButton,photo,quickPhoto,this.collectionButton,toggleConditions,
       this.button('重置车辆', () => this.reset()), this.button('退出 · Esc', this.onExit));
     const mapCard = document.createElement('div');
     mapCard.className = 'campus-tour-card campus-tour-map';
@@ -247,7 +264,7 @@ export class CampusTour {
     const lighting=this.button('光照：暖昼',()=>{this.lightPreset=(this.lightPreset+1)%3;this.applyPhotoLight();lighting.textContent='光照：'+['暖昼','清晨','夕照'][this.lightPreset];});
     const label=document.createElement('label');label.textContent='焦距 ';label.append(fov);
     this.photoTools.append(label,lens,lighting,this.button('导出明信片',()=>{this.photoPending=true;}),this.button('退出摄影 · Esc',()=>this.leavePhoto()));
-    this.panel.append(header, actions, mapCard, this.driveControls, this.storyCard, help,this.photoTools);
+    this.panel.append(header, actions, conditionsPanel,mapCard, this.driveControls, this.storyCard, help,this.photoTools);
     this.syncUI();
   }
 
@@ -339,6 +356,21 @@ export class CampusTour {
     if(this.auto.completed){this.showPoint(target,true);this.notify('已到达 '+target.name);}else this.follow(0,true);
     this.syncUI();
   }
+  private applyConditions(){
+    const c=this.conditions,p=campusLight(c,this.storyCamera);
+    this.scene.background=new THREE.Color(p.background);
+    this.hemisphere.color.setHex(p.sky);this.hemisphere.groundColor.setHex(p.ground);this.hemisphere.intensity=p.fill;
+    this.sun.color.setHex(p.sun);this.sun.intensity=p.key;this.fill.intensity=c.time==='night'?.18:.42;
+    this.sun.position.set(c.time==='dawn'?450:-450,c.time==='night'?310:c.time==='dawn'||c.time==='dusk'?180:600,c.time==='dawn'?-340:340);
+    this.style.setSeason(c.season);this.style.setPageTint(p.pageTint);this.atmosphere.setConditions(c);
+    this.conditionLabel.textContent=campusConditionLabel(c);this.conditionLabel.className='campus-condition-label';
+    this.panel.dataset.weather=c.weather;this.panel.dataset.season=c.season;this.panel.dataset.time=c.time;
+    this.applyFog();
+  }
+  private applyFog(){
+    const p=campusLight(this.conditions,this.storyCamera);
+    this.scene.fog=this.view==='drive'?new THREE.Fog(p.fogColor,p.near,p.far):null;
+  }
   private applyPhotoLight(){
     this.sun.color.setHex([0xffdfb8,0xd8eaff,0xffb779][this.lightPreset]!);
     this.sun.intensity=[1.85,1.55,2.15][this.lightPreset]!;
@@ -358,7 +390,7 @@ export class CampusTour {
     const lighting=[...this.photoTools.querySelectorAll('button')].find(b=>b.textContent?.startsWith('光照：'));if(lighting)lighting.textContent='光照：暖昼';
   }
   private leavePhoto(){
-    if(!this.photoMode)return;this.photoMode=false;this.lensEnabled=this.photoLens;this.lightPreset=0;this.applyPhotoLight();
+    if(!this.photoMode)return;this.photoMode=false;this.lensEnabled=this.photoLens;this.lightPreset=0;this.applyConditions();
     this.panel.classList.remove('campus-photo-mode');this.photoTools.hidden=true;this.setView(this.photoPrevious);
   }
   private toggleAuto(){
@@ -392,7 +424,7 @@ export class CampusTour {
   }
   private setDriveCamera(){
     this.camera.fov=this.storyCamera?42:62;this.camera.updateProjectionMatrix();
-    this.scene.fog=this.storyCamera?new THREE.Fog(0xe8dfcf,190,340):new THREE.Fog(0xe8dfcf,130,225);
+    this.applyFog();
   }
   private savePostcard(){
     try{
@@ -455,7 +487,7 @@ export class CampusTour {
     if(view==='overview')this.story.update(0,this.visual.x,this.visual.z,false);
     this.introTime=null;
     this.style.finish();
-    this.scene.fog=view==='drive'?new THREE.Fog(0xe8dfcf,130,225):null;
+    this.applyFog();
     this.clearInput();
     this.vehicle = { ...this.vehicle, speed: 0, lateralSpeed: 0, steering: 0, yawRate: 0 };
     this.previous=this.visual=this.vehicle;
@@ -486,6 +518,7 @@ export class CampusTour {
     this.keyboard.clearPressed();
     this.ambience.setActive(!document.hidden);
     if (document.hidden) { this.accumulator = 0; this.previous=this.visual=this.vehicle;return; }
+    this.atmosphere.update(this.car,this.auto?.paused?0:dt,this.view==='drive',(x,z)=>this.style.isRevealed(x,z));
     this.life.advance(Math.min(dt,.1));this.exhibit.update(Math.min(dt,.1));this.ambience.setZone(this.visual.x,this.visual.z);
     if(this.messageTime>0){this.messageTime=Math.max(0,this.messageTime-dt);if(!this.messageTime)this.syncUI();}
     if (this.view === 'overview') {
@@ -660,6 +693,7 @@ export class CampusTour {
     }
     if(this.mapElapsed>=.067){this.mapElapsed=0;this.drawMap();}
     this.style.render(this.camera.position);
+    if(this.photoMode||this.view==='overview')this.atmosphere.update(this.car,0,false,(x,z)=>this.style.isRevealed(x,z));
     if(this.styleDiagnostics&&this.style.inspect)this.panel.dataset.storybookState=JSON.stringify(this.style.inspect());
     this.life.renderNear(this.camera.position,this.view==='drive',this.style.local?(x,z)=>this.style.isRevealed(x,z):undefined);
     if(this.view==='overview'&&this.lensEnabled&&this.introTime===null)this.lens.render(renderer,this.scene,this.camera,this.orbit.target);

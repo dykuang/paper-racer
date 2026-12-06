@@ -1,3 +1,4 @@
+import {conditionsFromUrl,writeCampusConditions,loadCampusConditions,saveCampusConditions,DEFAULT_CAMPUS_CONDITIONS,type CampusConditions} from '../world/campus/CampusConditions';
 import * as THREE from 'three';
 import { KeyboardSource } from '../input/KeyboardSource';
 import { TouchSource } from '../input/TouchSource';
@@ -361,7 +362,7 @@ export class Game {
     this.account = account;
 
     if (scene === 'campus-tour') {
-      this.startCampusTour(account, getCar(params.get('car') ?? account.carId),parseCampusStyle(params.get('style')));
+      this.startCampusTour(account, getCar(params.get('car') ?? account.carId),parseCampusStyle(params.get('style')),conditionsFromUrl(params));
       return;
     }
     if (scene === 'tutorial') {
@@ -477,7 +478,7 @@ export class Game {
     this.screens.showTrackSelect({
       account,
       bestLaps,
-      onTour: () => this.screens.showCampusStyle(loadCampusStyle(),style=>{const current=this.account??account;saveCampusStyle(style);this.startCampusTour(current,getCar(current.carId),style);},()=>this.showTrackSelect()),
+      onTour: () => this.screens.showCampusStyle(loadCampusStyle(),loadCampusConditions(),(style,conditions)=>{const current=this.account??account;saveCampusStyle(style);saveCampusConditions(conditions);this.startCampusTour(current,getCar(current.carId),style,conditions);},()=>this.showTrackSelect()),
       onConditions: (weather, timeOfDay) => this.mutateAccount({ weather, timeOfDay }),
       onStart: (trackId, seedText) => {
         const current = this.account ?? account;
@@ -565,7 +566,7 @@ export class Game {
     }
   }
 
-  private startCampusTour(account: Account, spec: CarSpec, style:CampusStyleId='classic'): void {
+  private startCampusTour(account: Account, spec: CarSpec, style:CampusStyleId='classic',conditions:CampusConditions=DEFAULT_CAMPUS_CONDITIONS): void {
     this.campusTour?.dispose();
     this.account = account;
     this.hand.disable();
@@ -580,8 +581,9 @@ export class Game {
     this.overlay.hidden = true;
     this.keyboard.clearAll();
     const url = new URL(location.href);
-    for (const key of ['track', 'seed', 'step', 'weather', 'time']) url.searchParams.delete(key);
+    for (const key of ['track', 'seed', 'step', 'weather', 'time','season']) url.searchParams.delete(key);
     url.searchParams.set('scene', 'campus-tour');
+    writeCampusConditions(url.searchParams,conditions);
     if(style==='classic')url.searchParams.delete('style');else url.searchParams.set('style',style);
     url.searchParams.set('car', spec.id);
     history.replaceState(history.state, '', url);
@@ -592,9 +594,10 @@ export class Game {
       url.searchParams.delete('scene');
       url.searchParams.delete('car');
       url.searchParams.delete('style');
+      for(const key of ['weather','time','season'])url.searchParams.delete(key);
       history.replaceState(history.state, '', url);
       this.showTrackSelect();
-    }, this.reducedMotion, this.settings.shadowQuality(),style);
+    }, this.reducedMotion, this.settings.shadowQuality(),style,conditions,changed=>{saveCampusConditions(changed);writeCampusConditions(url.searchParams,changed);history.replaceState(history.state,'',url);});
     this.keysClearAndResetClock();
   }
 

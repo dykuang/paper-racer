@@ -503,3 +503,13 @@ html[data-motion="reduced"] .screen {animation:none!important;}
 .campus-map-navigation select,.campus-map-navigation button{background:#f8f2e5bf}
 @media(max-width:640px){.campus-tour-map{width:35vw;min-width:0;max-width:180px;padding:3px;top:228px}.campus-map-header{flex-wrap:wrap;gap:2px}.campus-map-header small{font-size:10px}.campus-map-header button{font-size:9px}}
 @media(max-height:480px) and (orientation:landscape){.campus-tour-map{top:115px;width:min(23vw,calc((100vh - 180px)*1.1));min-width:100px}.campus-map-navigation select,.campus-map-navigation button{padding:3px;font-size:10px}}
+
+.campus-condition-selects{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 14px}
+.campus-condition-selects select{width:100%;min-width:0}
+.campus-condition-label{color:#684e37;font-weight:700}
+.campus-condition-panel{pointer-events:auto;position:absolute;z-index:16;right:12px;top:142px;display:grid;gap:8px;background:#f8f2e5f5;border:1px solid #bcb39f;border-radius:6px;padding:10px;min-width:175px}
+.campus-condition-panel label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.campus-condition-panel select{flex:1;max-width:120px;padding:5px;background:#fff9eb;color:#343735;border:1px solid #bcb39f;border-radius:4px}
+.campus-photo-mode .campus-condition-panel{display:none!important}
+@media(max-width:640px){.campus-condition-panel{top:228px;right:8px}.campus-condition-selects{gap:4px}.campus-condition-selects select{padding:5px;font-size:12px}}
+@media(max-height:480px) and (orientation:landscape){.campus-condition-panel{top:100px;max-height:calc(100vh - 115px);overflow:auto}}

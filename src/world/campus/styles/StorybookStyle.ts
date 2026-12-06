@@ -1,3 +1,4 @@
+import type {Season} from '../CampusConditions';
 import {createSportsTerrace,GRASS_OUTLINE,FLOWER_OUTLINE} from '../CampusLandscape';
 import {SPORTS_FIELD} from '../CampusEnvironmentData';
 import * as THREE from 'three';
@@ -92,6 +93,11 @@ export class StorybookStyle{
   private readonly shadow?:THREE.InstancedMesh;
   private readonly page:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial[]>;
   private coloredTiles=0;
+  private season:Season='summer';
+  private readonly face:THREE.MeshStandardMaterial;
+  private readonly plans:readonly PiecePlan[];
+  private readonly resolution:number;
+  private readonly atlasResolution:number;
   private readonly terrace:THREE.Group;
   private readonly pagePositions:Float32Array;
   private readonly pageUV:Float32Array;
@@ -100,13 +106,15 @@ export class StorybookStyle{
   private groundDirty=true;
   private lastCamera=new THREE.Vector3(Infinity,Infinity,Infinity);
   private readonly radius:number;
-  constructor(reducedMotion:boolean,quality:ShadowQuality){
+  constructor(reducedMotion:boolean,quality:ShadowQuality,season:Season='summer'){
+    this.season=season;
     this.world.name='campus-storybook-world';
     this.radius=quality==='low'?180:quality==='high'?280:230;
     const b=TOUR_BOUNDS,plans=storybookPlan(),grid=makeRevealCells(plans);
     this.cells=grid.cells;this.at=grid.at;this.controller=new RevealController(this.cells,reducedMotion);
-    const atlas=cardAtlas(quality==='low'?128:256);
-    const face=new THREE.MeshStandardMaterial({map:atlas,roughness:1,metalness:0,side:THREE.DoubleSide});
+    this.plans=plans;this.atlasResolution=quality==='low'?128:256;
+    const atlas=cardAtlas(this.atlasResolution,season);
+    const face=this.face=new THREE.MeshStandardMaterial({map:atlas,roughness:1,metalness:0,side:THREE.DoubleSide});
     const edge=new THREE.MeshStandardMaterial({color:0xe7cda0,roughness:1});
     const rim=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
     const capacities=new Map<string,{n:number;p:Panel}>();
@@ -119,7 +127,7 @@ export class StorybookStyle{
       mesh.name='storybook-'+k;mesh.count=0;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.batches.set(k,{mesh,count:0});this.world.add(mesh);
     }
     // The world page is a real horizontal mesh, not a screen overlay.
-    const resolution=quality==='low'?2048:4096;
+    const resolution=this.resolution=quality==='low'?2048:4096;
     for(const [extra,y,h,color] of [[36,-16.5,9,0xa68a69],[18,-8,8,0xe9dfc8],[0,-2.04,4,0xd6c6a1]] as const){
       const slab=new THREE.Mesh(new THREE.BoxGeometry(b.width+extra,h,b.depth+extra),new THREE.MeshStandardMaterial({color,roughness:1}));slab.position.set(b.x,y,b.z);this.world.add(slab);
     }
@@ -130,7 +138,7 @@ export class StorybookStyle{
     geo.setAttribute('position',new THREE.BufferAttribute(this.pagePositions,3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('uv',new THREE.BufferAttribute(this.pageUV,2).setUsage(THREE.DynamicDrawUsage));
     geo.setDrawRange(0,0);
-    this.page=new THREE.Mesh(geo,[false,true].map(colored=>new THREE.MeshBasicMaterial({map:printedMap(resolution,colored,plans),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
+    this.page=new THREE.Mesh(geo,[false,true].map(colored=>new THREE.MeshBasicMaterial({map:printedMap(resolution,colored,plans,season),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
     this.page.name='storybook-printed-page';this.page.frustumCulled=false;this.world.add(this.page);
     this.terrace=createSportsTerrace(this.page.material[1]);this.world.add(this.terrace);
     if(quality!=='low'){
@@ -145,6 +153,13 @@ export class StorybookStyle{
       this.shadow=new THREE.InstancedMesh(shadowGeo,mat,plans.length);this.shadow.name='storybook-contact-shadows';this.shadow.count=0;this.shadow.frustumCulled=false;this.world.add(this.shadow);
     }
   }
+  setSeason(season:Season){
+    if(season===this.season)return;
+    this.season=season;
+    const old=this.face.map;this.face.map=cardAtlas(this.atlasResolution,season);old?.dispose();
+    const material=this.page.material[1]!,previous=material.map;material.map=printedMap(this.resolution,true,this.plans,season);previous?.dispose();
+  }
+  setPageTint(color:number){for(const m of this.page.material)m.color.setHex(color);}
   inspect(){
     const counts={flat:0,unfolding:0,open:0};
     for(const c of this.cells)counts[c.state]++;
