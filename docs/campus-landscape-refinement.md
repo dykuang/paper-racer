@@ -4,3 +4,5 @@
 - Sun statue: original stylized standing pose refined with faceted bronze volume, tailored clothes, facial details, fingers, stone podium and abstract plaque strokes, not a surveyed or photo-matched replica. Storybook retains rigid layered printed cutouts.
 - Campus minimap only: higher-resolution transparent canvas, responsive width, outlined red heading arrow, transparent passive map region and collapse control. Race minimap unchanged (separate recovery PR touches race HUD).
 - Unit and real WebGL tests included. Visual fidelity and performance on actual devices require later review.
+
+See [corrected northeast and Hanlin/Rongyuan campus layout](campus-layout-dec06.md).

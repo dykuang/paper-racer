@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
 import {GARDEN_DETAILS,createGardenDetails,createSportsTerrace} from '../src/world/campus/CampusLandscape';
-import {SPORTS_ELEVATION,SPORTS_FIELD,fieldElevation,CAMPUS_BLOCKS,HAIQIN_LAWN,insidePatch,insideEnvironment} from '../src/world/campus/CampusEnvironmentData';
+import {SPORTS_ELEVATION,SPORTS_FIELD,BASKETBALL_ELEVATION,fieldElevation,CAMPUS_BLOCKS,HAIQIN_LAWN,insidePatch,insideEnvironment} from '../src/world/campus/CampusEnvironmentData';
 import {TEACH_CLEAR_HEIGHT,insideLandmark} from '../src/world/campus/CampusLandmarkData';
 import {TOUR_ROADS,tourRoadDistance} from '../src/world/campus/CampusTourData';
 import {canTourDrive,onTourRoad} from '../src/world/campus/CampusDrive';
@@ -30,7 +30,7 @@ describe('campus landscape refinements',()=>{
     expect(field.position.y).toBe(SPORTS_ELEVATION);expect(field.getObjectByName('court-painted-lines')).toBeDefined();disposeScene(world);
     for(const a of LIFE_ACTORS.filter(a=>a.field===SPORTS_FIELD))expect(lifePose(a,3).y).toBeCloseTo(SPORTS_ELEVATION+.2);
     for(const p of blockPlan(SPORTS_FIELD)){expect(p.base).toBe(SPORTS_ELEVATION);const v=new THREE.Vector3(0,0,0).applyMatrix4(paperPanels(p,1)[0]!.matrix);expect(v.y).toBeGreaterThan(SPORTS_ELEVATION);}
-    for(const b of CAMPUS_BLOCKS.filter(b=>b!==SPORTS_FIELD))expect(fieldElevation(b)).toBe(0);
+    for(const b of CAMPUS_BLOCKS.filter(b=>b!==SPORTS_FIELD))expect(fieldElevation(b)).toBe(b.kind==='court'?BASKETBALL_ELEVATION:0);
   });
   it('does not obstruct any road centreline',()=>{
     for(const road of TOUR_ROADS)for(let i=1;i<road.length;i++){const a=road[i-1]!,b=road[i]!,n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1]));for(let j=0;j<=n;j++){const t=j/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;expect(onTourRoad(x,z)&&canTourDrive(x,z)).toBe(true);}}

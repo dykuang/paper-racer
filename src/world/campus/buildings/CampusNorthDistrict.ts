@@ -161,3 +161,13 @@ export function angledGym(g:THREE.Group,p:Palette,b:CampusBlock){
   boxes(g,p.glass,glass);boxes(g,p.white,columns);
   g.userData.planShape='irregular-gym-roof';
 }
+
+export function footballPitch(g:THREE.Group,p:Palette,b:CampusBlock){
+  const w=b.width,d=b.depth;box(g,p.roof,0,.07,0,w-.2,.14,d-.2);
+  const k=pen(.17);k.rect(0,0,w*.89,d*.91);k.line(-w*.445,0,w*.445,0);k.arc(0,0,w*.14,w*.14);
+  for(const side of [-1,1]){
+    k.rect(0,side*d*.39,w*.53,d*.13);k.rect(0,side*d*.43,w*.25,d*.05);
+    boxes(g,p.white,[[-w*.12,1.1,side*d*.46,.14,2.2,.14],[w*.12,1.1,side*d*.46,.14,2.2,.14],[0,2.2,side*d*.46,w*.24,.14,.14]]);
+  }
+  courtPaint(g,p,k.vertices);g.userData.planShape='north-south-football-pitch';
+}

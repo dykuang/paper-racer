@@ -6,7 +6,7 @@ import {STREET_PROPS} from '../CampusStreetScenery';
 import type {ArtKind} from './PrintedArt';
 export type ShapeKind='rect'|'tree'|'pine'|'hill'|'arch'|'statue'|'lamp'|'hedge'|'triangle'|'grass'|'flower'|'statue-profile'|'tree-left'|'tree-right'|'pine-left'|'pine-right'|'hedge-left'|'hedge-right';
 export type PiecePlan={id:string;x:number;z:number;yaw:number;w:number;d:number;h:number;base:number;art:ArtKind;kind:'box'|'cross'|'flap'|'polygon';shape?:ShapeKind;points?:readonly (readonly [number,number])[]};
-export const FIELD_KINDS=new Set(['sports','tennis','court','pool']);
+export const FIELD_KINDS=new Set(['sports','tennis','court','pool','football','rong-plaza']);
 export function blockPlan(b:CampusBlock):PiecePlan[]{
   const result:PiecePlan[]=[];
   const add=(x:number,z:number,w:number,d:number,h:number,art:ArtKind='red',yaw=0,kind:PiecePlan['kind']='box',shape?:ShapeKind,points?:PiecePlan['points'])=>{
@@ -19,7 +19,7 @@ export function blockPlan(b:CampusBlock):PiecePlan[]{
   };
   const n=Number(b.id.split('-').pop());
   if(FIELD_KINDS.has(b.kind)){
-    if(b.kind==='sports')for(const s of [-1,1])add(0,s*b.depth*.255,b.width*.134,.12,2.3,'pier',0,'flap');
+    if(b.kind==='sports'||b.kind==='football')for(const s of [-1,1])add(0,s*b.depth*(b.kind==='sports'?.255:.46),b.width*(b.kind==='sports'?.134:.24),.12,2.3,'pier',0,'flap');
     if(b.kind==='tennis')for(const x of [-.235,.235])for(const z of [-.235,.235])add(x*b.width,z*b.depth,b.width*.38,.1,1.1,'pier',0,'flap');
     if(b.kind==='court')for(const s of [-1,1])add(s*b.width*.445,0,1.65,.1,3,'pier',Math.PI/2,'flap');
     return result;
@@ -65,6 +65,8 @@ export function blockPlan(b:CampusBlock):PiecePlan[]{
     case 'jinyuan':bar(0,0,.97,.97,1,'tower');break;
     case 'jinfood':bar(0,0,.97,.97,1,'red');bar(0,.48,.34,.03,.38,'blue');break;
     case 'tongyuan':bar(0,0,1,1,1,'wall');break;
+    case 'rong-arc':for(let i=0;i<7;i++){const t=(i-3)/3;bar(t*.41,.28-.50*t*t,.15,.47,.84+.12*Math.abs(t),'wall',Math.atan(-t*b.depth*.85/b.width));}break;
+    case 'rong-fan':for(let i=0;i<5;i++){const a=(i-2)*.29;bar(-.22+Math.cos(a)*(.23+.17),Math.sin(a)*(.43-.17*b.width/b.depth),.56,.17,.85+.07*(2-Math.abs(i-2)),'wall',-a);}break;
     case 'dorm':bar(0,0,1,1,1,'wall');break;
     default:bar(0,0,1,1,1,b.kind==='gatepost'?'red':'wall');
   }return result;

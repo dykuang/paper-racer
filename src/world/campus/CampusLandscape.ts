@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {createPaperMaterial} from '../PaperMaterial';
-import {CAMPUS_TREES,HAIQIN_LAWN,insidePatch,insideEnvironment,roadsideStations,SPORTS_FIELD,SPORTS_ELEVATION,type CampusBlock} from './CampusEnvironmentData';
+import {CAMPUS_TREES,HAIQIN_LAWN,insideOpenSpace,insidePatch,insideEnvironment,roadsideStations,SPORTS_FIELD,SPORTS_ELEVATION,BASKETBALL_TERRACE,BASKETBALL_ELEVATION,type CampusBlock} from './CampusEnvironmentData';
 import {insideLandmark} from './CampusLandmarkData';
 import {TOUR_BOUNDS,tourRoadDistance} from './CampusTourData';
 import {STREET_PROPS} from './CampusStreetScenery';
@@ -28,7 +28,7 @@ function generateGarden(){
       if(out.length>=460)break;
       const off=15+rng()*9,x=p.x-p.uz*off*side,z=p.z+p.ux*off*side;
       const flower=rng()<.19;
-      if(flower&&insidePatch(l,x,z,4))continue;
+      if(flower&&insideOpenSpace(x,z,4))continue;
       add(x,z,flower?'flower':'grass',flower?3.4+rng()*1.7:1.2+rng()*1.8,flower?.85:.35+rng()*.6,Math.atan2(-p.uz,p.ux)+rng()*.6);
     }
   }
@@ -92,4 +92,27 @@ export function createSportsTerrace(topMaterial?:THREE.Material){
     uv.needsUpdate=true;const top=new THREE.Mesh(geo,topMaterial);top.position.y=SPORTS_ELEVATION+.02;top.name='sports-terrace-printed-pitch';g.add(top);
   }
   return g;
+}
+
+export function createBasketballTerrace(topMaterial?:THREE.Material){
+  const p=BASKETBALL_TERRACE,g=new THREE.Group();g.name='campus-basketball-terrace';g.position.set(p.x,0,p.z);
+  const mats=[0x9e8d76,0xb2a387,0xbab29b,0x8fa36b].map(c=>createPaperMaterial('cardstock',c));
+  const height=BASKETBALL_ELEVATION,w=p.rx*2,d=p.rz*2;
+  for(let i=0;i<4;i++){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w-3,height/4,d),mats[i]!);
+    m.position.set(1.5,(i+.5)*height/4,0);m.name='basketball-retaining-layer-'+i;m.receiveShadow=true;g.add(m);
+    const edge=new THREE.Mesh(new THREE.BoxGeometry(3,height/4,d-20),mats[i]!);
+    edge.position.set(-w/2+1.5,(i+.5)*height/4,10);g.add(edge);
+  }
+  const stairs=new THREE.Group();stairs.name='basketball-access-stairs';
+  for(let i=0;i<16;i++){
+    const h=height*(i+1)/16,m=new THREE.Mesh(new THREE.BoxGeometry(3,h,1.25),mats[0]!);
+    m.position.set(-w/2+1.5,h/2,-d/2+(i+.5)*1.25);stairs.add(m);
+  }g.add(stairs);
+  if(topMaterial){
+    const geo=new THREE.PlaneGeometry(w-3,d);geo.rotateX(-Math.PI/2);geo.translate(1.5,0,0);
+    const pos=geo.getAttribute('position'),uv=geo.getAttribute('uv'),bounds=TOUR_BOUNDS;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,(p.x+pos.getX(i)-bounds.minX)/bounds.width,1-(p.z+pos.getZ(i)-bounds.minZ)/bounds.depth);
+    uv.needsUpdate=true;const top=new THREE.Mesh(geo,topMaterial);top.position.y=height+.02;top.name='basketball-terrace-printed-courts';g.add(top);
+  }return g;
 }

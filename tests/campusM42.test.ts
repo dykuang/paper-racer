@@ -32,30 +32,30 @@ describe('M4.2 named campus topology',()=>{
     expect(statue.z).toBeLessThan(ROUNDABOUT.z);
     expect(sports.x).toBeGreaterThan(teach.x+TEACH_DEPTH/2);
     expect(sports.x).toBeLessThan(statue.x);expect(sports.z).toBeLessThan(statue.z);
-    expect(Math.abs(sports.z-(teach.z-TEACH_LENGTH/2))).toBeLessThan(TEACH_LENGTH/3);
+    expect(sports.z).toBeGreaterThan(teach.z-TEACH_LENGTH/3);
   });
   it('keeps courts, Liyuan, Rongyuan in strict east-west order north of Hanlin',()=>{
     const courts=group('翰林路篮球场'),li=group('荔园'),rong=group('榕园');
-    expect(courts.length).toBeGreaterThanOrEqual(3);
+    expect(courts.length).toBe(8);
     expect(Math.min(...courts.map(b=>b.x))).toBeGreaterThan(Math.max(...li.map(b=>b.x)));
     expect(Math.min(...li.map(b=>b.x))).toBeGreaterThan(Math.max(...rong.map(b=>b.x)));
     for(const b of [...courts,...li,...rong])expect(b.z).toBeLessThan(hanlinZAt(b.x));
     const han=group('瀚林楼群');
     for(let i=0;i<han.length;i++){
       const b=han[i]!;expect(b.z-hanlinZAt(b.x)).toBeGreaterThan(0);
-      expect(b.z-hanlinZAt(b.x)).toBeLessThan(44);
+      expect(b.z-hanlinZAt(b.x)).toBeGreaterThan(44);
       if(i)expect(b.x).toBeLessThan(han[i-1]!.x);
     }
   });
   it('places two tall Jinyuan towers on either side of north gate and a low dining hall between',()=>{
     const [west,east]=group('槿园'),food=kind('jinfood'),gym=kind('gym');
     expect(west!.x).toBeLessThan(NORTH_GATE.x);expect(east!.x).toBeGreaterThan(NORTH_GATE.x);
-    expect(food.x).toBeGreaterThan(west!.x);expect(food.x).toBeLessThan(east!.x);
+    expect(food.x).toBeGreaterThan(NORTH_GATE.x);expect(food.x).toBeLessThan(east!.x);
     for(const b of [west!,east!,food])expect(b.z).toBeLessThan(gym.z);
     expect(west!.height).toBeGreaterThan(food.height*3);expect(east!.height).toBeGreaterThan(food.height*3);
     for(const [x,z] of NORTH_GATE_ROAD)expect(canTourDrive(x,z)).toBe(true);
   });
-  it('renders sports fields, three courts, towers, canteen and elevated gate',()=>{
+  it('renders sports fields, eight courts, towers, canteen and elevated gate',()=>{
     const world=createCampusWorld();
     for(const b of CAMPUS_BLOCKS.filter(b=>['court','sports','jinyuan','jinfood'].includes(b.kind))){
       expect(world.getObjectByName(b.id)?.userData.planShape).toBeTruthy();

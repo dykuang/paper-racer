@@ -1,7 +1,7 @@
 import {CAMPUS_DETAIL,cellDetail} from '../CampusQuality';
 import type {Season} from '../CampusConditions';
-import {createSportsTerrace,GRASS_OUTLINE,FLOWER_OUTLINE} from '../CampusLandscape';
-import {SPORTS_FIELD} from '../CampusEnvironmentData';
+import {createSportsTerrace,createBasketballTerrace,GRASS_OUTLINE,FLOWER_OUTLINE} from '../CampusLandscape';
+import {SPORTS_FIELD,BASKETBALL_TERRACE} from '../CampusEnvironmentData';
 import * as THREE from 'three';
 import {TOUR_BOUNDS} from '../CampusTourData';
 import type {ShadowQuality} from '../../PaperLighting';
@@ -101,6 +101,7 @@ export class StorybookStyle{
   private readonly resolution:number;
   private readonly atlasResolution:number;
   private readonly terrace:THREE.Group;
+  private readonly basketballTerrace:THREE.Group;
   private readonly pagePositions:Float32Array;
   private readonly pageUV:Float32Array;
   private overview=true;
@@ -151,7 +152,7 @@ export class StorybookStyle{
     geo.setDrawRange(0,0);
     this.page=new THREE.Mesh(geo,[false,true].map(colored=>new THREE.MeshBasicMaterial({map:printedMap(resolution,colored,plans,season),side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
     this.page.name='storybook-printed-page';this.page.frustumCulled=false;this.world.add(this.page);
-    this.terrace=createSportsTerrace(this.page.material[1]);this.world.add(this.terrace);
+    this.terrace=createSportsTerrace(this.page.material[1]);this.basketballTerrace=createBasketballTerrace(this.page.material[1]);this.world.add(this.terrace,this.basketballTerrace);
     if(quality!=='low'){
       const shadowGeo=new THREE.PlaneGeometry(1,1);shadowGeo.rotateX(-Math.PI/2);
       const size=32,data=new Uint8Array(size*size*4);
@@ -205,6 +206,7 @@ export class StorybookStyle{
   }
   render(camera:THREE.Vector3,viewCamera?:THREE.Camera){
     if(this.groundDirty)this.updateGround();
+    this.basketballTerrace.visible=this.overview||[-.8,0,.8].some(x=>[-.8,0,.8].some(z=>this.at(BASKETBALL_TERRACE.x+x*BASKETBALL_TERRACE.rx,BASKETBALL_TERRACE.z+z*BASKETBALL_TERRACE.rz).state!=='flat'));
     this.terrace.visible=this.overview||[-.43,0,.43].some(x=>[-.43,0,.43].some(z=>this.at(SPORTS_FIELD.x+x*SPORTS_FIELD.width,SPORTS_FIELD.z+z*SPORTS_FIELD.depth).state!=='flat'));
     const perspective=viewCamera as THREE.PerspectiveCamera|undefined;
     const moved=camera.distanceToSquared(this.lastCamera)>36||!!viewCamera&&(viewCamera.quaternion.angleTo(this.lastRotation)>.035||perspective?.fov!==this.lastFov||perspective?.aspect!==this.lastAspect);

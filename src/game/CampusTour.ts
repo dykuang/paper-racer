@@ -13,7 +13,7 @@ import {createCampusStyle,type CampusStyleRuntime} from '../world/campus/styles/
 import { TOUR_BOUNDS, TOUR_ROADS, tourSpawn, overviewDistance, ROUNDABOUT, TOUR_ROAD_LABELS, TEACH_CROSS_X, TEACH_CROSS_Z, crossRoadName, tourRoadDistance } from '../world/campus/CampusTourData';
 import { disposeScene } from '../world/disposeScene';
 import { LANDMARKS, type Landmark } from '../world/campus/CampusLandmarkData';
-import { ENVIRONMENT_POINTS, HILLS, LAKES, CAMPUS_BLOCKS, HAIQIN_LAWN, HANLIN_TREES, SHORE_X } from '../world/campus/CampusEnvironmentData';
+import { ENVIRONMENT_POINTS, HILLS, LAKES, CAMPUS_BLOCKS, OPEN_SPACES, BASKETBALL_TERRACE, HANLIN_TREES, SHORE_X } from '../world/campus/CampusEnvironmentData';
 import { advanceTour, interpolateTour, TOUR_FIXED } from '../world/campus/CampusDrive';
 import { createTourShadows } from '../world/campus/CampusVisuals';
 import { CampusLens } from '../world/campus/CampusLens';
@@ -655,12 +655,13 @@ export class CampusTour {
       if(p.outline){p.outline.forEach(([a,c],i)=>i?ctx.lineTo(x(a),z(c)):ctx.moveTo(x(a),z(c)));ctx.closePath();}
       else ctx.ellipse(x(p.x),z(p.z),p.rx*s,p.rz*s,0,0,Math.PI*2);ctx.fill();
     }
-    ctx.fillStyle='#90ad70';ctx.beginPath();
-    HAIQIN_LAWN.outline!.forEach(([a,c],i)=>i?ctx.lineTo(x(a),z(c)):ctx.moveTo(x(a),z(c)));
-    ctx.closePath();ctx.fill();
+    for(const p of [...OPEN_SPACES,BASKETBALL_TERRACE]){
+      ctx.fillStyle=p.height?'#a4a386':'#90ad70';ctx.beginPath();
+      p.outline!.forEach(([a,c],i)=>i?ctx.lineTo(x(a),z(c)):ctx.moveTo(x(a),z(c)));ctx.closePath();ctx.fill();
+    }
     ctx.fillStyle='#b65543';
     for(const p of CAMPUS_BLOCKS){
-      ctx.save();ctx.fillStyle=p.kind==='sports'||p.kind==='court'||p.kind==='tennis'?'#5e8a76':p.kind==='pool'?'#78b4c5':p.kind==='music'?'#f0ece2':'#b65543';ctx.translate(x(p.x),z(p.z));ctx.rotate(-p.yaw);
+      ctx.save();ctx.fillStyle=p.kind==='sports'||p.kind==='court'||p.kind==='tennis'||p.kind==='football'?'#5e8a76':p.kind==='pool'?'#78b4c5':p.kind==='music'?'#f0ece2':'#b65543';ctx.translate(x(p.x),z(p.z));ctx.rotate(-p.yaw);
       if(p.kind==='haiqin'&&p.id.endsWith('-6')){
         ctx.beginPath();for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4,xx=Math.cos(a)*p.width*s*.27,zz=Math.sin(a)*p.depth*s*.48;i?ctx.lineTo(xx,zz):ctx.moveTo(xx,zz);}ctx.closePath();ctx.fill();
         for(const side of [-1,1])ctx.fillRect((side*.37-.115)*p.width*s,-p.depth*s*.41,p.width*s*.23,p.depth*s*.82);
@@ -669,6 +670,8 @@ export class CampusTour {
         for(let i=0;i<3;i++){ctx.save();ctx.rotate(-i*Math.PI*2/3);ctx.fillRect(-p.width*s*.10,-p.depth*s*.44,p.width*s*.20,p.depth*s*.39);ctx.restore();}
       }else if(p.kind==='sports'){
         ctx.fillRect(-p.width*s/2,-p.depth*s/2,p.width*s,p.depth*s);ctx.strokeStyle='#aa674a';ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(0,0,p.width*s*.40,p.depth*s*.42,0,0,Math.PI*2);ctx.stroke();
+      }else if(p.kind==='rong-plaza'){
+        for(let i=0;i<3;i++){ctx.fillStyle=i%2?'#e5d8b9':'#c2ac89';ctx.beginPath();ctx.arc(0,0,p.width*s*(.49-i*.13),0,Math.PI*2);ctx.fill();}
       }else if(p.kind==='music'){ctx.beginPath();ctx.ellipse(0,0,p.width*s/2,p.depth*s/2,0,0,Math.PI*2);ctx.fill();}
       else ctx.fillRect(-p.width*s/2,-p.depth*s/2,p.width*s,p.depth*s);
       ctx.restore();

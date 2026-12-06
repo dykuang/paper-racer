@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
 import { TOUR_BOUNDS } from './CampusTourData';
-import { HILLS, LAKES, HAIQIN_LAWN, SHORE_X, shoreLine, insidePatch, type Patch } from './CampusEnvironmentData';
+import { HILLS, LAKES, OPEN_SPACES, YIN_PARK, SHORE_X, shoreLine, insidePatch, type Patch } from './CampusEnvironmentData';
 
 // Die-cut nested paper contours: a relief assembled from sheets, never a smooth mesh.
 function outline(rx:number,rz:number,phase:number) {
@@ -75,12 +75,17 @@ export function createCampusTerrain() {
   const edge=createPaperMaterial('cutEdge',0x7d9167);
   const greens=[0x9bb47d,0x86a36f,0x739564,0x64885e,0x527653].map(m);
   HILLS.forEach((p,i)=>hill(g,p,greens,edge,i));
-  const lawn=HAIQIN_LAWN;
-  const shape=new THREE.Shape(lawn.outline!.map(([x,z])=>new THREE.Vector2(x-lawn.x,-(z-lawn.z))));
-  // Flush, printed cardstock grass with a very thin edge; no obstacle.
   const grass=createPaperMaterial('landscape',0x8fae6c,{roughness:1});
-  const lawnMesh=sheet(g,shape,lawn.x,lawn.z,.001,.005,grass,edge);
-  lawnMesh.name='haiqin-open-lawn';lawnMesh.castShadow=false;
+  for(const lawn of OPEN_SPACES){
+    const shape=new THREE.Shape(lawn.outline!.map(([x,z])=>new THREE.Vector2(x-lawn.x,-(z-lawn.z))));
+    const mesh=sheet(g,shape,lawn.x,lawn.z,.001,.005,grass,edge);
+    mesh.name=lawn.id==='haiqin-lawn'?'haiqin-open-lawn':lawn.id;mesh.castShadow=false;
+  }
+  const pathMat=m(0xd8c9a6),park=YIN_PARK;
+  for(const [w,d] of [[park.rx*1.65,2.8],[2.8,park.rz*1.8]]){
+    const path=new THREE.Mesh(new THREE.BoxGeometry(w!,.035,d!),pathMat);path.position.set(park.x,.03,park.z);path.name='yin-park-path';g.add(path);
+  }
+  const flower=new THREE.Mesh(new THREE.CylinderGeometry(2.8,3,.15,24),m(0xb77c72));flower.position.set(park.x,.12,park.z);g.add(flower);
   const waters=[0xd5d4a8,0x94c3c4,0x6aa5b4].map(m);
   const waterEdge=m(0x8daeb0);
   const wave=new THREE.LineBasicMaterial({color:0xe1e9d6,transparent:true,opacity:.78});

@@ -1,5 +1,5 @@
 import { TOUR_ROADS, TOUR_ROAD_WIDTH, TOUR_TOP_SPEED, withinTourBounds, insideRoundabout } from './CampusTourData';
-import { CAMPUS_BLOCKS, CAMPUS_TREES, HILLS, LAKES, shoreLine, insidePatch } from './CampusEnvironmentData';
+import { CAMPUS_BLOCKS, CAMPUS_TREES, HILLS, LAKES, BASKETBALL_TERRACE, shoreLine, insidePatch } from './CampusEnvironmentData';
 import { LANDMARK_FOOTPRINTS } from './CampusLandmarkData';
 import { stepVehicle, type ControlState, type VehicleState } from '../../vehicle/Vehicle';
 import type { CarSpec } from '../../vehicle/carData';
@@ -34,7 +34,7 @@ function rectangle(x:number,z:number,w:number,d:number,yaw:number){
 }
 for(const b of LANDMARK_FOOTPRINTS)rectangle(b.x,b.z,b.width/2+1.7,b.depth/2+1.7,b.yaw);
 for(const b of CAMPUS_BLOCKS)rectangle(b.x,b.z,b.width/2+2.7,b.depth/2+2.7,b.yaw);
-for(const p of [...HILLS,...LAKES]){
+for(const p of [...HILLS,...LAKES,BASKETBALL_TERRACE]){
   const rx=p.rx+1.7,rz=p.rz+1.7;
   solid.add(p.x-rx,p.z-rz,p.x+rx,p.z+rz,(x,z)=>insidePatch(p,x,z,1.7));
 }

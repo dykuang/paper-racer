@@ -3,7 +3,7 @@ import { createPaperMaterial } from '../PaperMaterial';
 import { GUIDE_POINTS,storyFold } from './CampusStory';
 import { nearestTourPoint } from './CampusAutoRoute';
 import { canTourDrive,onTourRoad } from './CampusDrive';
-import { HAIQIN_LAWN,LAKES,insidePatch } from './CampusEnvironmentData';
+import { insideOpenSpace,LAKES } from './CampusEnvironmentData';
 import { STREET_PROPS } from './CampusStreetScenery';
 
 type Point=(typeof GUIDE_POINTS)[number];
@@ -38,7 +38,7 @@ export function exhibitPosition(p:Point):THREE.Vector3|null{
   const a=nearestTourPoint(p.x,p.z).point;
   for(let r=15;r<=45;r+=3)for(let i=0;i<24;i++){
     const q=i*Math.PI/12,x=a[0]+Math.cos(q)*r,z=a[1]+Math.sin(q)*r;
-    if(onTourRoad(x,z)||insidePatch(HAIQIN_LAWN,x,z,5)||STREET_PROPS.some(t=>Math.hypot(t.x-x,t.z-z)<6))continue;
+    if(onTourRoad(x,z)||insideOpenSpace(x,z,5)||STREET_PROPS.some(t=>Math.hypot(t.x-x,t.z-z)<6))continue;
     if([[0,0],[4,4],[4,-4],[-4,4],[-4,-4]].every(([dx,dz])=>canTourDrive(x+dx!,z+dz!)&&!onTourRoad(x+dx!,z+dz!)))return new THREE.Vector3(x,.04,z);
   }
   return null;

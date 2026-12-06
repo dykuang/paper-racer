@@ -33,7 +33,7 @@ describe('M4.3 marked aerial plan',()=>{
     expect(music.z).toBeGreaterThan(yin.z+yin.rz);expect(Math.abs(music.x-yin.x)).toBeLessThan(music.width/2);
     const sport=kind('sports'),ten=kind('tennis'),gym=kind('gym'),statue=kind('statue');
     expect(sport.x).toBeLessThan(ten.x);expect(ten.x).toBeLessThan(gym.x);
-    expect(ten.z).toBeLessThan(gym.z);expect(sport.z).toBeLessThan(statue.z);
+    expect(ten.x).toBeGreaterThan(statue.x);expect(ten.z).toBeLessThan(gym.z);expect(sport.z).toBeLessThan(statue.z);
     expect(CAMPUS_BLOCKS.filter(b=>b.kind==='hanlin-annex').length).toBe(3);
   });
   it('renders unique courtyard, octagonal and circular structures plus actual lake layers',()=>{

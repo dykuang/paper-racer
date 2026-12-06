@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createPaperMaterial } from '../PaperMaterial';
-import { CAMPUS_TREES,HAIQIN_LAWN,insideEnvironment,insidePatch,roadsideStations } from './CampusEnvironmentData';
+import { CAMPUS_TREES,insideOpenSpace,insideEnvironment,roadsideStations } from './CampusEnvironmentData';
 import { insideLandmark } from './CampusLandmarkData';
 import { tourRoadDistance } from './CampusTourData';
 export type StreetProp={x:number;z:number;yaw:number;kind:'lamp'|'bench'|'planter'};
@@ -15,7 +15,7 @@ export const STREET_PROPS:StreetProp[]=(()=>{
       for(const offset of [10.5,13,16,20]){
         const x=p.x-p.uz*offset*side,z=p.z+p.ux*offset*side;
         if(tourRoadDistance(x,z)<9.5||insideEnvironment(x,z,3)||insideLandmark(x,z,4)||
-          insidePatch(HAIQIN_LAWN,x,z,4)||CAMPUS_TREES.some(t=>Math.hypot(x-t.x,z-t.z)<4)||
+          insideOpenSpace(x,z,4)||CAMPUS_TREES.some(t=>Math.hypot(x-t.x,z-t.z)<4)||
           props.some(t=>Math.hypot(x-t.x,z-t.z)<13))continue;
         const kind=props.length%4===0?'bench':props.length%4===1?'planter':'lamp';
         props.push({x,z,yaw:Math.atan2(-p.uz,p.ux),kind});placed=true;break;

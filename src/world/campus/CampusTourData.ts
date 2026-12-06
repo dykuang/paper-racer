@@ -4,26 +4,26 @@ export const TOUR_ROAD_WIDTH = 14;
 export const TOUR_TOP_SPEED = 36; // km/h, independent of race tuning
 export const TOUR_PADDING = 50;
 type Point=[number,number];
-// The teaching-building junction on the east approach of Yixian Avenue.
-// Insert a real two-way roundabout into the tour only, keeping the race graph stable.
-const avenueIndex=CAMPUS_EDGES.findIndex(([a,b])=>a===7&&b===8);
-const avenue=CAMPUS_ROADS[avenueIndex]!;
+// Four-way Yixian / north gate junction, tour only.
+const plan=(x:number,z:number):Point=>[(x-650)*1.35,(z-445)*1.35];
+const avenue=CAMPUS_ROADS[CAMPUS_EDGES.findIndex(([a,b])=>a===7&&b===8)]!;
 const a=avenue[0]!,b=avenue[1]!;
 const ux=(b[0]-a[0])/Math.hypot(b[0]-a[0],b[1]-a[1]),uz=(b[1]-a[1])/Math.hypot(b[0]-a[0],b[1]-a[1]);
-export const ROUNDABOUT={x:a[0]+ux*53,z:a[1]+uz*53,radius:15,island:7.5};
-const entry:Point=[ROUNDABOUT.x-ux*ROUNDABOUT.radius,ROUNDABOUT.z-uz*ROUNDABOUT.radius];
-const exit:Point=[ROUNDABOUT.x+ux*ROUNDABOUT.radius,ROUNDABOUT.z+uz*ROUNDABOUT.radius];
-function arc(sign:number):Point[]{
-  return Array.from({length:33},(_,i)=>{
-    const t=Math.PI*i/32;
-    return [ROUNDABOUT.x-ux*ROUNDABOUT.radius*Math.cos(t)-uz*sign*ROUNDABOUT.radius*Math.sin(t),
-      ROUNDABOUT.z-uz*ROUNDABOUT.radius*Math.cos(t)+ux*sign*ROUNDABOUT.radius*Math.sin(t)];
-  });
-}
+const [cx,cz]=plan(970,501);
+export const ROUNDABOUT={x:cx,z:cz,radius:15,island:7.5};
+export const ROUNDABOUT_PORTS:Point[]=[[cx+15,cz],[cx,cz+15],[cx-15,cz],[cx,cz-15]];
+const [east,south,west,north]=ROUNDABOUT_PORTS as [Point,Point,Point,Point];
+export const ROUNDABOUT_ARCS:Point[][]=ROUNDABOUT_PORTS.map((p,i)=>Array.from({length:33},(_,j)=>{
+  if(j===0)return p;if(j===32)return ROUNDABOUT_PORTS[(i+1)%4]!;
+  const t=(i+j/32)*Math.PI/2;return [cx+15*Math.cos(t),cz+15*Math.sin(t)] as Point;
+}));
+const WEST_APPROACH:Point[]=[a,b,west];
+const EAST_APPROACH:Point[]=[east,plan(1015,514),plan(1060,533)];
+const SOUTH_APPROACH:Point[]=[south,plan(965,535),plan(973,561)];
 export const TEACH_CROSS_X=(865-650)*1.35;
 export const NORTH_GATE={x:(975-650)*1.35,z:(105-445)*1.35};
-const plan=(x:number,z:number):Point=>[(x-650)*1.35,(z-445)*1.35];
-export const NORTH_GATE_ROAD:Point[]=[[968,373],[968,285],[968,240],[1000,213],[1000,175],[975,142],[975,105]].map(([x,z])=>plan(x!,z!));
+export const NORTH_GATE_ROAD:Point[]=[north,...[[975,455],[973,410],[968,373],[975,300],[975,240],[975,142],[975,105]].map(([x,z])=>plan(x!,z!))];
+export const HANLIN_PERIMETER:Point[]=[[489,428],[500,490],[540,540],[590,565],[660,595],[740,625],[780,645],[817,654]].map(([x,z])=>plan(x!,z!));
 // Northeast entrance and the southern return shown in the user's marked aerial.
  // All coordinates use the existing v3 schematic, not GPS survey data.
 export const NORTHEAST_GATE_ROAD:Point[]=[[1165,436],[1160,467],[1162,493],[1161,527]].map(([x,z])=>plan(x!,z!));
@@ -34,8 +34,9 @@ export const HAIQIN_RETURN_ROAD:Point[]=[[1143,794],[1121,819],[1086,824],[1065,
 // The annotated aerial shows uninterrupted water here, not a cross-lake road.
 // Drop only the fictional tour connector; the north avenue joins both banks.
 export const LAKE_CROSSING_INDEX=CAMPUS_EDGES.findIndex(([a,b])=>a===29&&b===40);
-export const TOUR_ROADS:Point[][]=[...CAMPUS_ROADS.flatMap((road,i)=>i===LAKE_CROSSING_INDEX?[]:i===avenueIndex?
-  [[a,entry],arc(1),arc(-1),[exit,...avenue.slice(1)]]:[road]),NORTH_GATE_ROAD,NORTHEAST_GATE_ROAD,HAIQIN_RETURN_ROAD];
+const revisedEdges=new Set(['13:14','14:15','15:16','16:6','4:42','42:15','5:43','43:16','42:43','6:17','16:17','17:18','6:35','35:34','34:7','31:9','7:8','8:9','8:30','8:29']);
+export const TOUR_ROADS:Point[][]=[...CAMPUS_ROADS.filter((_,i)=>i!==LAKE_CROSSING_INDEX&&!revisedEdges.has(CAMPUS_EDGES[i]!.join(':'))),
+  WEST_APPROACH,EAST_APPROACH,SOUTH_APPROACH,...ROUNDABOUT_ARCS,NORTH_GATE_ROAD,HANLIN_PERIMETER,NORTHEAST_GATE_ROAD,HAIQIN_RETURN_ROAD];
 // North is -Z. The named road changes at the teaching building, not at the island.
 export const TEACH_CROSS_Z=a[1]+(TEACH_CROSS_X-a[0])*uz/ux;
 export function crossRoadName(x:number){return x<TEACH_CROSS_X?'翰林路':'逸仙大道';}
@@ -100,9 +101,9 @@ export const HAIQIN_INTRO_POINTS:readonly Point[]=(()=>{
   append(points,roadFrom(27,26));append(points,roadFrom(26,9));
   // At Yixian Avenue turn west towards the teaching block; use one of the
   // existing roundabout arcs, not a direct line through the island.
-  append(points,roadFrom(9,8));
-  append(points,[...avenue.slice(1)].reverse());append(points,[exit]);
-  append(points,arc(1).reverse());append(points,[a]);
+  append(points,[...EAST_APPROACH].reverse());
+  append(points,[...ROUNDABOUT_ARCS[3]!].reverse());append(points,[...ROUNDABOUT_ARCS[2]!].reverse());
+  append(points,[...WEST_APPROACH].reverse());
   return points;
 })();
 export function tourSpawn() { return {...NORTHEAST_GATE}; }
