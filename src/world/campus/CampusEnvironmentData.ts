@@ -76,7 +76,7 @@ for(const side of [-1,1]){
 [[727,370],[700,357],[730,330],[700,320],[731,293]].forEach(([x,z],i)=>fixed('荔园','dorm',i+1,x!,z!,22,15,19+i%3*2,-.24));
 // Five parallel bars and the circular plaza visible in the marked aerial.
 [[595,305],[598,280],[601,255],[604,230],[607,205]].forEach(([x,z],i)=>fixed('榕园','dorm',i+1,x!,z!,34,14,22+i%3*2,-.24));
-fixed('榕园广场','rong-plaza',1,631,327,30,30,.25,0);
+fixed('榕园广场','rong-plaza',1,628,324,30,30,.25,0);
 fixed('榕园西侧弧形楼','rong-arc',1,587,337,44,12,14,-.24);
 fixed('榕园东侧扇形楼','rong-fan',1,680,333,16,22,18,0);
 // User-marked western aerial: three-wing Tianqin southwest of elongated Qin

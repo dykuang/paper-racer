@@ -94,7 +94,7 @@ function createFieldSlope(name:string,x:number,z:number,w:number,d:number,height
   const n=24;
   for(let i=0;i<n;i++){
     const h=height*(i+1)/n,len=apron.z/n;
-    const step=new THREE.Mesh(new THREE.BoxGeometry(2.4,.12,len+.015),stepMat);
+    const step=new THREE.Mesh(new THREE.BoxGeometry(2.4,.12,len),stepMat);
     step.position.set(-w*.46,h-.06,d/2+apron.z-(i+.5)*len);steps.add(step);
   }g.add(steps);return g;
 }

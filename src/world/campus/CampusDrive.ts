@@ -34,8 +34,8 @@ function rectangle(x:number,z:number,w:number,d:number,yaw:number){
 }
 for(const b of LANDMARK_FOOTPRINTS)rectangle(b.x,b.z,b.width/2+1.7,b.depth/2+1.7,b.yaw);
 for(const b of CAMPUS_BLOCKS)rectangle(b.x,b.z,b.width/2+2.7,b.depth/2+2.7,b.yaw);
-rectangle(SPORTS_FIELD.x,SPORTS_FIELD.z,SPORTS_FIELD.width/2+SPORTS_APRON.x,SPORTS_FIELD.depth/2+SPORTS_APRON.z,0);
-rectangle(BASKETBALL_TERRACE.x,BASKETBALL_TERRACE.z,BASKETBALL_TERRACE.rx+BASKETBALL_APRON.x,BASKETBALL_TERRACE.rz+BASKETBALL_APRON.z,0);
+rectangle(SPORTS_FIELD.x,SPORTS_FIELD.z,SPORTS_FIELD.width/2+SPORTS_APRON.x+1.7,SPORTS_FIELD.depth/2+SPORTS_APRON.z+1.7,0);
+rectangle(BASKETBALL_TERRACE.x,BASKETBALL_TERRACE.z,BASKETBALL_TERRACE.rx+BASKETBALL_APRON.x+1.7,BASKETBALL_TERRACE.rz+BASKETBALL_APRON.z+1.7,0);
 for(const p of [...HILLS,...LAKES]){
   const rx=p.rx+1.7,rz=p.rz+1.7;
   solid.add(p.x-rx,p.z-rz,p.x+rx,p.z+rz,(x,z)=>insidePatch(p,x,z,1.7));
