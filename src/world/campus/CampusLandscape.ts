@@ -70,8 +70,11 @@ export function createSportsTerrace(topMaterial?:THREE.Material){
   const mats=[0x9d8b68,0xa79d76,0xaaa67c,0x94a572,0x8fa36b].map(c=>createPaperMaterial('cardstock',c));
   for(let i=0;i<layers;i++){
     const f=1-i*.009;
-    const m=new THREE.Mesh(new THREE.BoxGeometry(b.width*f,step,b.depth*f),mats[i]!);
-    m.position.y=(i+.5)*step;m.name='sports-retaining-layer-'+i;m.receiveShadow=true;g.add(m);
+    const width=b.width*f,depth=b.depth*f,notch=b.width*.065,notchDepth=b.depth*.105;
+    const m=new THREE.Mesh(new THREE.BoxGeometry(width-notch,step,depth),mats[i]!);
+    m.position.set(notch/2,(i+.5)*step,0);m.name='sports-retaining-layer-'+i;m.receiveShadow=true;g.add(m);
+    const side=new THREE.Mesh(new THREE.BoxGeometry(notch,step,depth-notchDepth),mats[i]!);
+    side.position.set(-width/2+notch/2,(i+.5)*step,notchDepth/2);g.add(side);
   }
   // A narrow stepped access strip within the reserved footprint.
   const stairs=new THREE.Group();stairs.name='sports-terrace-stairs';
@@ -79,7 +82,7 @@ export function createSportsTerrace(topMaterial?:THREE.Material){
   for(let i=0;i<count;i++){
     const h=SPORTS_ELEVATION*(i+1)/count;
     const m=new THREE.Mesh(new THREE.BoxGeometry(b.width*.08,h,b.depth*.008),stepMat);
-    m.position.set(-b.width*.445,h/2,-b.depth*.48+(i+.5)*b.depth*.008);stairs.add(m);
+    m.position.set(-b.width*.465,h/2,-b.depth*.48+(i+.5)*b.depth*.008);stairs.add(m);
   }g.add(stairs);
   if(topMaterial){
     const w=b.width*.964,d=b.depth*.964,geo=new THREE.PlaneGeometry(w,d);geo.rotateX(-Math.PI/2);

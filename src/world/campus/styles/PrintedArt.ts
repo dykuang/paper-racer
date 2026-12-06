@@ -7,7 +7,7 @@ import {STREET_PROPS} from '../CampusStreetScenery';
 import {LANDMARKS,BOOK_WING_WIDTH,BOOK_WING_DEPTH,TEACH_LENGTH,TEACH_DEPTH,GATE_SPAN} from '../CampusLandmarkData';
 export const INK='#594329';
 export const ATLAS_GRID=5;
-export const ART_KINDS=['wall','red','blue','roof','tree','hill','arch','pier','sport','tower','book','teaching','hedge','lamp','statue','bench','grass','flower'] as const;
+export const ART_KINDS=['wall','red','blue','roof','tree','hill','arch','pier','sport','tower','book','teaching','hedge','lamp','statue','bench','grass','flower','statue-side'] as const;
 export type ArtKind=typeof ART_KINDS[number];
 function surface(w:number,h=w){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');if(!g)throw new Error('Canvas unavailable');return {c,g};}
 function texture(c:HTMLCanvasElement){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
@@ -57,10 +57,19 @@ export function cardAtlas(res:number){
         for(let j=0;j<5;j++){const a=j*Math.PI*2/5;g.fillStyle=['#f7d38a','#edb6a1','#f1e6ba'][i%3]!;g.beginPath();g.arc(x+10*Math.cos(a),y+10*Math.sin(a),9,0,Math.PI*2);g.fill();}
         g.fillStyle='#b98543';g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fill();
       }
-    }else if(kind==='statue'){
-      g.fillStyle='#8c7556';g.fillRect(0,0,256,256);g.strokeStyle='#dfc89a';g.lineWidth=5;
-      g.beginPath();g.moveTo(95,75);g.lineTo(128,112);g.lineTo(150,76);g.moveTo(128,112);g.lineTo(128,230);g.stroke();
-      g.strokeStyle='#594329';g.lineWidth=3;line(g,110,30,145,30);
+    }else if(kind==='statue'||kind==='statue-side'){
+      g.fillStyle='#65736a';g.fillRect(0,0,256,256);g.fillStyle='#8c9989';
+      // Face is printed inside the upper silhouette; lapels, cuffs, buttons
+      // and trouser creases continue onto the lower card.
+      g.beginPath();g.ellipse(125,24,19,24,0,0,Math.PI*2);g.fill();
+      g.fillStyle='#3f5048';g.beginPath();g.ellipse(125,7,19,9,0,Math.PI,Math.PI*2);g.fill();
+      g.strokeStyle='#3d4f46';g.lineWidth=3;
+      if(kind==='statue'){for(const x of [117,133]){line(g,x-5,20,x+5,20);line(g,x-5,25,x+3,25);}
+        line(g,125,26,122,34);line(g,116,38,125,35);line(g,125,35,134,38);line(g,119,42,131,42);
+      }else{line(g,125,19,139,25);line(g,139,25,132,33);line(g,132,33,137,39);}
+      g.strokeStyle='#acb4a1';g.lineWidth=4;line(g,110,52,125,82);line(g,140,52,125,82);line(g,125,82,125,164);
+      for(let y=91;y<161;y+=14){g.fillStyle='#d5c9a3';g.beginPath();g.arc(125,y,2.7,0,Math.PI*2);g.fill();}
+      g.strokeStyle='#394b43';g.lineWidth=3;line(g,85,122,111,123);line(g,140,123,164,122);line(g,105,171,100,249);line(g,151,171,156,249);
     }else if(kind==='pier'){
       g.fillStyle='#dac291';g.fillRect(0,0,256,256);g.strokeStyle='#947555';g.lineWidth=2;
       for(let y=24;y<256;y+=32)line(g,0,y,256,y);

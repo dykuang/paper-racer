@@ -212,7 +212,7 @@ export class CampusLife{
       const t=this.time,tennis=b.kind==='tennis',football=b.kind==='sports',q=t*(tennis?2.6:football?1.3:2);
       const x=football?b.width*.17*Math.sin(q):tennis?-b.width*.235+b.width*.09*Math.sin(q):b.width*.30*Math.sin(q);
       const z=tennis?b.depth*(-.235+.13*Math.cos(q)):b.depth*.12*Math.cos(q);
-      const p=fieldPoint(b,x,z),d=this.dummy;if(revealed&&!revealed(p.x,p.z))continue;
+      const p=fieldPoint(b,x,z),d=this.dummy;if(revealed&&(!revealed(p.x,p.z)||b.kind==='sports'&&!revealed(b.x,b.z)))continue;
       d.position.set(p.x,fieldElevation(b)+.32+(this.reducedMotion?0:Math.abs(Math.sin(q))*(football?.5:tennis?1.5:2.4)),p.z);d.rotation.set(0,0,0);d.scale.setScalar(1);d.updateMatrix();this.root.copy(d.matrix);
       this.part(football?'whiteball':'ball',0,0,0);
     }

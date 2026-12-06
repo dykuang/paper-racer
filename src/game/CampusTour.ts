@@ -607,6 +607,8 @@ export class CampusTour {
       }else if(p.kind==='tianqin'){
         ctx.fillRect(-p.width*s*.115,-p.depth*s*.125,p.width*s*.23,p.depth*s*.25);
         for(let i=0;i<3;i++){ctx.save();ctx.rotate(-i*Math.PI*2/3);ctx.fillRect(-p.width*s*.10,-p.depth*s*.44,p.width*s*.20,p.depth*s*.39);ctx.restore();}
+      }else if(p.kind==='sports'){
+        ctx.fillRect(-p.width*s/2,-p.depth*s/2,p.width*s,p.depth*s);ctx.strokeStyle='#aa674a';ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(0,0,p.width*s*.40,p.depth*s*.42,0,0,Math.PI*2);ctx.stroke();
       }else if(p.kind==='music'){ctx.beginPath();ctx.ellipse(0,0,p.width*s/2,p.depth*s/2,0,0,Math.PI*2);ctx.fill();}
       else ctx.fillRect(-p.width*s/2,-p.depth*s/2,p.width*s,p.depth*s);
       ctx.restore();
@@ -618,11 +620,11 @@ export class CampusTour {
       ctx.stroke();
     }
     ctx.fillStyle='#63865a';
-    for(const t of HANLIN_TREES){ctx.beginPath();ctx.arc(x(t.x),z(t.z),.65,0,Math.PI*2);ctx.fill();}
+    for(const t of HANLIN_TREES){ctx.beginPath();ctx.arc(x(t.x),z(t.z),1,0,Math.PI*2);ctx.fill();}
     ctx.fillStyle='#78955e';ctx.beginPath();ctx.arc(x(ROUNDABOUT.x),z(ROUNDABOUT.z),Math.max(1.5,ROUNDABOUT.island*s),0,Math.PI*2);ctx.fill();
     ctx.fillStyle = '#496c66';
     for (const l of LANDMARKS) {
-      ctx.beginPath(); ctx.arc(x(l.x),z(l.z),3,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x(l.x),z(l.z),4,0,Math.PI*2); ctx.fill();
     }
     ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.strokeStyle='#f7f0df';ctx.lineWidth=3;ctx.fillStyle='#465448';
     for(const label of TOUR_ROAD_LABELS){ctx.strokeText(label.name,x(label.x),z(label.z)-3);ctx.fillText(label.name,x(label.x),z(label.z)-3);}

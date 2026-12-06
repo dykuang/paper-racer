@@ -36,6 +36,10 @@ try{
   {
     const {context,page}=await pageFor();
     await page.goto(deep);await wait(page,'preview');const initial=await read(page);
+    const map=page.locator('.campus-tour-map canvas');await map.waitFor();
+    assert.equal(await map.evaluate(el=>el.width),560);assert.equal(await map.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+    assert(await map.evaluate(el=>{const ctx=el.getContext('2d');const alpha=ctx.getImageData(0,0,1,1).data[3];return alpha<200;}),'map is translucent');
+    await button(page,'收起地图').click();assert(!await map.isVisible());await button(page,'展开地图').click();assert(await map.isVisible());
     assert.equal(initial.open,0);assert.equal(initial.unfolding,0);assert(initial.flat>0);
     await button(page,'自动导览').click();await wait(page,'mixed');const mixed=await read(page);
     assert(mixed.tiles<initial.tiles&&mixed.cards<initial.cards,'only local geometry is emitted');

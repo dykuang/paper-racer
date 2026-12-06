@@ -51,7 +51,16 @@ export function blockPlan(b:CampusBlock):PiecePlan[]{
     }
     case 'music':add(0,0,b.width*.90,b.depth*.92,b.height*.64,'wall',0,'polygon',undefined,ellipse(12));bar(0,0,.44,.49,.83,'wall');break;
     case 'canteen':add(0,-b.depth*.08,b.width*.94,b.depth*.80,b.height*.82,'red',0,'polygon',undefined,ellipse(10));bar(0,.27,.78,.28,.60);break;
-    case 'statue':add(0,0,b.width*.70,b.depth*.42,4.5,'wall');add(0,0,b.width*.62,.28,b.height-4.5,'statue',0,'flap','statue');result[result.length-1]!.base=4.5;break;
+    case 'statue':{
+      // Layered stone podium plus a thick printed frontal sculpture and
+      // narrower profile cards. All are attached to the same base elevation.
+      for(let i=0;i<4;i++){add(0,0,b.width*(1-i*.15),b.depth*(1-i*.13),.6,'pier');result[result.length-1]!.base=i*.6;}
+      add(0,0,b.width*.4,b.depth*.38,1.8,'pier');result[result.length-1]!.base=2.4;
+      add(0,0,b.width*.48,b.depth*.46,.3,'pier');result[result.length-1]!.base=4.2;
+      add(0,0,b.width*.52,.34,b.height-4.5,'statue',0,'flap','statue');result[result.length-1]!.base=4.5;
+      for(const x of [-.23,.23]){add(x,0,b.width*.24,.18,b.height-4.5,'statue-side',Math.PI/2,'flap','statue-profile');result[result.length-1]!.base=4.5;}
+      break;
+    }
     case 'academician':for(const s of [-1,1])bar(s*.24,-.06,.43,.68,.77,'wall');break;
     case 'jinyuan':bar(0,0,.97,.97,1,'tower');break;
     case 'jinfood':bar(0,0,.97,.97,1,'red');bar(0,.48,.34,.03,.38,'blue');break;

@@ -14,7 +14,7 @@ const outlines:Record<Exclude<ShapeKind,'tree-left'|'tree-right'|'pine-left'|'pi
   pine:[[-.09,0],[.09,0],[.10,.19],[.49,.19],[.27,.42],[.41,.42],[.19,.65],[.29,.65],[0,1],[-.29,.65],[-.19,.65],[-.41,.42],[-.27,.42],[-.49,.19],[-.10,.19]],
   hill:[[-.5,0],[.5,0],[.44,.19],[.31,.48],[.20,.57],[.09,.84],[-.07,1],[-.20,.81],[-.31,.49],[-.39,.35]],
   arch:Array.from({length:25},(_,i)=>{const x=-.5+i/24;return [x,.045+.955*(1-4*x*x)] as const;}).concat(Array.from({length:25},(_,i)=>{const x=.5-i/24;return [x,Math.max(0,.955*(1-4*x*x)-.07)] as const;})),
-  statue:[[-.13,0],[.15,0],[.12,.37],[.27,.52],[.5,.62],[.44,.69],[.16,.67],[.13,.77],[.19,.87],[.13,.97],[-.05,1],[-.17,.91],[-.13,.77],[-.30,.63],[-.25,.41]],
+  statue:[[-.25,0],[-.06,0],[-.04,.31],[.07,.31],[.10,0],[.29,0],[.26,.40],[.24,.54],[.39,.59],[.5,.62],[.50,.69],[.43,.72],[.23,.67],[.17,.75],[.12,.78],[.16,.85],[.15,.93],[.08,.99],[-.08,1],[-.17,.94],[-.19,.85],[-.14,.78],[-.28,.73],[-.36,.64],[-.35,.49],[-.27,.43],[-.28,.34]],
   lamp:[[-.08,0],[.08,0],[.08,.88],[.35,.88],[.35,.79],[.49,.79],[.49,.96],[.08,.96],[.08,1],[-.08,1]],
   hedge:[[-.5,0],[.5,0],[.48,.55],[.35,.86],[.19,.79],[.04,1],[-.15,.83],[-.32,.89],[-.48,.59]],
   grass:GRASS_OUTLINE,flower:FLOWER_OUTLINE,
@@ -178,7 +178,7 @@ export class StorybookStyle{
   }
   render(camera:THREE.Vector3){
     if(this.groundDirty)this.updateGround();
-    this.terrace.visible=this.overview||this.at(SPORTS_FIELD.x,SPORTS_FIELD.z).state!=='flat';
+    this.terrace.visible=this.overview||[-.43,0,.43].some(x=>[-.43,0,.43].some(z=>this.at(SPORTS_FIELD.x+x*SPORTS_FIELD.width,SPORTS_FIELD.z+z*SPORTS_FIELD.depth).state!=='flat'));
     const moved=camera.distanceToSquared(this.lastCamera)>36;
     if(!this.dirty&&!moved)return;
     this.lastCamera.copy(camera);this.dirty=false;
