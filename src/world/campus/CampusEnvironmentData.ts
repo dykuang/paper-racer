@@ -51,10 +51,10 @@ fixed('瀚林楼群','hanlin',5,530,455,36,24,26,-.24);
 fixed('若海食堂','canteen',1,999,764,35,29,19,-.24);
 fixed('音乐厅','music',1,827,597,28,28,14,0);
 fixed('孙中山雕像','statue',1,936,449,10,10,10,0);
-fixed('教学楼北端运动场','sports',1,916,370,51,126,0.4,0);
+fixed('教学楼北端运动场','sports',1,916,362,51,126,0.4,0);
 fixed('体育馆','gym',1,1043,478,42,56,18,-.20);
-// Northern residential complex: two red-brick towers with a low three-storey
-// canteen between their X coordinates, south of the gate's entrance.
+// Marked northwest-to-southeast row: both towers east of the sports field,
+// low dining hall between the towers, on the east side of north access.
 fixed('槿园','jinyuan',1,1010,320,52,17,72,-.37);
 fixed('槿园','jinyuan',2,1120,360,48,17,72,-.37);
 fixed('槿园食堂','jinfood',1,1065,340,32,28,16.4,-.37);

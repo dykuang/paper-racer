@@ -1,3 +1,4 @@
+import {campusGroundHeight} from './CampusGround';
 import * as THREE from 'three';
 import {createPaperMaterial} from '../PaperMaterial';
 import {CAMPUS_TREES,HAIQIN_LAWN,insideOpenSpace,insidePatch,insideEnvironment,roadsideStations,SPORTS_FIELD,SPORTS_ELEVATION,BASKETBALL_TERRACE,BASKETBALL_ELEVATION,SPORTS_APRON,BASKETBALL_APRON,type CampusBlock} from './CampusEnvironmentData';
@@ -47,7 +48,7 @@ export function createGardenDetails(){
   const batch=(name:string,geo:THREE.BufferGeometry,mat:THREE.Material|THREE.Material[],items:{x:number;y:number;z:number;w:number;h:number;d:number;yaw:number}[])=>{
     if(!items.length){geo.dispose();return;}
     const mesh=new THREE.InstancedMesh(geo,mat,items.length);mesh.name=name;
-    items.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.set(p.w,p.h,p.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+    items.forEach((p,i)=>{dummy.position.set(p.x,p.y+campusGroundHeight(p.x,p.z),p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.set(p.w,p.h,p.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
     mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.receiveShadow=true;root.add(mesh);
   };
   const grass=GARDEN_DETAILS.filter(p=>p.kind==='grass'),flowers=GARDEN_DETAILS.filter(p=>p.kind==='flower');
