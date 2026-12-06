@@ -79,6 +79,7 @@ export class CampusTour {
   private readonly hemisphere=new THREE.HemisphereLight(0xfff3dc,0xb2b497,1.25);
   private readonly fill=new THREE.DirectionalLight(0xf1e4ce,.48);
   private readonly atmosphere:CampusAtmosphere;
+  private atmosphereDt=0;
   private conditions:CampusConditions;
   private readonly conditionLabel=document.createElement('small');
   private lightPreset=0;
@@ -133,7 +134,7 @@ export class CampusTour {
     this.scene.add(sun,fill);
     this.car = createCarModel(spec);
     this.scene.add(this.car.root);
-    this.atmosphere=new CampusAtmosphere(quality,reducedMotion);this.scene.add(this.atmosphere.root);this.applyConditions();
+    this.atmosphere=new CampusAtmosphere(quality,reducedMotion,this.style.local);this.scene.add(this.atmosphere.root);this.applyConditions();
     this.marker = new THREE.Mesh(new THREE.RingGeometry(13, 18, 32),
       new THREE.MeshBasicMaterial({ color: 0xa43b48, side: THREE.DoubleSide, depthWrite: false }));
     this.marker.rotation.x = -Math.PI / 2;
@@ -518,7 +519,7 @@ export class CampusTour {
     this.keyboard.clearPressed();
     this.ambience.setActive(!document.hidden);
     if (document.hidden) { this.accumulator = 0; this.previous=this.visual=this.vehicle;return; }
-    this.atmosphere.update(this.car,this.auto?.paused?0:dt,this.view==='drive',(x,z)=>this.style.isRevealed(x,z));
+    this.atmosphereDt=Math.min(dt,.1);
     this.life.advance(Math.min(dt,.1));this.exhibit.update(Math.min(dt,.1));this.ambience.setZone(this.visual.x,this.visual.z);
     if(this.messageTime>0){this.messageTime=Math.max(0,this.messageTime-dt);if(!this.messageTime)this.syncUI();}
     if (this.view === 'overview') {
@@ -693,7 +694,8 @@ export class CampusTour {
     }
     if(this.mapElapsed>=.067){this.mapElapsed=0;this.drawMap();}
     this.style.render(this.camera.position);
-    if(this.photoMode||this.view==='overview')this.atmosphere.update(this.car,0,false,(x,z)=>this.style.isRevealed(x,z));
+    this.atmosphere.update(this.car,this.view==='drive'&&!this.photoMode&&!this.auto?.paused&&!document.hidden?this.atmosphereDt:0,this.view==='drive'&&!this.photoMode,(x,z)=>this.style.isRevealed(x,z));
+    this.atmosphereDt=0;
     if(this.styleDiagnostics&&this.style.inspect)this.panel.dataset.storybookState=JSON.stringify(this.style.inspect());
     this.life.renderNear(this.camera.position,this.view==='drive',this.style.local?(x,z)=>this.style.isRevealed(x,z):undefined);
     if(this.view==='overview'&&this.lensEnabled&&this.introTime===null)this.lens.render(renderer,this.scene,this.camera,this.orbit.target);

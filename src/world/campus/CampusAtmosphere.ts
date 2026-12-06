@@ -41,6 +41,9 @@ export class CampusAtmosphere{
   private readonly rain:THREE.LineSegments;
   private readonly leaves:THREE.InstancedMesh;
   private readonly puddles:THREE.InstancedMesh;
+  private readonly puddleStations:{x:number;z:number;yaw:number}[];
+  private lastLampCount='';
+  private lastPuddleCount='';
   private readonly lampBulbs:THREE.InstancedMesh;
   private readonly headlights=new THREE.Group();
   private readonly nearby:THREE.PointLight[]=[];
@@ -51,7 +54,7 @@ export class CampusAtmosphere{
   private condition:CampusConditions={...DEFAULT_CAMPUS_CONDITIONS};
   private count:number;
   private readonly leafCount:number;
-  constructor(quality:ShadowQuality,private readonly reduced:boolean){
+  constructor(quality:ShadowQuality,private readonly reduced:boolean,private readonly storybook=false){
     this.root.name='campus-atmosphere';this.count=quality==='low'?95:quality==='medium'?190:300;this.leafCount=quality==='low'?18:quality==='medium'?36:60;
     let seed=857;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
     for(let i=0;i<Math.max(this.count,this.leafCount);i++)this.seed.push([rnd(),rnd(),rnd(),rnd()]);
@@ -59,7 +62,7 @@ export class CampusAtmosphere{
     this.rain=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xcfe4ee,transparent:true,opacity:.55,depthWrite:false}));this.rain.name='campus-rain';this.rain.frustumCulled=false;this.root.add(this.rain);
     const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute([-.14,0,0,0,0,.22,.14,0,0,0,0,-.22],3));lg.setIndex([0,1,2,0,2,3]);
     this.leaves=new THREE.InstancedMesh(lg,new THREE.MeshBasicMaterial({color:0xc19a4e,side:THREE.DoubleSide,transparent:true,opacity:.85,depthWrite:false}),this.leafCount);this.leaves.name='campus-season-leaves';this.leaves.frustumCulled=false;this.root.add(this.leaves);
-    const stations=roadsideStations(65).filter((p,i)=>i%2===0).flatMap(p=>{
+    const stations=this.puddleStations=roadsideStations(65).filter((p,i)=>i%2===0).flatMap(p=>{
       const x=p.x-p.uz*2.5,z=p.z+p.ux*2.5;
       if(![-2.7,0,2.7].every(a=>[-.85,0,.85].every(b=>{const px=x+p.ux*a-p.uz*b,pz=z+p.uz*a+p.ux*b;return onTourRoad(px,pz)&&canTourDrive(px,pz);})))return [];
       return [{x,z,yaw:Math.atan2(-p.uz,p.ux)}];
@@ -75,7 +78,7 @@ export class CampusAtmosphere{
     }this.root.add(this.headlights);this.setConditions(this.condition);
   }
   setConditions(c:CampusConditions){
-    this.condition={...c};this.puddles.visible=c.weather==='rain';
+    this.condition={...c};this.lastLampCount=this.lastPuddleCount='';this.puddles.visible=c.weather==='rain';
     (this.leaves.material as THREE.MeshBasicMaterial).color.setHex(c.season==='spring'?0xe9aaa9:0xc19a4e);
     this.rain.visible=false;this.leaves.visible=false;this.lampBulbs.visible=c.time==='night'||c.time==='dusk';this.headlights.visible=c.time==='night'||c.time==='dusk'||c.weather==='fog'||c.weather==='rain';
     this.nearby.forEach(l=>l.visible=false);
@@ -96,10 +99,27 @@ export class CampusAtmosphere{
     this.headlights.visible=driving&&(c.time==='night'||c.time==='dusk'||c.weather!=='clear');
     car.headlightMaterial.emissive.setHex(this.headlights.visible?0xffd989:0);car.headlightMaterial.emissiveIntensity=this.headlights.visible?1.5:0;
     const dark=c.time==='night'||c.time==='dusk';
-    // Pack only revealed lamp instances, so unvisited storybook pages stay flat.
-    let count=0;for(const p of this.lamps){if(!revealed(p.x,p.z))continue;this.dummy.position.set(p.x+.85*Math.cos(p.yaw),4.08,p.z-.85*Math.sin(p.yaw));this.dummy.rotation.set(0,p.yaw,0);this.dummy.scale.setScalar(1);this.dummy.updateMatrix();this.lampBulbs.setMatrixAt(count++,this.dummy.matrix);}
-    this.lampBulbs.count=count;this.lampBulbs.instanceMatrix.needsUpdate=true;this.lampBulbs.visible=dark;
-    const nearest=dark&&driving?this.lamps.filter(p=>revealed(p.x,p.z)).map(p=>({p,d:(p.x-car.root.position.x)**2+(p.z-car.root.position.z)**2})).sort((a,b)=>a.d-b.d):[];
+    // Stable order and revealed-set signature: repack only when the set
+    // changes. No dynamic instance uploads for clear daytime.
+    if(c.weather==='rain'){
+      const stations=this.puddleStations.filter(p=>revealed(p.x,p.z));
+      const signature=stations.map(p=>p.x+','+p.z).join(';')+'#';
+      if(signature!==this.lastPuddleCount){this.lastPuddleCount=signature;
+        stations.forEach((p,i)=>{this.dummy.position.set(p.x,.055,p.z);this.dummy.rotation.set(0,p.yaw,0);this.dummy.scale.set(5.4,1,1.7);this.dummy.updateMatrix();this.puddles.setMatrixAt(i,this.dummy.matrix);});
+        this.puddles.count=stations.length;this.puddles.instanceMatrix.needsUpdate=true;
+      }
+    }
+    this.lampBulbs.visible=dark;
+    const lit=dark?this.lamps.filter(p=>revealed(p.x,p.z)):[];
+    if(dark){
+      const signature=lit.map(p=>p.x+','+p.z).join(';')+'#';
+      if(signature!==this.lastLampCount){this.lastLampCount=signature;
+        const offset=this.storybook?.76:.85,y=this.storybook?3.68:4.08;
+        lit.forEach((p,i)=>{this.dummy.position.set(p.x+offset*Math.cos(p.yaw),y,p.z-offset*Math.sin(p.yaw));this.dummy.rotation.set(0,p.yaw,0);this.dummy.scale.setScalar(1);this.dummy.updateMatrix();this.lampBulbs.setMatrixAt(i,this.dummy.matrix);});
+        this.lampBulbs.count=lit.length;this.lampBulbs.instanceMatrix.needsUpdate=true;
+      }
+    }
+    const nearest=dark&&driving?lit.map(p=>({p,d:(p.x-car.root.position.x)**2+(p.z-car.root.position.z)**2})).sort((a,b)=>a.d-b.d):[];
     this.nearby.forEach((l,i)=>{const p=nearest[i];l.visible=!!p&&p.d<45*45;if(p)l.position.set(p.p.x,4.15,p.p.z);});
   }
 }

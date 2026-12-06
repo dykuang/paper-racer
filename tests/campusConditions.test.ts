@@ -1,3 +1,5 @@
+import {createCarModel} from '../src/vehicle/CarModel';
+import {getCar} from '../src/vehicle/carData';
 import {describe,it,expect} from 'vitest';
 import * as THREE from 'three';
 import {normalizeCampusConditions,conditionsFromUrl,writeCampusConditions,DEFAULT_CAMPUS_CONDITIONS,SEASON_PALETTES,SEASONS} from '../src/world/campus/CampusConditions';
@@ -30,6 +32,9 @@ describe('campus environment settings',()=>{
     expect(rain.geometry.getAttribute('position').count).toBe(190);
     a.setConditions({...DEFAULT_CAMPUS_CONDITIONS,weather:'rain'});expect(a.root.getObjectByName('campus-road-puddles')!.visible).toBe(true);
     expect(rain.visible).toBe(false);
+    const car=createCarModel(getCar('paper-dart'));a.setConditions({...DEFAULT_CAMPUS_CONDITIONS,weather:'rain',time:'night'});
+    a.update(car,.1,true,()=>false);expect((a.root.getObjectByName('campus-road-puddles') as THREE.InstancedMesh).count).toBe(0);expect((a.root.getObjectByName('campus-lamp-glow') as THREE.InstancedMesh).count).toBe(0);
+    a.update(car,.1,true,()=>true);expect((a.root.getObjectByName('campus-road-puddles') as THREE.InstancedMesh).count).toBeGreaterThan(0);expect((a.root.getObjectByName('campus-lamp-glow') as THREE.InstancedMesh).count).toBeGreaterThan(0);disposeScene(car.root);
     a.setConditions(DEFAULT_CAMPUS_CONDITIONS);expect(a.root.getObjectByName('campus-road-puddles')!.visible).toBe(false);disposeScene(a.root);
   });
 });

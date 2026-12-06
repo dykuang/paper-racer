@@ -46,7 +46,9 @@ try{
     await wait(page,'open');await button(page,'天气 / 四季').click();
     await page.getByLabel('天气',{exact:true}).selectOption('rain');await page.getByLabel('季节',{exact:true}).selectOption('autumn');await page.getByLabel('时段',{exact:true}).selectOption('night');
     assert.equal(await page.locator(panel).getAttribute('data-weather'),'rain');assert.equal(await page.locator(panel).getAttribute('data-season'),'autumn');assert.equal(await page.locator(panel).getAttribute('data-time'),'night');assert.equal(new URL(page.url()).searchParams.get('season'),'autumn');
-    await button(page,'完成').click();await wait(page,'open');await button(page,'暂停 · P').click();
+    await button(page,'完成').click();await wait(page,'open');
+    await button(page,'摄影模式').click();await button(page,'光照：暖昼').click();await button(page,'退出摄影 · Esc').click();assert.equal(await page.locator(panel).getAttribute('data-time'),'night');
+    await button(page,'继续 · P').click();await wait(page,'open');await button(page,'暂停 · P').click();
     await page.waitForFunction(()=>/自动导览暂停/.test(document.querySelector('.campus-tour-heading')?.innerText??''),undefined,{timeout:60000});
     await delay(300);const before=await read(page);await delay(350);const paused=await read(page);
     assert.deepEqual([before.flat,before.unfolding,before.open],[paused.flat,paused.unfolding,paused.open]);
