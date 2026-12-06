@@ -1,6 +1,6 @@
 import {CAMPUS_BLOCKS,CAMPUS_TREES,HILLS,type CampusBlock} from '../CampusEnvironmentData';
 import {LANDMARKS,BOOK_WING_WIDTH,BOOK_WING_DEPTH,BOOK_CONNECTOR,TEACH_LENGTH,TEACH_DEPTH,TEACH_CLEAR_HEIGHT,TEACH_PIERS,GATE_SPAN,GATE_RISE,localPoint} from '../CampusLandmarkData';
-import {NORTH_GATE} from '../CampusTourData';
+import {NORTH_GATE,NORTHEAST_GATE} from '../CampusTourData';
 import {STREET_PROPS} from '../CampusStreetScenery';
 import type {ArtKind} from './PrintedArt';
 export type ShapeKind='rect'|'tree'|'pine'|'hill'|'arch'|'statue'|'lamp'|'hedge'|'triangle'|'tree-left'|'tree-right'|'pine-left'|'pine-right'|'hedge-left'|'hedge-right';
@@ -74,6 +74,7 @@ export function storybookPlan(){
   }
   put({id:'book-connector',...BOOK_CONNECTOR,w:BOOK_CONNECTOR.width,d:BOOK_CONNECTOR.depth,h:4.1,art:'wall',kind:'box'});
   put({id:'north-gate-header',...NORTH_GATE,yaw:0,w:29,d:1.25,h:1.4,art:'wall',kind:'flap'},6.3);
+  put({id:'northeast-gate-header',...NORTHEAST_GATE,w:29,d:1.25,h:1.4,art:'wall',kind:'flap'},6.3);
   CAMPUS_TREES.forEach((t,i)=>put({id:'tree-'+i,x:t.x,z:t.z,yaw:t.yaw,w:t.size*.78,d:.14,h:t.size,art:'tree',kind:'cross',shape:t.variant%3===0?'pine':'tree'}));
   HILLS.forEach(p=>{for(let i=-2;i<=2;i++){const f=1-Math.abs(i)*.19;put({id:p.id+'-sail-'+i,x:p.x,z:p.z+i*p.rz*.25,yaw:0,w:p.rx*1.8*f,d:.5,h:p.height*f,art:'hill',kind:'flap',shape:'hill'});}});
   STREET_PROPS.forEach((p,i)=>put({id:'street-'+i,x:p.x,z:p.z,yaw:p.yaw,w:p.kind==='lamp'?1.8:2.3,d:.15,h:p.kind==='lamp'?4.2:p.kind==='bench'?1.1:1.05,art:p.kind==='planter'?'hedge':p.kind==='lamp'?'lamp':'bench',kind:p.kind==='planter'?'cross':'flap',shape:p.kind==='lamp'?'lamp':p.kind==='planter'?'hedge':'rect'}));

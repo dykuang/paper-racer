@@ -5,8 +5,8 @@ import { createCampusWorld } from '../src/world/campus/CampusWorld';
 import { disposeScene } from '../src/world/disposeScene';
 
 describe('campus tour M1', () => {
-  it('shares every road, including dead ends, with the race graph', () => {
-    expect(TOUR_ROADS.length).toBe(CAMPUS_EDGES.length+3);
+  it('retains race roads and adds tour-only entrance and return connections', () => {
+    expect(TOUR_ROADS.length).toBe(CAMPUS_EDGES.length+5);
     expect(CAMPUS_ROADS.filter(road=>TOUR_ROADS.includes(road))).toHaveLength(CAMPUS_EDGES.length-2);
     for (const [x,z] of CAMPUS_JUNCTIONS) {
       expect(tourRoadDistance(x,z)).toBeCloseTo(0);

@@ -1,4 +1,4 @@
-import { TOUR_BOUNDS, TOUR_ROADS, tourRoadDistance, ROUNDABOUT, insideRoundabout, NORTH_GATE, HANLIN_AXIS } from './CampusTourData';
+import { TOUR_BOUNDS, TOUR_ROADS, tourRoadDistance, ROUNDABOUT, insideRoundabout, NORTH_GATE, NORTHEAST_GATE, HANLIN_AXIS } from './CampusTourData';
 import { LANDMARKS, LANDMARK_FOOTPRINTS, TEACH_LENGTH, TEACH_DEPTH, insideLandmark } from './CampusLandmarkData';
 
 export type Patch = { id: string; name: string; x: number; z: number; rx: number; rz: number; height: number; outline?: readonly [number,number][] };
@@ -67,6 +67,10 @@ fixed('瀚林楼群南片','hanlin-annex',3,715,535,37,29,28,-.24);
 fixed('瀚林游泳池','pool',1,524,436,30,25,.25,-.24);
 fixed('北门','gatepost',1,965,105,2,2,6.2,0);
 fixed('北门','gatepost',2,985,105,2,2,6.2,0);
+for(const side of [-1,1]){
+  const x=NORTHEAST_GATE.x+Math.cos(NORTHEAST_GATE.yaw)*side*13.5,z=NORTHEAST_GATE.z-Math.sin(NORTHEAST_GATE.yaw)*side*13.5;
+  blocks.push({id:'gatepost-northeast-'+side,district:'东北校门',kind:'gatepost',x,z,width:2.7,depth:2.7,height:6.2,yaw:NORTHEAST_GATE.yaw});
+}
 // Along the north side of Hanlin: courts, Liyuan, Rongyuan, east to west.
 [[804,411],[781,397],[786,376]].forEach(([x,z],i)=>fixed('翰林路篮球场','court',i+1,x!,z!,17,10,.25,-.24));
 [[727,370],[700,357],[730,330],[700,320],[731,293]].forEach(([x,z],i)=>fixed('荔园','dorm',i+1,x!,z!,22,15,19+i%3*2,-.24));
@@ -195,6 +199,7 @@ export const ENVIRONMENT_POINTS = [
   })),
   ...blocks.filter(b=>b.kind==='tongyuan').map((b,i)=>({id:b.id,name:'桐园宿舍 '+(i+1)+'（代表模型）',x:b.x,z:b.z,height:b.height,focus:125,yaw:b.yaw})),
   ...blocks.filter(b=>b.kind==='jinyuan').map((b,i)=>({id:b.id,name:'槿园'+(i+1)+'号',x:b.x,z:b.z,height:b.height,focus:175,yaw:b.yaw})),
+  {id:'northeast-gate',name:'东北校门',x:NORTHEAST_GATE.x,z:NORTHEAST_GATE.z,height:6.2,focus:110,yaw:NORTHEAST_GATE.yaw},
   {id:'north-gate',name:'北门',x:NORTH_GATE.x,z:NORTH_GATE.z,height:6.2,focus:110,yaw:0},
   {id:'roundabout',name:'教学楼前转盘',x:ROUNDABOUT.x,z:ROUNDABOUT.z,height:0,focus:100,yaw:0},
   {id:'coast',name:'滨海沙滩',x:SHORE_X+45,z:TOUR_BOUNDS.z,height:0,focus:300,yaw:0},

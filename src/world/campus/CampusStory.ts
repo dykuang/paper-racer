@@ -14,6 +14,7 @@ const info:Record<string,StoryInfo>={
   administration:{text:'与旧图书馆共同构成书卷造型，观察米白纸边与青绿色窗格。',kind:'flags'},
   teaching:{text:'沿着超长公共教学楼前行，寻找立面上的彩色装饰与架空通道。',kind:'flags'},
   rainbow:{text:'蓝色弧带和橙色支撑组成彩虹门，纸带像从书页中立起。',kind:'birds'},
+  'northeast-gate':{text:'自动导览从东北校门出发，沿海琴1–5号楼东侧南行，再从西侧返回逸仙大道。',kind:'flags'},
   'north-gate':{text:'北门是校园导览的一处入口，继续沿支路探索。',kind:'flags'},
   roundabout:{text:'教学楼前的转盘连接校园道路，自动导览会经过两侧弧线。',kind:'garden'},
   coast:{text:'蓝色层叠纸带表现临海景观，剪纸海鸟掠过水面。',kind:'birds'},

@@ -359,7 +359,9 @@ export class CampusTour {
   }
   private toggleAuto(){
     if(this.auto&&!this.auto.completed&&!this.auto.blocked){this.stopAuto();return;}
-    if(!canJoinTour(this.vehicle.x,this.vehicle.z)){this.notify('请先自由驾驶回到道路上，再开启自动导览');return;}
+    // A newly started full tour always begins at the authored northeast gate.
+    // Pausing/resuming and point-to-point navigation keep their current pose.
+    this.vehicle=this.previous=this.visual=this.spawn();
     this.navigation=undefined;this.auto=new CampusAutoDriver(this.vehicle);
     this.story.reset();this.storyCamera=true;this.gear=1;
     this.setView('drive');this.vehicle=this.previous=this.visual=this.auto.state;

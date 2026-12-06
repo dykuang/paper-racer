@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TOUR_ROADS,TOUR_ROAD_WIDTH,ROUNDABOUT,NORTH_GATE } from './CampusTourData';
+import { TOUR_ROADS,TOUR_ROAD_WIDTH,ROUNDABOUT,NORTH_GATE,NORTHEAST_GATE } from './CampusTourData';
 import { createPaperMaterial } from '../PaperMaterial';
 
 // Printed interlocking grey/ochre pavers with staggered seams. Texture is
@@ -68,5 +68,7 @@ export function createTourPaving(){
   marks.instanceMatrix.needsUpdate=true;marks.computeBoundingSphere();group.add(marks);
   const gate=new THREE.Mesh(new THREE.BoxGeometry(29,1.4,1.25),createPaperMaterial('cardstock',0xe8dcc4));
   gate.position.set(NORTH_GATE.x,7.0,NORTH_GATE.z);gate.name='north-gate-overhead';group.add(gate);
+  const ne=new THREE.Mesh(new THREE.BoxGeometry(29,1.4,1.25),createPaperMaterial('cardstock',0xe8dcc4));
+  ne.position.set(NORTHEAST_GATE.x,7,NORTHEAST_GATE.z);ne.rotation.y=NORTHEAST_GATE.yaw;ne.name='northeast-gate-overhead';group.add(ne);
   return group;
 }
