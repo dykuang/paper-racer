@@ -55,6 +55,33 @@ describe('paper shortcut routes',()=>{
     expect(selected).toBe(true);expect(race.snapshot().nextCheckpoint).toBe(3);expect(race.snapshot().penaltyTime).toBe(0);
     disposeScene(c.root);
   });
+  it('opens the hidden trail only after a local forward fence impact and reveals it on the map',()=>{
+    const t=buildTrack(FOLD_WORKSHOP),c=new ShortcutCourse(t),p=planShortcuts(t)[1]!;
+    const state=(sample:typeof p.samples[number],speed:number)=>({...createVehicleState(sample.position.x,sample.position.z,Math.atan2(-sample.tangent.x,-sample.tangent.z)),speed});
+    let prev=state(p.samples[0]!,10),hint=Math.round(p.start*1000);
+    const middle=p.samples[Math.floor(p.samples.length*.7)]!;
+    c.advance(state(middle,15),state(middle,15),middle.position.y,hint);
+    expect(c.isOpen('hidden')).toBe(false);expect(c.activeKind).toBeUndefined();
+    let selected=false,blocked=false,torn=false;
+    for(const sample of p.samples){
+      const result=c.advance(prev,state(sample,3),sample.position.y,hint);
+      if(c.activeKind)selected=true;
+      if(result.vehicle.speed===0){
+        blocked=true;
+        expect(c.isOpen('hidden')).toBe(false);
+        const hit=c.advance(result.vehicle,state(sample,10),sample.position.y,result.projection.index);
+        expect(hit.tear).toBeGreaterThan(0);
+        expect(c.isOpen('hidden')).toBe(true);
+        prev=hit.vehicle;hint=hit.projection.index;torn=true;break;
+      }
+      prev=result.vehicle;hint=result.projection.index;
+    }
+    expect(selected&&blocked&&torn).toBe(true);
+    expect(c.mapRoutes.find(r=>r.hidden)?.open).toBe(true);
+    c.step(2,.65,false,10);c.syncVisuals();
+    expect(c.root.getObjectByName('tearable-fence-panel')?.parent?.visible).toBe(false);
+    disposeScene(c.root);
+  });
   it('triggers jump on approach, not while waiting or driving backwards',()=>{
     const t=buildTrack(FOLD_WORKSHOP),road=createTrackMeshes(t),fold=new FoldTrack(t,road);
     fold.step(15,[]);expect(fold.levels[1]).toBe(0);
