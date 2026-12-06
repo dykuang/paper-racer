@@ -21,7 +21,7 @@ describe('M4.3 marked aerial plan',()=>{
       for(let j=0;j<=n;j++){const t=j/n;expect(insidePatch(MAIN_LAKE,ax+(bx-ax)*t,az+(bz-az)*t,TOUR_ROAD_WIDTH*.44)).toBe(false);}
     }
     expect(tourRoadDistance(MAIN_LAKE.x,MAIN_LAKE.z)).toBeGreaterThan(TOUR_ROAD_WIDTH*.44);
-    expect(LAKES.length).toBe(5);
+    expect(LAKES.length).toBe(4);
   });
   it('matches marked relative footprints and north gate sports layout',()=>{
     const h=CAMPUS_BLOCKS.filter(b=>b.kind==='haiqin'),food=kind('canteen'),music=kind('music'),yin=LAKES.find(p=>p.id==='yinhu')!;

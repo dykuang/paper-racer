@@ -19,7 +19,8 @@ export const ROUNDABOUT_ARCS:Point[][]=ROUNDABOUT_PORTS.map((p,i)=>Array.from({l
 }));
 const WEST_APPROACH:Point[]=[a,b,west];
 export const EAST_APPROACH:Point[]=[east,plan(1015,514),plan(1060,533)];
-const SOUTH_APPROACH:Point[]=[south,plan(965,535),plan(973,561)];
+// Southern arm ends on the dry northwestern verge of the expanded lake.
+const SOUTH_APPROACH:Point[]=[south,plan(965,535),plan(965,545)];
 export const TEACH_CROSS_X=(865-650)*1.35;
 export const NORTH_GATE={x:(975-650)*1.35,z:(105-445)*1.35};
 export const NORTH_GATE_ROAD:Point[]=[north,...[[975,455],[973,410],[968,373],[975,300],[975,240],[975,142],[975,105]].map(([x,z])=>plan(x!,z!))];
@@ -34,7 +35,7 @@ export const HAIQIN_RETURN_ROAD:Point[]=[[1143,794],[1121,819],[1086,824],[1065,
 // The annotated aerial shows uninterrupted water here, not a cross-lake road.
 // Drop only the fictional tour connector; the north avenue joins both banks.
 export const LAKE_CROSSING_INDEX=CAMPUS_EDGES.findIndex(([a,b])=>a===29&&b===40);
-const revisedEdges=new Set(['13:14','14:15','15:16','16:6','4:42','42:15','5:43','43:16','42:43','6:17','16:17','17:18','6:35','35:34','34:7','31:9','7:8','8:9','8:30','8:29','37:36']);
+const revisedEdges=new Set(['13:14','14:15','15:16','16:6','4:42','42:15','5:43','43:16','42:43','6:17','16:17','17:18','6:35','35:34','34:7','31:9','7:8','8:9','8:30','8:29','37:36','29:28','28:20','28:27']);
 // Keep the north-going branch on the east edge of the new pedestrian plaza.
 export const RONGYUAN_ACCESS:Point[]=[[655,342],[655,318],[648,290],[641,255],[633,225]].map(([x,z])=>plan(x!,z!));
 export const RONGYUAN_JUNCTION=plan(655,342);

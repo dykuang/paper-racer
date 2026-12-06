@@ -1,3 +1,4 @@
+import {LAKE_BRIDGE,DRAGON_BOATS} from '../world/campus/CampusLakeFeatures';
 import {chapterForPose,directorPose,shotKind} from '../world/campus/CampusDirector';
 import {CAMPUS_DETAIL,CampusQualityGovernor} from '../world/campus/CampusQuality';
 import {CampusAtmosphere,campusLight} from '../world/campus/CampusAtmosphere';
@@ -693,6 +694,8 @@ export class CampusTour {
       road.forEach(([a, c], i) => i ? ctx.lineTo(x(a), z(c)) : ctx.moveTo(x(a), z(c)));
       ctx.stroke();
     }
+    ctx.strokeStyle='#ad916b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x(LAKE_BRIDGE.westX),z(LAKE_BRIDGE.z));ctx.lineTo(x(LAKE_BRIDGE.eastX),z(LAKE_BRIDGE.z));ctx.stroke();
+    ctx.fillStyle='#b05a43';for(const p of DRAGON_BOATS){ctx.save();ctx.translate(x(p.x),z(p.z));ctx.rotate(-p.yaw);ctx.fillRect(-3,-.9,6,1.8);ctx.restore();}
     ctx.fillStyle='#63865a';
     for(const t of HANLIN_TREES){ctx.beginPath();ctx.arc(x(t.x),z(t.z),1,0,Math.PI*2);ctx.fill();}
     ctx.fillStyle='#78955e';ctx.beginPath();ctx.arc(x(ROUNDABOUT.x),z(ROUNDABOUT.z),Math.max(1.5,ROUNDABOUT.island*s),0,Math.PI*2);ctx.fill();

@@ -112,14 +112,27 @@ export const BASKETBALL_TERRACE=polygonPatch('basketball-terrace','八片篮球�
 // All vertices are shared by terrain, minimap and collision.
 // Shift the lake east into the parcel directly west of the Haiqin access
 // road. Northern shore follows the southern edge of Yixian Avenue.
+// Continuous water extends southwest past Ruohai dining and Haiqin 6.
+// Its north and east shores retain the avenue and Haiqin west-bank road.
 const LAKE_PLAN:readonly [number,number][]=[
   [990,527],[1014,526],[1046,539],[1043,568],[1043,589],
   [1055,620],[1054,642],[1043,661],[1030,680],[1018,701],
-  [1010,710],[999,700],[1003,677],[1011,648],[1011,603],[999,573],[985,554]
+  [1016,725],[975,742],[969,766],[950,787],[950,809],
+  [946,814],[929,801],[930,780],[942,752],[943,725],
+  [937,700],[941,673],[941,644],[940,618],[949,590],[974,568],[985,554]
 ];
-export const MAIN_LAKE=polygonPatch('ruohai','海琴侧大湖区（若海一带）',1020,618,LAKE_PLAN);
+export const MAIN_LAKE=polygonPatch('ruohai','海琴西侧大湖区',994,655,LAKE_PLAN);
 export const MAIN_LAKE_WATER_Y=-1.6;
 patches.push(MAIN_LAKE);
+// South of the old library and the intervening east-west road. No surveyed
+// name is assumed. The former displaced Huichi placeholder is not retained.
+export const LIBRARY_SOUTH_LAKE=polygonPatch('library-south-lake','图书馆南侧湖区',842,750,
+  [[822,709],[836,715],[852,730],[870,751],[876,771],[865,790],[843,794],[822,784],[808,768],[805,743],[812,721]]);
+patches.push(LIBRARY_SOUTH_LAKE);
+// The valley between Tongyuan and Rongyuan contains a small wooded hill,
+// not the earlier schematic Suiyue water patch.
+export const RONGYUAN_WEST_HILL:Patch={id:'rongyuan-west-hill',name:'桐园与榕园间小山',...planPoint(530,265),rx:34*1.35,rz:43*1.35,height:28};
+patches.push(RONGYUAN_WEST_HILL);
 // Open south-side lawn, shared by terrain, minimap and scenery reservation.
 // Not part of patches: this is flat, traversable grass, not a water collider.
 const LAWN_PLAN:readonly [number,number][]=[
@@ -173,10 +186,7 @@ function addPatch(id:string,name:string,px:number,pz:number,rx:number,rz:number,
   throw new Error('No clear atlas patch: '+id);
 }
 // Schematic locations prioritise major geographic relationships and unobstructed roads.
-addPatch('suiyue','岁月湖',505,300,49,35,0,110);
-
-addPatch('huichi','蕙池',970,775,33,27,0,90);
-
+// The two speculative isolated lake placeholders are superseded by the corrected outline and hill.
 addPatch('west-ridge','西部山林',190,240,145,105,85,130);
 addPatch('southwest-ridge','西南山林',265,620,150,112,98,150);
 addPatch('north-ridge','北部山林',525,180,105,88,72,130);

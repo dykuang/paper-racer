@@ -1,3 +1,4 @@
+import {createLakeFeatures,DRAGON_BOATS,LAKE_BRIDGE} from '../CampusLakeFeatures';
 import {CAMPUS_DETAIL,cellDetail} from '../CampusQuality';
 import type {Season} from '../CampusConditions';
 import {createSportsTerrace,createBasketballTerrace,GRASS_OUTLINE,FLOWER_OUTLINE} from '../CampusLandscape';
@@ -106,6 +107,7 @@ export class StorybookStyle{
   private readonly pagePositions:Float32Array;
   private readonly pageTiles:readonly number[][];
   private readonly lakeWater:THREE.Mesh;
+  private readonly lakeFeatures:THREE.Group;
   private readonly pageUV:Float32Array;
   private overview=true;
   private dirty=true;
@@ -159,6 +161,7 @@ export class StorybookStyle{
     const lakeGeo=new THREE.ShapeGeometry(new THREE.Shape(MAIN_LAKE.outline!.map(([x,z])=>new THREE.Vector2(x,-z))));lakeGeo.rotateX(-Math.PI/2);
     const lp=lakeGeo.getAttribute('position'),lu=lakeGeo.getAttribute('uv');for(let i=0;i<lp.count;i++)lu.setXY(i,(lp.getX(i)-b.minX)/b.width,1-(lp.getZ(i)-b.minZ)/b.depth);lu.needsUpdate=true;
     this.lakeWater=new THREE.Mesh(lakeGeo,this.page.material[1]);this.lakeWater.position.y=MAIN_LAKE_WATER_Y;this.lakeWater.name='storybook-recessed-lake-water';this.world.add(this.lakeWater);
+    this.lakeFeatures=createLakeFeatures();this.world.add(this.lakeFeatures);
     this.terrace=createSportsTerrace(this.page.material[1]);this.basketballTerrace=createBasketballTerrace(this.page.material[1]);this.world.add(this.terrace,this.basketballTerrace);
     if(quality!=='low'){
       const shadowGeo=new THREE.PlaneGeometry(1,1);shadowGeo.rotateX(-Math.PI/2);
@@ -212,7 +215,10 @@ export class StorybookStyle{
   }
   render(camera:THREE.Vector3,viewCamera?:THREE.Camera){
     if(this.groundDirty)this.updateGround();
-    this.lakeWater.visible=this.overview||this.at(MAIN_LAKE.x,MAIN_LAKE.z).state!=='flat';
+    this.lakeWater.visible=this.overview||this.cells.some(c=>c.state!=='flat'&&c.minX<=MAIN_LAKE.x+MAIN_LAKE.rx&&c.maxX>=MAIN_LAKE.x-MAIN_LAKE.rx&&c.minZ<=MAIN_LAKE.z+MAIN_LAKE.rz&&c.maxZ>=MAIN_LAKE.z-MAIN_LAKE.rz);
+    const bridge=this.lakeFeatures.children[0]!;
+    bridge.visible=this.overview||[0,.25,.5,.75,1].some(t=>this.at(LAKE_BRIDGE.westX+(LAKE_BRIDGE.eastX-LAKE_BRIDGE.westX)*t,LAKE_BRIDGE.z).state!=='flat');
+    DRAGON_BOATS.forEach((p,i)=>{this.lakeFeatures.children[i+1]!.visible=this.overview||this.at(p.x,p.z).state!=='flat';});
     this.basketballTerrace.visible=this.overview||[-.8,0,.8].some(x=>[-.8,0,.8].some(z=>this.at(BASKETBALL_TERRACE.x+x*BASKETBALL_TERRACE.rx,BASKETBALL_TERRACE.z+z*BASKETBALL_TERRACE.rz).state!=='flat'));
     this.terrace.visible=this.overview||[-.43,0,.43].some(x=>[-.43,0,.43].some(z=>this.at(SPORTS_FIELD.x+x*SPORTS_FIELD.width,SPORTS_FIELD.z+z*SPORTS_FIELD.depth).state!=='flat'));
     const perspective=viewCamera as THREE.PerspectiveCamera|undefined;

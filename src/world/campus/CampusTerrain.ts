@@ -30,7 +30,7 @@ function hill(g:THREE.Group,p:Patch,mats:THREE.Material[],edge:THREE.Material,in
 function lake(g:THREE.Group,p:Patch,mat:THREE.Material[],edge:THREE.Material,wave:THREE.Material,index:number) {
   const level=p.id==='ruohai'?MAIN_LAKE_WATER_Y-.325:0;
   for(let i=0;i<3;i++){
-    const f=1-i*(p.outline?.028:.105);
+    const f=p.id==='ruohai'?1:1-i*(p.outline?.028:.105);
     const shape=p.outline?new THREE.Shape(p.outline.map(([x,z])=>new THREE.Vector2((x-p.x)*f,-(z-p.z)*f))):outline(p.rx*f,p.rz*f,index*.9);
     const m=sheet(g,shape,p.x,p.z,level+.035+i*.10,.09,mat[i]!,edge);
     if(p.outline)m.name=(p.id==='ruohai'?'main-lake':p.id==='wushui'?'qin-lake':p.id)+'-layer-'+i;
