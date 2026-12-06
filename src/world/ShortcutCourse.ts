@@ -6,7 +6,7 @@ import { planShortcuts, projectShortcut, horizontalDistance, shortcutOnRoad, typ
 
 const GATE=.32;
 const TEAR_SPEED=5;
-type Branch={plan:ShortcutPlan;open:boolean;opening:number;deck:THREE.Mesh;approach?:THREE.Mesh;fence:THREE.Group;pieces:THREE.Mesh[];tearAge:number;pad:THREE.Mesh};
+type Branch={plan:ShortcutPlan;open:boolean;opening:number;deck:THREE.Mesh;approach?:THREE.Mesh;fence:THREE.Group;pieces:THREE.Mesh[];tearAge:number;visualLevel:number;visualTear:number;pad:THREE.Mesh};
 export type BranchMap={points:readonly {x:number;z:number}[];open:boolean;hidden:boolean};
 const material=(color:number)=>new THREE.MeshStandardMaterial({color,roughness:.96,side:THREE.DoubleSide});
 function ribbon(plan:ShortcutPlan,start:number,end:number,color:number):THREE.Mesh{
@@ -50,7 +50,7 @@ export class ShortcutCourse{
       pad.position.copy(trigger.position);pad.position.y+=.07;
       pad.rotation.order='YXZ';pad.rotation.y=Math.atan2(-trigger.tangent.x,-trigger.tangent.z);pad.rotation.x=Math.asin(trigger.tangent.y);
       pad.name=plan.kind==='bridge'?'bridge-trigger-pad':'hidden-route-hint';this.root.add(pad);
-      return {plan,open:false,opening:0,deck,approach,fence,pieces,tearAge:0,pad};
+      return {plan,open:false,opening:0,deck,approach,fence,pieces,tearAge:0,visualLevel:-1,visualTear:-1,pad};
     });
     this.syncVisuals();
   }
@@ -100,7 +100,8 @@ export class ShortcutCourse{
     const prev=projectShortcut(this.track,b.plan,new THREE.Vector3(previous.x,0,previous.z));
     if(b.plan.kind==='hidden'&&!b.open&&q.fraction>=GATE-.015){
       // A solid paper gate across the branch, not an invisible teleport.
-      if(next.speed>=TEAR_SPEED&&shortcutOnRoad(point,q)&&Math.abs(height-q.position.y)<2){
+      if(next.speed>=TEAR_SPEED&&shortcutOnRoad(point,q)&&Math.abs(height-q.position.y)<2&&
+          prev.fraction<GATE+.01&&Math.abs(q.fraction-GATE)*b.plan.length<3.5&&Math.abs(q.fraction-this.validProgress)*b.plan.length<=6){
         b.open=true;b.tearAge=0;tear=next.speed;
         const gate=b.plan.samples[Math.round(GATE*(b.plan.samples.length-1))]!.position;
         confetti?.burst(gate.x,gate.z,Math.max(5,tear),[0xd7a16c,0xf5e4c6,0xb77a45],gate.y);
@@ -138,6 +139,8 @@ export class ShortcutCourse{
   syncVisuals(reduced=false):void{
     for(const b of this.branches){
       if(b.plan.kind==='bridge'){
+        if(b.visualLevel===b.opening)continue;
+        b.visualLevel=b.opening;
         const attr=b.deck.geometry.getAttribute('position'),angle=(1-b.opening)*Math.PI/2;
         for(let i=0;i<b.plan.samples.length;i++){
           const s=b.plan.samples[i]!;
@@ -152,6 +155,8 @@ export class ShortcutCourse{
       }else{
         b.deck.visible=b.open;
         const t=reduced&&b.open?1:Math.min(1,b.tearAge/1.2);
+        if(b.visualTear===t)continue;
+        b.visualTear=t;
         b.fence.visible=!b.open||t<1;
         b.pieces.forEach((m,i)=>{
           const side=i<3?-1:1;
