@@ -89,6 +89,13 @@ describe('race lap progression', () => {
     session.penalizeVehicleReset();expect(session.snapshot().penaltyTime).toBeCloseTo(before.penaltyTime+10);
     session.reset();expect(session.snapshot().penaltyTime).toBe(0);
   });
+  it('can rewind a blocked recovery without granting gates or changing laps',()=>{
+    const s=new RaceSession(2);s.update(.125,1);s.update(.17,1);
+    const checkpoint=s.snapshot().nextCheckpoint;s.penalizeVehicleReset(.15);
+    expect(s.recoveryAlongT).toBe(.15);expect(s.snapshot().nextCheckpoint).toBe(checkpoint);
+    s.penalizeVehicleReset(.5);expect(s.recoveryAlongT).toBe(.15);
+    expect(s.snapshot().penaltyTime).toBe(10);
+  });
   it('includes recovery in split and best time and rejects recovery after finish',()=>{
     const session=new RaceSession(1,'test','open-reset',false);
     session.update(0,0);session.penalizeVehicleReset();

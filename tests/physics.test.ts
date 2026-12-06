@@ -184,6 +184,14 @@ describe('arcade vehicle physics', () => {
     expect(released.yaw).toBeLessThan(turning.yaw);
   });
 
+  it('can restart from rest or a small rollback on a steep wet fold',()=>{
+    for(const spec of CARS)for(const gear of [1,REVERSE_GEAR]){
+      const direction=gear===1?1:-1;
+      let state={...createVehicleState(),speed:-direction*.03};
+      for(let i=0;i<120;i++)state=stepVehicle(state,{...controls,throttle:1},spec,1/120,{lateralOffset:0,halfWidth:6.5,gear,grip:.75,slope:direction*.45});
+      expect(state.speed*direction).toBeGreaterThan(.15);
+    }
+  });
   it('loses speed uphill and gains speed downhill', () => {
     const state = createVehicleState();
     state.speed = 15;

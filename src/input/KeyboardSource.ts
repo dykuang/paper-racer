@@ -86,6 +86,9 @@ export class KeyboardSource {
     this.pressed.clear();
   }
 
+  /** Recenter filtered pedals after a reset without forgetting physically held keys. */
+  resetSmoothing():void {this.throttle=0;this.brake=0;this.steer=0;}
+
   clearAll(): void {
     this.clear();
     this.pressed.clear();

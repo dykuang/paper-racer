@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import type { BuiltTrack,TrackProjection } from './TrackBuilder';
 import type { VehicleState } from '../vehicle/Vehicle';
+import { ribbonSupport } from './RoadSupport';
 import type { Confetti } from './Confetti';
 import { planShortcuts, projectShortcut, horizontalDistance, shortcutOnRoad, type ShortcutPlan, type BranchProjection } from './ShortcutRoutes';
 
 const GATE=.32;
 const TEAR_SPEED=5;
+const GATE_RUNUP=5;
 type Branch={plan:ShortcutPlan;open:boolean;opening:number;deck:THREE.Mesh;approach?:THREE.Mesh;fence:THREE.Group;pieces:THREE.Mesh[];tearAge:number;visualLevel:number;visualTear:number;pad:THREE.Mesh};
 export type BranchMap={points:readonly {x:number;z:number}[];open:boolean;hidden:boolean};
 const material=(color:number)=>new THREE.MeshStandardMaterial({color,roughness:.96,side:THREE.DoubleSide});
@@ -73,6 +75,24 @@ export class ShortcutCourse{
     return this.active?projectShortcut(this.track,this.active.plan,point):this.track.project(point,hint);
   }
   get halfWidth():number{return this.active?this.active.plan.width/2:this.track.def.width/2;}
+  /** Only deployed deck/visible approach contributes a physical surface. */
+  supportHeight(point:THREE.Vector3):number|undefined{
+    let height:number|undefined;
+    for(const b of this.branches){
+      if(b.plan.kind==='bridge'&&!b.open)continue;
+      const end=b.plan.kind==='hidden'&&!b.open?Math.round(GATE*(b.plan.samples.length-1)):b.plan.samples.length-1;
+      const h=ribbonSupport(b.plan.samples,b.plan.width/2,point,0,end);
+      if(h!==undefined)height=Math.max(height??-Infinity,h);
+    }
+    return height;
+  }
+  private atDistance(b:Branch,distance:number):BranchProjection{
+    const samples=b.plan.samples,d=THREE.MathUtils.clamp(distance,0,b.plan.length);
+    let i=0;while(i<samples.length-2&&samples[i+1]!.distance<d)i++;
+    const a=samples[i]!,z=samples[i+1]!;
+    const point=a.position.clone().lerp(z.position,THREE.MathUtils.clamp((d-a.distance)/(z.distance-a.distance),0,1));
+    return projectShortcut(this.track,b.plan,point);
+  }
   /** Entry is only possible from the forward approach; rejoining requires the physical endpoint.
    * Driving off the branch never grants a remote checkpoint or exit. */
   advance(previous:VehicleState,next:VehicleState,height:number,hint:number,confetti?:Confetti):{vehicle:VehicleState;projection:TrackProjection;onRoute:boolean;tear:number}{
@@ -98,7 +118,7 @@ export class ShortcutCourse{
     if(!b)return {vehicle:next,projection:main,onRoute:horizontalDistance(point,main)<=this.track.def.width/2+.5,tear};
     let q=projectShortcut(this.track,b.plan,point);
     const prev=projectShortcut(this.track,b.plan,new THREE.Vector3(previous.x,0,previous.z));
-    if(b.plan.kind==='hidden'&&!b.open&&q.fraction>=GATE-.015){
+    if(b.plan.kind==='hidden'&&!b.open&&q.fraction>=GATE-.015&&!(next.speed<0&&q.fraction<prev.fraction)){
       // A solid paper gate across the branch, not an invisible teleport.
       if(next.speed>=TEAR_SPEED&&shortcutOnRoad(point,q)&&Math.abs(height-q.position.y)<2&&
           prev.fraction<GATE+.01&&Math.abs(q.fraction-GATE)*b.plan.length<3.5&&Math.abs(q.fraction-this.validProgress)*b.plan.length<=6){
@@ -107,7 +127,14 @@ export class ShortcutCourse{
         confetti?.burst(gate.x,gate.z,Math.max(5,tear),[0xd7a16c,0xf5e4c6,0xb77a45],gate.y);
         next={...next,speed:next.speed*.88};
       }else{
-        next={...previous,speed:0,lateralSpeed:0};point.set(next.x,0,next.z);q=prev;
+        if(shortcutOnRoad(point,q)&&Math.abs(q.fraction-GATE)*b.plan.length<5&&Math.abs(prev.fraction-this.validProgress)*b.plan.length<=6){
+          // Leave actual run-up space. Repeatedly stopping one simulation step
+          // before the fence otherwise prevents reaching the tear threshold.
+          q=this.atDistance(b,Math.min(this.validProgress*b.plan.length,(GATE-.015)*b.plan.length-GATE_RUNUP));
+          this.validProgress=q.fraction;
+          next={...previous,x:q.position.x,z:q.position.z,yaw:Math.atan2(-q.tangent.x,-q.tangent.z),speed:0,lateralSpeed:0,yawRate:0,steering:0};
+          point.set(next.x,0,next.z);
+        }else{next={...previous,speed:0,lateralSpeed:0};point.set(next.x,0,next.z);q=prev;}
       }
     }
     const routeValid=shortcutOnRoad(point,q)&&Math.abs(q.fraction-this.validProgress)*b.plan.length<=6;
@@ -131,14 +158,14 @@ export class ShortcutCourse{
     }
     return {vehicle:next,projection:q,onRoute:routeValid,tear};
   }
-  resetProjection():BranchProjection|undefined{
+  resetProjection(back=0):BranchProjection|undefined{
     const b=this.active;if(!b)return undefined;
-    const distance=this.validProgress*b.plan.length;
-    const samples=b.plan.samples;
-    let i=0;while(i<samples.length-2&&samples[i+1]!.distance<distance)i++;
-    const a=samples[i]!,z=samples[i+1]!;
-    const point=a.position.clone().lerp(z.position,THREE.MathUtils.clamp((distance-a.distance)/(z.distance-a.distance),0,1));
-    return projectShortcut(this.track,b.plan,point);
+    let distance=this.validProgress*b.plan.length;
+    if(b.plan.kind==='hidden'&&!b.open)distance=Math.min(distance,(GATE-.015)*b.plan.length-GATE_RUNUP);
+    return this.atDistance(b,distance-back);
+  }
+  commitRecovery(alongT:number):void{
+    const b=this.active;if(b)this.validProgress=THREE.MathUtils.clamp((alongT-b.plan.start)/(b.plan.end-b.plan.start),0,1);
   }
   syncVisuals(reduced=false):void{
     for(const b of this.branches){
@@ -148,10 +175,13 @@ export class ShortcutCourse{
         const attr=b.deck.geometry.getAttribute('position'),angle=(1-b.opening)*Math.PI/2;
         for(let i=0;i<b.plan.samples.length;i++){
           const s=b.plan.samples[i]!;
+          // Keep the junction ends flush instead of unfolding vertical panels across the main road.
+          const endBlend=THREE.MathUtils.clamp(Math.min(s.distance,b.plan.length-s.distance)/8,0,1);
+          const localAngle=angle*endBlend;
           for(let k=0;k<4;k++){
             const side=k===0?-1:k===3?1:0;
-            const w=b.plan.width/2*Math.cos(angle)*side;
-            attr.setXYZ(i*4+k,s.position.x+s.right.x*w,s.position.y+.045+Math.abs(side)*b.plan.width/2*Math.sin(angle),s.position.z+s.right.z*w);
+            const w=b.plan.width/2*Math.cos(localAngle)*side;
+            attr.setXYZ(i*4+k,s.position.x+s.right.x*w,s.position.y+.045+Math.abs(side)*b.plan.width/2*Math.sin(localAngle),s.position.z+s.right.z*w);
           }
         }
         attr.needsUpdate=true;b.deck.geometry.computeVertexNormals();b.deck.geometry.computeBoundingSphere();
